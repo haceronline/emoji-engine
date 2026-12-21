@@ -1,388 +1,284 @@
 // src/games/arena/ArenaGame.js
-// Modo ARENA: sobrevive oleadas de NPCs.
-//
-// Mecánicas:
-//   - El jugador es un biped robusto en una arena circular
-//   - NPCs se spawnean en oleadas y avanzan hacia el jugador
-//   - El jugador los esquiva corriendo (no hay combate directo)
-//   - Si un NPC toca al jugador → pierde 1 vida (max 3)
-//   - Power-ups (gemas especiales) aparecen en el mapa:
-//       💎 Azul  = velocidad x1.5 durante 5 seg
-//       💎 Rojo  = repele NPCs (push back)
-//       💎 Verde = restaura 1 vida
-//   - Sobrevivir 60 seg = victoria → pantalla de celebración
+// Arena: a ring over the void. Dash into them and they fly; whoever leaves the
+// ring is out, you too. Each wave brings more, and other kinds.
+
+const ARENA_KINDS = {
+    //        speed  weight  size  look
+    chaser:  { speed: 150, weight: 1, size: 0.95, top: '#e0525f', legs: '#7c2430', hat: 'none', face: 'angry' },
+    fast:    { speed: 125, weight: 0.8, size: 0.82, top: '#ffb347', legs: '#8a5a1c', hat: 'beanie', face: 'cool', lunge: true },
+    brute:   { speed: 95, weight: 2.3, size: 1.35, top: '#7a5ad0', legs: '#3b2a75', hat: 'none', face: 'angry', build: 1 },
+    thrower: { speed: 110, weight: 0.9, size: 0.95, top: '#4fb3a5', legs: '#1f5a55', hat: 'wizard', face: 'wow', throws: true }
+};
 
 class ArenaGame extends Game {
     constructor() {
         super();
-        this.environment = new Environment('ARENA');
-        this.character   = null;
-
-        this.playerPosition = { x: 0, y: 0, z: 0 };
-        this.playerRotation = 0;
-        this._spawnPos      = { x: 0, y: 0, z: 0 };
-
-        // ── Vida y estado ──────────────────────────────────────────────
-        this.lives         = 3;
-        this._maxLives     = 3;
-        this._dead         = false;
-        this._invincible   = 0;   // frames de invencibilidad tras golpe
-        this._hitFlash     = 0;
-        this._won          = false;
-
-        // ── Waves ────────────────────────────────────────────────────
-        this._wave         = 0;
-        this._waveInterval = 12;  // seg entre oleadas (la dificultad escala con el tiempo)
-        this._waveClock    = 0;   // tiempo acumulado desde la última oleada
-        this._waveEnemies  = [];
-        this._nextWaveCooldown = 0;
-
-        // ── Power-ups ─────────────────────────────────────────────────
-        this._powerups     = [];  // { x, z, type, collected }
-        this._speedBoost   = 0;
-        this._repelActive  = 0;
-
-        // ── Timer de supervivencia ─────────────────────────────────────
-        this._surviveTimer  = 90;  // segundos objetivo
-        this._elapsed       = 0;
-        this._objectiveCaptureR = 60;
-
-        this.objectiveStatus   = { total: 1, completed: 0, done: false };
-        this.collectibleStatus = { total: 0, collected: 0 };
-        this._emitGameEvent = WalkerGame.prototype._emitGameEvent;
+        this.environment = null;
+        this.character = new Character(CONFIG);
+        this.body = new Body(this.character, { speed: 330, sprint: 330, accel: 13, radius: 30 });
+        this.playerPosition = this.body.pos;
+        this.R = 640;
+        this._world = { floor: (x, z) => (Math.hypot(x, z) < this.R + 14 ? 0 : null) };
+        this.camera.radius = 900;
+        this.camera.phi = 2.36;
     }
 
-    init() {
-        super.init();
-        if (this.camera) {
-            // phi > PI/2 = cámara por encima (p5 WEBGL: Y+ es abajo)
-            this.camera.radius = 760;
-            this.camera.phi    = 2.15;  // vista elevada para ver toda la arena
-            this.camera.theta  = Math.PI;
-        }
-        if (!this.environment.obstacles || !this.environment.obstacles.length) {
-            this._seedArena();
-        }
-        this.resetFromMap();
-        this._buildArenaHUD();
+    restart() {
+        this.body.place(0, 0, 0, 0);
+        this.camera.theta = PI;
+        this.enemies = []; this.shots = []; this.drops = [];
+        this.wave = 0; this.kos = 0; this.hearts = 3; this.safe = 0;
+        this.dash = 0; this.cool = 0; this.mega = 0; this.pause = 0.6; this.combo = 0; this._comboT = 0; this.stop = 0;
     }
 
-    resetFromMap() {
-        const sp = this.environment.getSpawnPoint();
-        if (sp && sp.pos) {
-            this._spawnPos = { x: sp.pos.x, y: 0, z: sp.pos.z };
-        }
-        this.playerPosition = { ...this._spawnPos };
-        this._waveEnemies = [];
-        this._powerups    = [];
-        this._wave        = 0;
-        this._waveClock   = 0;
-        this._elapsed     = 0;
-        this.lives        = this._maxLives;
-        this._dead        = false;
-        this._won         = false;
-        this._spawnNextWave();
+    hud() {
+        return {
+            stats: [['Waves', String(Math.max(1, this.wave))], ['Knocked out', String(this.kos)]], hearts: [this.hearts, 3],
+            meter: { label: this.mega > 0 ? 'Mega dash' : 'Dash', value: this.mega > 0 ? this.mega / 7 : 1 - this.cool / 0.5, color: this.mega > 0 ? '#ffd24a' : '' }
+        };
     }
 
-    // ── Waves ──────────────────────────────────────────────────────────
-    _spawnNextWave() {
-        this._wave++;
-        const count = 2 + this._wave * 2;
-        const arenaR = 500;
-        for (let i = 0; i < count; i++) {
-            const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
-            this._waveEnemies.push({
-                x: Math.cos(angle) * arenaR,
-                z: Math.sin(angle) * arenaR,
-                id: `enemy_${this._wave}_${i}`,
-                dead: false
-            });
-        }
-        // Power-up cada 2 oleadas
-        if (this._wave % 2 === 0) {
-            const types = ['speed','repel','heal'];
-            const a2 = Math.random() * Math.PI * 2;
-            this._powerups.push({ x: Math.cos(a2)*200, z: Math.sin(a2)*200, type: types[Math.floor(Math.random()*3)], collected: false });
-        }
-        this._nextWaveCooldown = 0;
+    // ── Waves ───────────────────────────────────────────────────────────────
+    _nextWave() {
+        this.wave += 1;
+        const w = this.wave, list = [];
+        const add = (kind, n) => { for (let i = 0; i < n; i++) list.push(kind); };
+        add('chaser', Math.min(6, 1 + w));
+        if (w >= 2) add('fast', Math.min(4, Math.floor(w / 2)));
+        if (w >= 3) add('thrower', Math.min(3, Math.floor((w - 1) / 2)));
+        if (w >= 4) add('brute', Math.min(3, Math.floor((w - 2) / 2)));
+        const turn = Math.random() * 6;
+        list.slice(0, 11).forEach((kind, i, all) => {
+            const a = turn + i / all.length * TWO_PI, r = this.R * 0.72;
+            this.enemies.push({ kind, ...ARENA_KINDS[kind], x: Math.cos(a) * r, z: Math.sin(a) * r, y: -520 - i * 60, vx: 0, vz: 0, vy: 0, facing: 0, steps: 0, state: 'drop', t: Math.random() * 2, hit: 0 });
+        });
+        this.sound('objective');
+        this.fx.pop(`Wave ${w}`, this.body.pos.x, -230, this.body.pos.z, true);
+        if (w > 1) this._drop(w % 3 === 0 ? 'mega' : this.hearts < 3 ? 'heart' : 'gem');
     }
 
-    // ── Update ─────────────────────────────────────────────────────────
-    update(dt = 1/60) {
+    _drop(kind) { const a = Math.random() * TWO_PI, r = Math.random() * this.R * 0.55; this.drops.push({ kind, x: Math.cos(a) * r, z: Math.sin(a) * r }); }
+
+    // ── Frame ───────────────────────────────────────────────────────────────
+    update(dt) {
         super.update(dt);
-        if (this._dead || this._won) return;
+        if (this.stop > 0) { this.stop -= dt; this._look(); return; }      // a blink on every hit
+        const body = this.body, p = body.pos, want = this.heading();
+        this.safe -= dt; this.cool = Math.max(0, this.cool - dt); this.mega = Math.max(0, this.mega - dt);
+        if ((this._comboT -= dt) < 0) this.combo = 0;
 
-        this._elapsed += dt;
-        if (this._elapsed >= this._surviveTimer && !this._won) {
-            this._won = true;
-            this.objectiveStatus = { total: 1, completed: 1, done: true };
-            this._emitGameEvent('antigravity-level-complete', { mode: 'ARENA',
-                mapId: (typeof MapService !== 'undefined') ? MapService.activeMapId('ARENA') : null });
+        if (this.input.tap('Space', 'ShiftLeft')) this._want = 0.16;
+        this._want = (this._want || 0) - dt;
+        if (this._want > 0 && this.cool <= 0 && body.grounded) {
+            const a = want.amount > 0.1 ? this._aim(Math.atan2(want.x, want.z)) : this._aim(body.facing);
+            this.dash = 0.2; this.cool = 0.5; this._want = 0;
+            this.dir = [Math.sin(a), Math.cos(a)];
+            body.facing = a;
+            this.sound('dash');
+            this.fx.dust(p.x, 0, p.z, 5);
         }
+        if (this.dash > 0) {
+            this.dash -= dt;
+            const v = this.mega > 0 ? 1500 : 1250;
+            body.vx = this.dir[0] * v; body.vz = this.dir[1] * v;
+            // The dash never throws you out by itself: it brakes at the edge.
+            if (Math.hypot(p.x + body.vx * 0.06, p.z + body.vz * 0.06) > this.R - 12) { this.dash = 0; body.vx *= 0.1; body.vz *= 0.1; }
+            if (this.dash <= 0) { body.vx *= 0.3; body.vz *= 0.3; }
+            p.x += body.vx * dt; p.z += body.vz * dt;
+            body.steps += 1250 * dt;
+        } else body.update(dt, want, this._world);
+        body.animate(dt, { act: this.dash > 0 ? 'push' : null });
 
-        // InputManager guarda e.code ('KeyW', 'ArrowUp'...), no caracteres.
-        const k = (...codes) => this.input && this.input.keys && codes.some(c => this.input.keys[c]);
-        const camYaw = this.camera.theta || 0;
-        let mx = 0, mz = 0;
-        if (k('KeyW', 'ArrowUp'))    { mx -= Math.sin(camYaw); mz -= Math.cos(camYaw); }
-        if (k('KeyS', 'ArrowDown'))  { mx += Math.sin(camYaw); mz += Math.cos(camYaw); }
-        if (k('KeyA', 'ArrowLeft'))  { mx -= Math.cos(camYaw); mz += Math.sin(camYaw); }
-        if (k('KeyD', 'ArrowRight')) { mx += Math.cos(camYaw); mz -= Math.sin(camYaw); }
-        const mag = Math.sqrt(mx*mx+mz*mz);
-        if (mag>0.001) { mx/=mag; mz/=mag; this.playerRotation=Math.atan2(mx,mz); }
-        const spd = 240 * (this._speedBoost > 0 ? 1.6 : 1);
-        this.playerPosition.x += mx * spd * dt;
-        this.playerPosition.z += mz * spd * dt;
-
-        // Animación del personaje (esquivar se siente mejor corriendo)
-        if (this.character) {
-            this.character.setState(mag > 0.001 ? 'RUN' : 'IDLE');
-            this.character.update(dt, createVector(mx * spd, 0, mz * spd), 0, this.playerRotation);
-        }
-
-        // Arena boundary
-        const px=this.playerPosition.x, pz=this.playerPosition.z;
-        const dist2 = Math.sqrt(px*px+pz*pz);
-        if (dist2 > 560) {
-            this.playerPosition.x = (px/dist2)*560;
-            this.playerPosition.z = (pz/dist2)*560;
-        }
-
-        // Collide with walls (doors, obstacles)
-        const col = this.environment.resolveCircleBlocksXZ(this.playerPosition.x, this.playerPosition.z, 24);
-        this.playerPosition.x = col.x; this.playerPosition.z = col.z;
-
-        if (this._invincible > 0) this._invincible--;
-        if (this._hitFlash   > 0) this._hitFlash--;
-        if (this._speedBoost > 0) this._speedBoost--;
-        if (this._repelActive > 0) this._repelActive--;
-
-        // Move enemies toward player
-        const ENEMY_SPD = 80 + this._wave * 12;
-        for (const enemy of this._waveEnemies) {
-            if (enemy.dead) continue;
-            const edx = this.playerPosition.x - enemy.x;
-            const edz = this.playerPosition.z - enemy.z;
-            const ed = Math.sqrt(edx*edx+edz*edz);
-            if (ed > 1) {
-                // Repel?
-                if (this._repelActive > 0) {
-                    enemy.x -= (edx/ed) * ENEMY_SPD * dt * 3;
-                    enemy.z -= (edz/ed) * ENEMY_SPD * dt * 3;
-                    // Empujados más allá del borde de la arena → eliminados.
-                    if (Math.sqrt(enemy.x*enemy.x + enemy.z*enemy.z) > 640) enemy.dead = true;
-                } else {
-                    enemy.x += (edx/ed) * ENEMY_SPD * dt;
-                    enemy.z += (edz/ed) * ENEMY_SPD * dt;
-                }
-            }
-            // Hit player?
-            if (ed < 50 && this._invincible === 0) {
-                this.lives--;
-                this._invincible = 80;
-                this._hitFlash = 25;
-                if (this.lives <= 0) {
-                    this._dead = true;
-                    this._emitGameEvent('antigravity-arena-dead', { wave: this._wave });
-                }
-            }
-        }
-
-        // Nueva oleada por tiempo: la dificultad escala aunque no haya combate
-        // directo. Si no queda ningún enemigo vivo, adelanta la siguiente.
-        this._waveClock += dt;
-        const aliveCount = this._waveEnemies.filter(e => !e.dead).length;
-        if (this._waveClock >= this._waveInterval || aliveCount === 0) {
-            this._waveClock = 0;
-            this._spawnNextWave();
-        }
-        // Descarta enemigos eliminados para no acumular el array entre oleadas.
-        if (this._waveEnemies.length > 40) {
-            this._waveEnemies = this._waveEnemies.filter(e => !e.dead);
-        }
-
-        // Collect power-ups
-        for (const pu of this._powerups) {
-            if (pu.collected) continue;
-            const ddx = this.playerPosition.x - pu.x;
-            const ddz = this.playerPosition.z - pu.z;
-            if (Math.sqrt(ddx*ddx+ddz*ddz) < 55) {
-                pu.collected = true;
-                if (pu.type === 'speed')  this._speedBoost  = 300;
-                if (pu.type === 'repel')  this._repelActive = 180;
-                if (pu.type === 'heal' && this.lives < this._maxLives) this.lives++;
-                this._emitGameEvent('antigravity-collectible', { collectibleId: `arena_pu_${pu.type}` });
-            }
-        }
-
-        this.camera.update(
-            createVector(this.playerPosition.x, 0, this.playerPosition.z),
-            this.input && this.input.getMouseDelta ? this.input.getMouseDelta() : { x:0, y:0 }
-        );
-        this._updateArenaHUD();
-    }
-
-    // ── Render ────────────────────────────────────────────────────────
-    draw() {
-        background(25, 10, 10);
-        this._drawBackdropGradient([30, 8, 16], [172, 54, 32]);
-
-        ambientLight(100, 60, 60);
-        directionalLight(255, 120, 80, -0.4, 0.85, -0.3);
-        directionalLight(180, 60, 60, 0.5, 0.3, 0.5);
-
-        this.environment.draw();
-        this._drawArenaFloor();
-        this._drawEnemies();
-        this._drawPowerups();
-
-        if (this.character) {
-            const flickerHidden = this._invincible > 0 && Math.floor(this._invincible / 4) % 2 === 0;
-            if (!flickerHidden) {
-                push();
-                translate(this.playerPosition.x, this.playerPosition.y, this.playerPosition.z);
-                rotateY(this.playerRotation);
-                this.character.display();
-                pop();
-            }
-        }
-
-        // Hit flash — al final para quedar encima de la escena
-        if (this._hitFlash > 0) {
-            this._drawScreenFlash(220, 30, 30, Math.floor((this._hitFlash / 25) * 130));
-        }
-    }
-
-    _drawArenaFloor() {
-        // Arena circular con bordes de roca
-        push();
-        translate(0, 1, 0);   // above Environment's disc (y=2): same height flickers
-        rotateX(Math.PI/2);
-        noStroke();
-        fill(50, 28, 28);
-        ellipse(0, 0, 1120, 1120, 48);
-        translate(0, 0, 0.8);
-        fill(42, 22, 22);
-        ellipse(0, 0, 900, 900, 48);
-        // Center mark
-        stroke(100, 40, 40, 100); strokeWeight(2); noFill();
-        ellipse(0, 0, 200, 200, 24);
-        pop();
-    }
-
-    _drawEnemies() {
-        const tick = typeof frameCount !== 'undefined' ? frameCount : 0;
-        for (const enemy of this._waveEnemies) {
-            if (enemy.dead) continue;
-            push();
-            translate(enemy.x, 0, enemy.z);
-            noStroke();
-            // Pulsating red enemy
-            const pulse = 1 + Math.sin(tick * 0.1 + enemy.x * 0.02) * 0.08;
-            scale(pulse, pulse, pulse);
-            fill(200, 40, 40);
-            sphere(28, 10, 8);
-            fill(230, 60, 60);
-            translate(0, -34, 0);
-            sphere(18, 8, 6);
-            pop();
-        }
-    }
-
-    _drawPowerups() {
-        const tick = typeof frameCount !== 'undefined' ? frameCount : 0;
-        const typeColors = { speed:[100,160,255], repel:[255,80,80], heal:[80,255,120] };
-        for (const pu of this._powerups) {
-            if (pu.collected) continue;
-            const col = typeColors[pu.type] || [255,255,0];
-            const bob = Math.sin(tick*0.07 + pu.x*0.01) * 12;
-            push();
-            translate(pu.x, -40+bob, pu.z);
-            rotateY(tick*0.05);
-            noStroke(); fill(...col);
-            push(); cone(20, 26, 6, 1); pop();
-            push(); rotateX(Math.PI); cone(20, 26, 6, 1); pop();
-            pop();
-            // Glow ring
-            push();
-            translate(pu.x, -3, pu.z);
-            rotateX(Math.PI/2); noFill();
-            stroke(...col, 100); strokeWeight(2);
-            ellipse(0,0,70,70,16);
-            pop();
-        }
-    }
-
-    _buildArenaHUD() {
-        if (document.getElementById('arena-hud')) return;
-        const hud = document.createElement('div');
-        hud.id = 'arena-hud';
-        hud.style.cssText = `position:absolute;top:var(--ag-hud-top);right:16px;
-            background:rgba(14,15,17,.88);border:1px solid var(--c-border,#252830);
-            border-radius:var(--radius,6px);backdrop-filter:blur(10px);
-            padding:8px 14px;pointer-events:none;z-index:860;
-            font-family:var(--ag-font-display,monospace);min-width:110px;`;
-        hud.innerHTML = `
-            <div style="font-size:12px;color:#e05555;margin-bottom:4px;">Lives</div>
-            <div id="arena-lives" style="font-size:18px;font-weight:700;color:var(--c-text);">❤️❤️❤️</div>
-            <div id="arena-wave" style="font-size:12px;color:var(--c-text-dim);margin-top:6px;">Wave 0</div>
-            <div id="arena-timer" style="font-size:12px;color:var(--c-text-dim);margin-top:2px;">00:00</div>
-            <div id="arena-boost" style="font-size:12px;color:#6dffa6;margin-top:4px;display:none;"></div>
-        `;
-        document.body.appendChild(hud);
-    }
-
-    _updateArenaHUD() {
-        const lel = document.getElementById('arena-lives');
-        const wel = document.getElementById('arena-wave');
-        const tel = document.getElementById('arena-timer');
-        const bel = document.getElementById('arena-boost');
-        if (lel) lel.textContent = '❤️'.repeat(Math.max(0,this.lives)) + '🖤'.repeat(Math.max(0,this._maxLives-this.lives));
-        if (wel) wel.textContent = `Wave ${this._wave}`;
-        if (tel) {
-            const remain = Math.max(0, this._surviveTimer - this._elapsed);
-            const m = Math.floor(remain/60), s = Math.floor(remain%60);
-            tel.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-        }
-        if (bel) {
-            const b = this._speedBoost > 0 ? '⚡ Speed boost' : (this._repelActive > 0 ? '🔴 Repel' : '');
-            bel.textContent = b; bel.style.display = b ? 'block' : 'none';
-        }
-    }
-
-    dispose() {
-        const hud = document.getElementById('arena-hud');
-        if (hud) hud.remove();
-        super.dispose();
-    }
-
-    _seedArena() {
-        const props = []; let n = 0; const uid = () => `ar_${++n}`;
-        // Spawn central
-        props.push({
-            id:uid(),type:'Spawn',assetId:'__spawn__',emoji:'🚩',displayName:'Spawn',color:'#2f8fff',
-            pos:{x:0,y:0,z:0},rot:{x:0,y:0,z:0},scale:{x:1,y:1,z:1},
-            metadata:{role:'player_spawn',noDNA:true},
-            children:[{id:uid()+'m',type:'Cylinder',pos:{x:0,y:-25,z:0},rot:{x:0,y:0,z:0},scale:{x:0.35,y:1.1,z:0.35},color:'#2f8fff'}],
-            collision:{type:'none',aabb:{offset:{x:0,y:0,z:0},halfExtents:{x:35,y:35,z:35}}}
+        this._enemies(dt);
+        this._shots(dt);
+        this.drops = this.drops.filter((d) => {
+            if (Math.hypot(d.x - p.x, d.z - p.z) > 62) return true;
+            if (d.kind === 'gem') this.gotGem(d.x, -40, d.z);
+            else { this.sound('collect'); this.fx.burst(d.x, -50, d.z, '#ff7d9a', 12); if (d.kind === 'heart') this.hearts = Math.min(3, this.hearts + 1); else this.mega = 7; this.fx.pop(d.kind === 'heart' ? '+1 ❤️' : 'Mega dash!', p.x, -210, p.z, true); }
+            return false;
         });
-        // Algunos props decorativos en la arena para dar cover
-        const covers = [{x:200,z:0},{x:-200,z:0},{x:0,z:200},{x:0,z:-200},{x:150,z:150},{x:-150,z:-150}];
-        covers.forEach(({x,z}) => {
-            props.push({
-                id:uid(),type:'Group',assetId:'Boulder_1',emoji:'🗿',displayName:'Boulder',color:'#555',
-                pos:{x,y:0,z},rot:{x:0,y:Math.random()*Math.PI*2,z:0},scale:{x:1.2,y:1.2,z:1.2},
-                metadata:{noDNA:false},children:[],
-                collision:{type:'block',aabb:{offset:{x:0,y:0,z:0},halfExtents:{x:40,y:60,z:40}}}
+        if (p.y > 460) {
+            this._hurt(true);
+            if (!this.over) { body.place(0, 0, 0, 0); this.safe = 2; }
+        }
+        if (!this.enemies.length && !this.over) { this.pause -= dt; if (this.pause <= 0) { this._nextWave(); this.pause = 1.1; } }
+        this._look();
+    }
+
+    // A little help: the dash bends towards an enemy who is almost in line.
+    _aim(a) {
+        let best = a, less = 0.5;
+        this.enemies.forEach((e) => {
+            const dx = e.x - this.body.pos.x, dz = e.z - this.body.pos.z;
+            if (Math.hypot(dx, dz) > 380 || e.state !== 'walk') return;
+            let d = (Math.atan2(dx, dz) - a) % TWO_PI;
+            if (d > PI) d -= TWO_PI;
+            if (d < -PI) d += TWO_PI;
+            if (Math.abs(d) < less) { less = Math.abs(d); best = a + d; }
+        });
+        return best;
+    }
+
+    _enemies(dt) {
+        const p = this.body.pos;
+        this.enemies.forEach((e) => {
+            e.t += dt; e.hit -= dt;
+            const dx = p.x - e.x, dz = p.z - e.z, far = Math.hypot(dx, dz) || 1;
+            if (e.state === 'drop') {
+                e.vy += 1700 * dt; e.y += e.vy * dt;
+                if (e.y >= 0) { e.y = 0; e.vy = 0; e.state = 'walk'; e.t = Math.random(); this.fx.dust(e.x, 0, e.z, 5); }
+                return;
+            }
+            const v = Math.hypot(e.vx, e.vz), fly = e.state === 'fly';
+            if (fly) { const k = Math.exp(-1.9 * dt); e.vx *= k; e.vz *= k; if (v < 130) e.state = 'walk'; }
+            else if (e.state === 'walk') {
+                let sx = dx / far, sz = dz / far, speed = e.speed * (1 + Math.min(0.5, this.wave * 0.03));
+                if (e.throws && far < 330) { sx = -sx; sz = -sz; if (Math.hypot(e.x + sx * 60, e.z + sz * 60) > this.R - 60) speed = 0; }
+                if (e.throws && far >= 330 && far < 560) speed = 0;
+                // Keep apart from the others, so they surround instead of queueing.
+                this.enemies.forEach((o) => { const ox = e.x - o.x, oz = e.z - o.z, d = Math.hypot(ox, oz); if (o !== e && d < 95 && d > 0) { sx += ox / d * 0.7; sz += oz / d * 0.7; } });
+                const k = 1 - Math.exp(-6 * dt);
+                e.vx += (sx * speed - e.vx) * k; e.vz += (sz * speed - e.vz) * k;
+                e.facing = Math.atan2(dx, dz);
+                if (e.lunge && far < 330 && e.t > 1.7) { e.state = 'ready'; e.t = 0; }
+                if (e.throws && e.t > 2.4 && far < 760) { e.t = 0; e.arm = 0.4; this.shots.push({ x: e.x, z: e.z, vx: dx / far * 330, vz: dz / far * 330, life: 4, from: e }); this.sound('swing'); }
+                e.arm = Math.max(0, (e.arm || 0) - dt);
+            } else if (e.state === 'ready') {            // a moment of warning
+                e.vx = e.vz = 0;
+                if (e.t < 0.35) e.facing = Math.atan2(dx, dz);
+                if (e.t > 0.6) { e.state = 'lunge'; e.t = 0; e.vx = Math.sin(e.facing) * 820; e.vz = Math.cos(e.facing) * 820; this.sound('dash'); }
+            } else if (e.state === 'lunge' && e.t > 0.4) { e.state = 'walk'; e.t = 0; e.vx *= 0.2; e.vz *= 0.2; }
+            e.x += e.vx * dt; e.z += e.vz * dt;
+            if (!fly) e.steps += v * dt;
+
+            if (Math.hypot(e.x, e.z) > this.R + 10 && e.state !== 'out') {
+                if (fly || e.state === 'lunge') { e.state = 'out'; e.vy = -120; this._ko(e); }
+                else { const r = Math.hypot(e.x, e.z); e.x *= this.R / r; e.z *= this.R / r; }
+            }
+            if (e.state === 'out') { e.vy += 1500 * dt; e.y += e.vy * dt; return; }
+
+            // Someone flying knocks down whoever is behind.
+            if (fly && v > 300) this.enemies.forEach((o) => {
+                if (o === e || o.hit > 0 || (o.state !== 'walk' && o.state !== 'ready')) return;
+                const ox = o.x - e.x, oz = o.z - e.z, d = Math.hypot(ox, oz);
+                if (d < 74) { o.state = 'fly'; o.hit = 0.3; o.vx = ox / d * v * 0.85 / o.weight; o.vz = oz / d * v * 0.85 / o.weight; e.vx *= 0.5; e.vz *= 0.5; this.sound('hit'); }
             });
+
+            const reach = 30 + 32 * e.size;
+            if (far < reach + (this.dash > 0 ? 22 : 0) && p.y > -60 && p.y < 60) {
+                if (this.dash > 0 && e.hit <= 0) this._strike(e);
+                else if (this.dash <= 0 && e.state !== 'fly' && this.safe <= 0 && e.hit <= 0) {
+                    const push = e.state === 'lunge' ? 900 : 560;
+                    this.body.vx = -(-dx / far) * push; this.body.vz = dz / far * push;
+                    this._hurt(false);
+                    e.vx = -dx / far * 200; e.vz = -dz / far * 200;
+                }
+            }
         });
-        this.environment.updateData(props, { persist: true });
+        this.enemies = this.enemies.filter((e) => e.y < 900);
+    }
+
+    _strike(e) {
+        const power = (this.mega > 0 ? 1900 : 1150) / e.weight;
+        e.state = 'fly'; e.hit = 0.35;
+        e.vx = this.dir[0] * power; e.vz = this.dir[1] * power;
+        this.cool = Math.min(this.cool, 0.18);          // a hit gives the next dash sooner
+        this.safe = Math.max(this.safe, 0.3);
+        this.stop = 0.05;
+        this.sound('hit');
+        this.fx.hit(12, 0);
+        this.fx.burst(e.x, -80, e.z, e.top, 10, 320);
+    }
+
+    _ko(e) {
+        this.kos += 1; this.combo += 1; this._comboT = 1.6;
+        this.sound('collect');
+        this.fx.burst(e.x, -40, e.z, '#ffffff', 14, 360);
+        this.fx.pop(this.combo > 1 ? `${this.combo} at once!` : 'Out!', e.x * 0.9, -120, e.z * 0.9, this.combo > 1);
+        if (this.combo === 3) this._drop('gem');
+    }
+
+    _shots(dt) {
+        const p = this.body.pos;
+        this.shots = this.shots.filter((s) => {
+            s.x += s.vx * dt; s.z += s.vz * dt; s.life -= dt;
+            if (s.back) {
+                const e = this.enemies.find((o) => o.state === 'walk' && Math.hypot(o.x - s.x, o.z - s.z) < 70);
+                if (e) { this.dir = [s.vx / 900, s.vz / 900]; this._strike(e); return false; }
+            } else if (Math.hypot(s.x - p.x, s.z - p.z) < 52) {
+                if (this.dash > 0) { s.back = true; s.vx *= -2.7; s.vz *= -2.7; s.life = 2; this.sound('swing'); this.fx.pop('Returned!', p.x, -200, p.z); return true; }
+                if (this.safe <= 0) { this._hurt(false); return false; }
+            }
+            return s.life > 0;
+        });
+    }
+
+    _hurt(fell) {
+        if (this.over) return;
+        this.hearts -= 1; this.safe = 1.3;
+        this.sound(fell ? 'deny' : 'hit');
+        this.fx.hit(20, 110);
+        if (this.hearts > 0) return;
+        const w = this.wave;
+        this.finish({
+            win: w >= 3, title: w >= 3 ? 'Good fight' : 'Try again',
+            goals: [['Reach wave 3', w >= 3], ['Reach wave 6', w >= 6], ['Reach wave 10', w >= 10]],
+            score: { label: 'Knocked out', value: this.kos, best: 'high' }, stats: [['Waves', w]]
+        });
+    }
+
+    idle(dt) {
+        const b = this.body;
+        if (this.over && b.pos.y < 900) b.update(dt, { x: 0, z: 0, amount: 0 }, this._world);
+        b.animate(dt, { act: this.over ? (b.grounded ? 'sit' : 'fall') : null });
+        this._look();
+    }
+
+    _look() { const p = this.body.pos; this.camera.update(createVector(p.x * 0.55, 60, p.z * 0.55), this.input.getMouseDelta()); }
+
+    // ── Drawing ─────────────────────────────────────────────────────────────
+    draw() {
+        background(18, 10, 24);
+        this._drawBackdropGradient([24, 14, 48], [150, 58, 84]);
+        this.applyShake();
+        ambientLight(100, 84, 112);
+        directionalLight(255, 222, 200, -0.45, 0.85, -0.3);
+        const disc = (r, y, h, c) => { push(); noStroke(); fill(c); ambientMaterial(c); translate(0, y + h / 2, 0); cylinder(r, h, 56, 1); pop(); };
+        disc(this.R, 0, 40, '#4d4668'); disc(this.R * 0.94, 40, 60, '#332d49'); disc(this.R * 0.62, -1, 4, '#5b5379'); disc(this.R * 0.6, -1.6, 4, '#4d4668');
+        this.ring(0, 0, 0, this.R - 10, '#ff7d9a', 9);
+        const p = this.body.pos;
+        this.drops.forEach((d) => {
+            if (d.kind === 'gem') { this.drawGem(d.x, 0, d.z); return; }
+            const y = -48 + Math.sin(millis() / 300) * 6, c = d.kind === 'heart' ? '#ff5c7a' : '#ffd24a';
+            this.ring(d.x, 0, d.z, 34, c, 5);
+            push(); noStroke(); fill(c); ambientMaterial(c); translate(d.x, y, d.z); rotateY(millis() / 600);
+            if (d.kind === 'heart') { [-10, 10].forEach((x) => { push(); translate(x, -8, 0); sphere(13, 14, 10); pop(); }); translate(0, 8, 0); rotateZ(QUARTER_PI); box(23, 23, 18); }
+            else { cone(20, 34, 5, 1); translate(0, -14, 0); rotateX(PI); cone(20, 34, 5, 1); }
+            pop();
+        });
+        this.enemies.forEach((e) => this._drawEnemy(e));
+        this.shots.forEach((s) => { push(); noStroke(); fill(s.back ? '#ffffff' : '#6ef0dc'); emissiveMaterial(s.back ? '#ffffff' : '#6ef0dc'); translate(s.x, -84, s.z); sphere(15, 14, 10); pop(); this.blob(s.x, 0, s.z, 15, 80); });
+        if (this.mega > 0) this.ring(p.x, p.y, p.z, 46, '#ffd24a', 5);
+        if (this.safe <= 0 || this.over || this.dash > 0 || Math.floor(this.safe * 12) % 2 === 0) this.body.draw();
+        this.fx.draw();
+    }
+
+    _drawEnemy(e) {
+        if (e.state === 'drop') this.blob(e.x, 0, e.z, 36 * constrain(1 + e.y / 700, 0.2, 1), 110);
+        const fly = e.state === 'fly' || e.state === 'out', v = Math.hypot(e.vx, e.vz), ready = e.state === 'ready';
+        if (ready) this.ring(e.x, 0, e.z, 40 + e.t * 30, '#ffffff', 5);
+        const move = fly || e.state === 'drop' ? 'fall' : ready ? 'crouch' : e.arm > 0 ? 'point' : v > 190 ? 'run' : v > 20 ? 'walk' : 'stand';
+        const c = CONFIG.factory.face;
+        push();
+        translate(e.x, e.y, e.z); rotateY(e.facing); scale(e.size);
+        if (fly) rotateX(-0.5);
+        Mannequin.draw(Mannequin.pose(move, millis() / 1000 + e.x, e.steps / (v > 190 ? 235 : 138) / e.size),
+            { skin: ready ? '#ffffff' : '#f0d9c0', top: e.top, legs: e.legs, shoes: '#1c1826', build: e.build || 0.5, hat: { type: e.hat, color: e.legs, secondaryColor: '#ffffff' }, face: { ...c, style: fly ? 'wow' : e.face } });
+        pop();
     }
 }
 
 if (typeof window !== 'undefined') {
     window.ArenaGame = ArenaGame;
-    if (typeof GameRegistry !== 'undefined') {
-        GameRegistry.setFactory('ARENA', () => new ArenaGame());
-    }
+    if (typeof GameRegistry !== 'undefined') GameRegistry.setFactory('ARENA', () => new ArenaGame());
 }

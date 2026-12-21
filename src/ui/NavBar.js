@@ -25,7 +25,7 @@ class NavBar {
             #nav-logo svg { width: 22px; height: 22px; flex: none; }
             #nav-links {
                 display: flex; gap: 2px; padding: 3px; border-radius: 99px;
-                background: var(--c-surface); border: 1px solid var(--c-border); backdrop-filter: blur(20px);
+                background: var(--c-surface); border: 1px solid var(--c-border);
             }
             .nav-link {
                 display: flex; align-items: center; min-height: 32px; padding: 0 16px; border-radius: 99px;

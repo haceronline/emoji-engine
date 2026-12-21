@@ -34,7 +34,7 @@
 └─────────────────────────────────────────────────────────────┘
                               ▲
 ┌─────────────────────────────────────────────────────────────┐
-│  UI          NavBar · MainMenu · PlayPanels · InfoPanel     │  ← surfaces
+│  UI          NavBar · GameShell · PlayPanels · InfoPanel     │  ← surfaces
 │              ModellerOverlay (DOM panels)                   │
 └─────────────────────────────────────────────────────────────┘
 ```

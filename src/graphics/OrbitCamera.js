@@ -126,7 +126,10 @@ class OrbitCamera {
 
         // Smoothly interpolate Position (Faster Follow)
         // 0.25 is snappier than 0.1
-        this.position.lerp(desiredPos, 0.25);
+        // (the same speed at any frame rate)
+        const dt = typeof deltaTime === 'number' ? Math.min(0.05, deltaTime / 1000) : 1 / 60;
+        if (this._cut) { this.position.set(desiredPos); this._cut = false; }
+        else this.position.lerp(desiredPos, 1 - Math.exp(-(this.smooth || 17) * dt));
 
         // 4. Update p5 Camera
         camera(

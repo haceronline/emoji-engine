@@ -7,6 +7,7 @@
 //   { shape: 'lathe',  p: [[radius, y]…], n, smooth }   y goes up from the base
 //   { shape: 'prism',  p: [[x, y]…], d }     outline extruded along z (convex)
 //   { shape: 'torus',  r, t, n }
+//   { shape: 'tube',   p: [[x, y, z]…], t }  a stroke through the points
 //   { shape: 'rock' | 'leaf', seed }         radius 1; size comes from scale
 // Every shape is centred on its middle. Each one is built once and reused.
 
@@ -117,6 +118,30 @@ const AGShapes = (function () {
         }
     }
 
+    function tube(o, { p, t }) {
+        const m = 8, rows = [], unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+        const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        const way = (i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)]; return unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]); };
+        const ring = (c, d, r, back) => {
+            const x = unit(cross(d, [0, 0.3, 1])), y = cross(d, x), row = [];
+            for (let j = 0; j <= m; j++) {
+                const a = j / m * Math.PI * 2, n = [0, 1, 2].map((k) => x[k] * Math.cos(a) + y[k] * Math.sin(a));
+                row.push(o.v(c[0] + n[0] * r + d[0] * back, c[1] + n[1] * r + d[1] * back, c[2] + n[2] * r + d[2] * back, n[0], n[1], n[2]));
+            }
+            rows.push(row);
+        };
+        p.forEach((c, i) => {
+            const d = way(i);
+            if (!i) { ring(c, d, 0.01, -t); ring(c, d, t * 0.75, -t * 0.65); }
+            ring(c, d, t, 0);
+            if (i === p.length - 1) { ring(c, d, t * 0.75, t * 0.65); ring(c, d, 0.01, t); }
+        });
+        for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < m; j++) {
+            o.f(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1]);
+            o.f(rows[i][j], rows[i + 1][j + 1], rows[i][j + 1]);
+        }
+    }
+
     // Icosphere with a seeded bump on each vertex. Rocks are faceted; leaves are soft.
     function lump(o, { shape, seed = 1 }) {
         const t = (1 + Math.sqrt(5)) / 2, unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
@@ -152,7 +177,7 @@ const AGShapes = (function () {
         f.forEach(([a, b, c]) => o.f(a, b, c));
     }
 
-    const BUILD = { round, lathe, prism, torus, rock: lump, leaf: lump };
+    const BUILD = { round, lathe, prism, torus, tube, rock: lump, leaf: lump };
 
     return {
         draw(params) {

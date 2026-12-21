@@ -1,8 +1,8 @@
 // src/ui/PlayTutorial.js
 // Fase 2 — Game Loop: first-run onboarding overlay for the PLAY page.
 //
-// First visit: what this is, the keys, and two ways in (play, or create your
-// character). Remembered in CONFIG.settings.
+// First visit: what this is and two ways in (play, or create your
+// character). Remembered in CONFIG.settings. Each game explains its own keys (GameShell.js).
 //
 // Re-openable any time via window.__playTutorial.show() (wired to a small
 // "?" affordance by the HUD/NavBar if desired).
@@ -54,7 +54,6 @@ class PlayTutorial {
             #ag-tutorial .tut-go { display: flex; flex-wrap: wrap; gap: 10px; }
             #ag-tutorial .tut-go .std-btn { min-height: 48px; padding: 0 22px; font-size: 15px; display: inline-flex; align-items: center; text-decoration: none; }
             #ag-tutorial .touch { display: none; }
-            @media (pointer: coarse) { #ag-tutorial .keys { display: none !important; } #ag-tutorial .touch { display: block; } }
             @media (max-width: 760px) { #ag-tutorial { background: linear-gradient(to top, #08090cf2 30%, #08090c33 100%); } #ag-tutorial .tut-card { padding: 0 24px 40px; } }
         `;
         document.head.appendChild(style);
@@ -70,12 +69,7 @@ class PlayTutorial {
             <div class="tut-card">
                 <div class="tut-lang"></div>
                 <h2>Play it. Then build it.</h2>
-                <p>Eight small 3D games, and the tools they are made with. All in your browser.</p>
-                <div class="tut-keys keys">
-                    <span><kbd>WASD</kbd><span>to move</span></span><span><kbd>Shift</kbd><span>to run</span></span>
-                    <span><kbd>Space</kbd><span>to jump</span></span><span>Drag to look around</span>
-                </div>
-                <div class="tut-keys touch">On a phone, use the stick and buttons on screen.</div>
+                <p>Nine small games in 3D, from racing to directing a movie, and the tools they are made with. All in your browser.</p>
                 <div class="tut-go">
                     <button class="tut-start std-btn std-btn-primary">Start playing</button>
                     <a class="tut-me std-btn" href="customization.html">Create my character</a>

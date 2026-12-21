@@ -16,7 +16,7 @@
 class MapSelector {
     constructor() {
         this.host = null;
-        this._onModeChange = () => this.render();
+        this._onModeChange = () => { this._autoSeedIfEmpty(); this.render(); };
         // Make sure the full prefab catalog (incl. new models) exists so maps
         // that reference decorative props render them in PLAY.
         if (typeof AssetRegistry !== 'undefined' && AssetRegistry.ensureDefaults) {
@@ -36,6 +36,7 @@ class MapSelector {
     // WALKER's maps, which — if clicked — would inject WALKER geometry into
     // that game's environment (wrong spawn, wrong bounds, reset state).
     _mode() {
+        if (typeof PlayPanels !== 'undefined') return PlayPanels.mode();
         return (typeof CONFIG !== 'undefined' && CONFIG.gameMode) ? CONFIG.gameMode : 'WALKER';
     }
 
@@ -51,7 +52,9 @@ class MapSelector {
             #ag-map-selector .ms-body { flex: 1; min-width: 0; }
             #ag-map-selector .ms-name { font-size: 13px; font-weight: 500; }
             #ag-map-selector .ms-desc { margin-top: 1px; font-size: 12px; line-height: 1.4; color: var(--c-text-dim); }
-            #ag-map-selector .ms-check { color: var(--c-ok); }
+            #ag-map-selector .ms-stars { flex: none; font-size: 13px; letter-spacing: 1px; color: #ffffff2e; }
+            #ag-map-selector .ms-stars b { font-weight: 400; color: #ffd24a; }
+            #ag-map-selector .ms-num { width: 24px; text-align: center; font-weight: 600; color: var(--c-text-dim); }
             #ag-map-selector .ms-empty { font-size: 13px; color: var(--c-text-dim); }
         `;
         document.head.appendChild(style);
@@ -106,12 +109,13 @@ class MapSelector {
             MapService.setActiveMapId(preset.mode, preset.id);
         }
         this.render();
-        this._toast(`${preset.name} loaded`);
+        if (g.begin) g.begin();
     }
 
     _autoSeedIfEmpty() {
         const g = window.game;
         if (!g || !g.environment) return;
+        if (g.levels && g.levels()) return;
         const hasContent = (g.environment.obstacles && g.environment.obstacles.length > 0);
         if (hasContent) return;
         if (typeof MapPresets === 'undefined') return;
@@ -126,29 +130,28 @@ class MapSelector {
         const activeId = (typeof MapService !== 'undefined' && MapService.activeMapId) ? MapService.activeMapId(mode) : null;
 
         this.host.innerHTML = '';
-        if (!presets.length) {
-            const e = document.createElement('div');
-            e.className = 'ms-empty';
-            e.innerText = 'This mode builds its own levels.';
-            this.host.appendChild(e);
+        const g = window.game, levels = g && g.levels && g.levels();
+        if (levels) {
+            levels.forEach((level, i) => this._row({
+                icon: level.emoji ? `<span class="ms-emoji">${level.emoji}</span>` : `<span class="ms-num">${i + 1}</span>`,
+                name: level.name || `Level ${i + 1}`, note: level.note, active: i === g.level, record: `${g.id}/${i}`, stars: g.id !== 'SCENES'
+            }, () => g.loadLevel(i)));
             return;
         }
+        presets.forEach((preset) => this._row({
+            icon: `<span class="ms-emoji">${preset.emoji || '🗺️'}</span>`, name: preset.name, note: preset.description,
+            active: preset.id === activeId, record: `${mode}/${preset.id}`, stars: true
+        }, () => this.applyPreset(preset)));
+    }
 
-        presets.forEach((preset) => {
-            const done = (typeof AGProgress !== 'undefined') ? AGProgress.isComplete(mode, preset.id) : false;
-            const row = document.createElement('div');
-            row.className = 'ms-item' + (preset.id === activeId ? ' active' : '');
-            row.title = preset.description || '';
-            row.innerHTML = `
-                <span class="ms-emoji">${preset.emoji || '🗺️'}</span>
-                <div class="ms-body">
-                    <div class="ms-name"><span>${preset.name}</span> ${done ? '<span class="ms-check">✓</span>' : ''}</div>
-                    <div class="ms-desc">${preset.description || ''}</div>
-                </div>
-            `;
-            row.onclick = () => this.applyPreset(preset);
-            this.host.appendChild(row);
-        });
+    _row({ icon, name, note, active, record, stars }, onclick) {
+        const { stars: got, best } = AGProgress.record(record);
+        const row = document.createElement('div');
+        row.className = 'ms-item' + (active ? ' active' : '');
+        row.innerHTML = `${icon}<div class="ms-body"><div class="ms-name">${name}</div>${note ? `<div class="ms-desc">${note}</div>` : ''}</div>
+            ${stars ? `<span class="ms-stars">${[0, 1, 2].map((i) => (got >> i & 1 ? '<b>★</b>' : '★')).join('')}</span>` : ''}`;
+        row.onclick = onclick;
+        this.host.appendChild(row);
     }
 
     _toast(msg) {
@@ -177,7 +180,7 @@ if (typeof window !== 'undefined') {
 
     window.addEventListener('load', () => {
         const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        if (p.endsWith('/index') || p === '') {
+        if (p.endsWith('/index') || p === '' || p.endsWith('/scene_studio')) {
             // Defer slightly so App (window.game) and PlayPanels (#play-left-panel) exist.
             const tryInit = (tries) => {
                 if (window.game && document.getElementById('play-left-panel')) {

@@ -3,8 +3,7 @@
 //
 // Scoped on purpose (no pathfinding): an NPC patrols a small loop around its
 // home point and, when the player comes near, stops and turns to face them
-// with a friendly wave. Rendered as a simple capsule character so it's cheap
-// and visually distinct from the player.
+// with a friendly wave. They are the same mannequins that act in SCENES.
 
 class NPC {
     constructor(opts = {}) {
@@ -21,7 +20,18 @@ class NPC {
         this.facing = 0;
         this.phase = Math.random() * Math.PI * 2; // desync patrols
         this.state = 'PATROL'; // 'PATROL' | 'REACT'
-        this._bob = 0;
+        this._walked = 0;
+        this.phase0 = this.phase * 3;
+        // Everyone looks different, but always the same: it depends on the id.
+        let n = 7;
+        for (const c of String(this.id)) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+        const pick = (list, k) => list[(n >> k) % list.length];
+        this.look = {
+            skin: pick(['#f2c9a4', '#c68a5e', '#8d5a3b', '#e8b48c'], 2), top: pick([this.color, '#5b7cfa', '#e0529c', '#6ee7a8', '#ffd24a'], 5),
+            legs: pick(['#27364f', '#3a3f4a', '#6b4a35'], 8), shoes: pick(['#ffffff', '#22252c'], 11), build: 0.3 + (n % 5) / 8,
+            face: { ...CONFIG.factory.face, style: pick(['Geometric', 'happy'], 3) },
+            hat: { type: pick(['hair', 'cap', 'beanie', 'hair'], 6), color: pick(['#3b2417', '#1c1c22', '#b5562b', '#d8b25a'], 9), secondaryColor: '#ffffff' }
+        };
         this._wave = 0;
     }
 
@@ -48,6 +58,7 @@ class NPC {
             const nz = this.home.z + Math.sin(this.phase) * this.patrolRadius;
             const mvx = nx - this.pos.x;
             const mvz = nz - this.pos.z;
+            this._walked += Math.hypot(mvx, mvz);
             if (Math.abs(mvx) > 0.001 || Math.abs(mvz) > 0.001) {
                 this.facing = this._lerpAngle(this.facing, Math.atan2(mvx, mvz), 1 - Math.exp(-8 * dt));
             }
@@ -56,8 +67,6 @@ class NPC {
         }
 
         if (typeof getHeight === 'function') this.pos.y = getHeight(this.pos.x, this.pos.z);
-        // Walking bob (only while patrolling).
-        this._bob += dt * (this.state === 'PATROL' ? 8 : 0);
     }
 
     _lerpAngle(a, b, t) {
@@ -68,60 +77,13 @@ class NPC {
     }
 
     display() {
-        const bob = Math.sin(this._bob) * 3;
+        const t = millis() / 1000 + this.phase0, greeting = this.state === 'REACT';
+        const j = Mannequin.pose(greeting ? 'wave' : 'walk', t, this._walked / 138);
         push();
-        translate(this.pos.x, this.pos.y + bob, this.pos.z);
+        translate(this.pos.x, this.pos.y, this.pos.z);
         rotateY(this.facing);
-        noStroke();
-
-        // Legs (two short cylinders)
-        fill('#3a3f4a');
-        push(); translate(-9, -18, 0); cylinder(6, 36, 8, 1); pop();
-        push(); translate(9, -18, 0); cylinder(6, 36, 8, 1); pop();
-
-        // Body
-        fill(this.color);
-        push(); translate(0, -52, 0); cylinder(17, 40, 12, 1); pop();
-
-        // Head
-        push(); translate(0, -82, 0);
-        sphere(15, 12, 10);
-        // Eyes
-        fill('#222');
-        push(); translate(-6, -2, 13); sphere(2.6, 6, 6); pop();
-        push(); translate(6, -2, 13); sphere(2.6, 6, 6); pop();
+        Mannequin.draw(j, this.look);
         pop();
-
-        // Waving arm when greeting; resting arm otherwise.
-        fill(this.color);
-        const waveAng = this._wave * (Math.sin(this._bob * 2.2) * 0.5 - 1.0);
-        push();
-        translate(18, -64, 0);
-        rotateZ(-0.3 + waveAng);
-        translate(0, 16, 0);
-        cylinder(5, 34, 8, 1);
-        pop();
-
-        push();
-        translate(-18, -64, 0);
-        rotateZ(0.3);
-        translate(0, 16, 0);
-        cylinder(5, 34, 8, 1);
-        pop();
-
-        pop();
-
-        // "!" bubble when reacting.
-        if (this.state === 'REACT' && this._wave > 0.5) {
-            push();
-            translate(this.pos.x, this.pos.y - 110, this.pos.z);
-            rotateY((typeof frameCount !== 'undefined' ? frameCount : 0) * 0.03);
-            fill('#ffe08a');
-            textAlign(CENTER, CENTER);
-            textSize(28);
-            text('👋', 0, 0);
-            pop();
-        }
     }
 }
 

@@ -2,7 +2,11 @@
 // SCENES: place people and things, frame it shot by shot, play it, export it.
 // Or start from a video: people become mannequins and the cuts become shots.
 //
-// The picture on screen is what the shot's camera sees. Dragging the empty set
+// It is one more game: same menu, goals and result as the others (GameShell.js
+// talks to it through `window.game`, made in _asGame). The player can also act:
+// T starts a take and the arrows, Shift and Space move the person live.
+//
+// The bright frame on screen is what the shot's camera sees. Dragging the empty set
 // moves that camera; dragging a person or a thing moves it along the floor.
 // World space here is y-up (see Mannequin.js); p5 gets -y.
 
@@ -24,6 +28,10 @@ const SCENE_LENSES = [[24, 'Wide · 24'], [35, 'Natural · 35'], [50, 'Close · 
 // Moves of your own character for each mannequin move
 const SCENE_ME = { stand: 'IDLE', walk: 'WALK', run: 'RUN', wave: 'WAVE', dance: 'DANCE', cheer: 'CELEBRATE' };
 
+// What someone can do while they act, on keys 1 to 9
+const SCENE_ACTS = ['wave', 'talk', 'phone', 'point', 'look', 'dance', 'cheer', 'sit', 'push'];
+const SCENE_FPS = 20;
+
 const scClamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const scMix = (a, b, k) => a + (b - a) * k;
 
@@ -36,6 +44,8 @@ class SceneStudio {
         this.history = [];
         this.sets = new SceneRenderer();
         this.me = new Character(CONFIG);
+        this.input = new InputManager();
+        document.body.classList.add('sc');
         this.models = {};
         AssetRegistry.ensureDefaults();
         AssetRegistry.getAll().forEach((a) => { this.models[a.id.replace(/_1$/, '')] = a; });
@@ -43,8 +53,151 @@ class SceneStudio {
         this.scene = this._valid(saved) ? saved : this._fresh('stairs');
         this._buildUI();
         this._bindStage();
+        this._asGame();
         this.layout();
         this._changed(false);
+    }
+
+    // ── One of the games ────────────────────────────────────────────────────
+    _asGame() {
+        const studio = this, list = SceneTemplates.list;
+        this.done = {};                       // what the director has done with this movie
+        window.game = {
+            id: 'SCENES', started: false, over: false, input: this.input,
+            get level() { return Math.max(0, list.findIndex((t) => t.id === studio.scene.id)); },
+            levels: () => list,
+            loadLevel: (i) => studio.loadMovie(list[i].id),
+            begin: () => studio.loadMovie(list[window.game.level].id),
+            hud: () => ({ note: studio._mission() }),
+            resume() { this.over = false; }
+        };
+    }
+
+    loadMovie(id) {
+        this.scene = this._fresh(id);
+        this.time = 0; this.selected = null; this.view = 'start'; this.playing = false; this.done = {};
+        window.game.over = false;
+        this.layout();
+        this._changed();
+        window.dispatchEvent(new CustomEvent('ag-round-ready'));
+        if (window.__mapSelector) window.__mapSelector.render();
+    }
+
+    // The next thing to try, one at a time.
+    _mission() {
+        const g = window.game, d = this.done;
+        if (this.act) return this.act.wait > 0 ? String(Math.ceil(this.act.wait)) : `● ${(this.act.dur - this.act.t).toFixed(1)}`;
+        if (this.playing || this.recorder || g.over || d.wrapped) return '';
+        const touch = matchMedia('(pointer: coarse)').matches;
+        if (!d.act) return touch ? '1/3 · Act a take: tap Act' : '1/3 · Act a take: press T';
+        if (!d.camera) return '2/3 · Drag the picture to place the camera';
+        return touch ? '3/3 · Tap ▶ and watch your movie' : '3/3 · Press Space and watch your movie';
+    }
+
+    _wrap() {
+        const d = this.done, g = window.game;
+        if (!d.act || d.wrapped || g.over) return;
+        d.wrapped = g.over = true;
+        this.playing = false;
+        AGAudio.play('victory');
+        const next = g.level + 1;
+        window.dispatchEvent(new CustomEvent('ag-round-over', { detail: {
+            mode: 'SCENES', win: true, level: `SCENES/${g.level}`, title: 'That’s a wrap!', stats: [['Shots', this.scene.shots.length], ['Seconds', this.length.toFixed(1)]],
+            goals: [['Act a take', true], ['Place the camera yourself', !!d.camera], ['Use 3 shots or more', this.scene.shots.length >= 3]],
+            again: ['Keep editing', () => { g.over = false; }], extra: ['Save the video', () => { g.over = false; this.exportVideo(); }],
+            next: next < SceneTemplates.list.length ? () => g.loadLevel(next) : null
+        } }));
+        this._refresh();
+    }
+
+    // ── Acting ──────────────────────────────────────────────────────────────
+    // The person is moved live while the shot runs; what they do is kept as a
+    // list of [x, y, z, turn, move, stride], SCENE_FPS per second.
+    startAct() {
+        if (this.busy || this.recorder || this.act) return;
+        if (!this.selected || this.selected.kind !== 'people') {
+            const { i } = this.at(this.time), here = this.scene.people.find((p) => !this.takeOf(p, i).off);
+            if (here) this.selected = { kind: 'people', id: here.id }; else this.addPerson('me');
+        }
+        const person = this.item(), { i, shot } = this.at(this.time);
+        this.time = this.startOf(i);
+        this.view = 'start';
+        this.playing = false;
+        const spot = this._where('people', person), was = this.takeOf(person, i), at = was.track || was.acted ? spot : was;
+        this.body = this.body || new Body(this.me, { speed: 130, sprint: 300, jumpSpeed: 560, accel: 14 });
+        this.body.place(at.x, 0, at.z, was.rot || 0);
+        this.body.steps = 0;
+        this.act = { person, shot, start: this.time, wait: 3, t: 0, dur: shot.dur, frames: [], emote: null };
+        if (this.video) this.video.pause();
+        document.body.classList.add('sc-acting');
+        if (window.__mobileControls) window.__mobileControls._onMode();
+        this.input.release();
+        this.layout();
+        this._refresh();
+    }
+
+    _emote(move) { if (this.act) { this.act.emote = this.act.emote === move ? null : move; AGAudio.play('tick'); this._showEmotes(); } }
+
+    _actFrame(dt) {
+        const a = this.act, b = this.body, input = this.input;
+        input.update();
+        if (a.wait > 0) {
+            const was = Math.ceil(a.wait);
+            a.wait -= dt;
+            if (Math.ceil(a.wait) !== was) AGAudio.play(a.wait > 0 ? 'tick' : 'objective');
+        } else {
+            a.t = Math.min(a.dur, a.t + dt);
+            this.time = Math.min(a.start + a.t, a.start + a.dur - 1e-4);
+        }
+        SCENE_ACTS.forEach((m, n) => { if (input.tap(`Digit${n + 1}`)) this._emote(m); });
+        const s = input.getAxisInput(), amount = Math.min(1, s.mag()), turn = this.cameraAt(this.time).yaw + Math.PI - Math.atan2(s.x, s.y);
+        if ((amount > 0.1 || input.tap('Space')) && a.emote && a.emote !== 'push') { a.emote = null; this._showEmotes(); }
+        b.update(dt, { x: Math.sin(turn), z: Math.cos(turn), amount: amount > 0.08 ? amount : 0 }, { floor: () => 0 }, { sprint: input.getRun(), jump: input.tap('Space'), jumpHeld: input.getJump() });
+        if (b.jumped) AGAudio.play('jump');
+        const pace = b.pace, low = input.held('KeyC');
+        const move = !b.grounded ? (b.vy > 120 ? 'fall' : 'jump') : pace > 200 ? 'run' : pace > 12 ? (low ? 'sneak' : a.emote === 'push' ? 'push' : 'walk') : low ? 'crouch' : a.emote || 'stand';
+        a.now = [b.pos.x, -b.pos.y, b.pos.z, b.facing, move, b.steps / (Mannequin.MOVES[move].stride || 150)];
+        if (a.wait <= 0) while (a.frames.length <= a.t * SCENE_FPS) a.frames.push(a.now.map((v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)));
+        input.endFrame();
+        if (a.t >= a.dur) this.endAct(true);
+    }
+
+    endAct(keep) {
+        const a = this.act;
+        if (!a) return;
+        this.act = null;
+        document.body.classList.remove('sc-acting');
+        this.input.release();
+        this.time = a.start;
+        if (keep) {
+            a.person.takes[a.shot.id] = { x: a.frames[0][0], z: a.frames[0][2], rot: a.frames[0][3], move: 'acted', acted: { fps: SCENE_FPS, frames: a.frames } };
+            this.done.act = true;
+            AGAudio.play('collect');
+            AGStage.toast('Good take!');
+            this.view = 'start';
+        }
+        this.layout();
+        this._changed(keep);
+        if (keep) { this.playing = true; this._one = a.start + a.dur; this.layout(); this._refresh(); }      // watch it once
+    }
+
+    _actedAt(acted, local) {
+        const { fps, frames } = acted, f = local * fps, a = scClamp(Math.floor(f), 0, frames.length - 1), b = Math.min(a + 1, frames.length - 1), k = scClamp(f - a, 0, 1);
+        const A = frames[a], B = frames[b];
+        let turn = (B[3] - A[3]) % (Math.PI * 2);
+        if (turn > Math.PI) turn -= Math.PI * 2;
+        if (turn < -Math.PI) turn += Math.PI * 2;
+        // The move before this one, if it changed a moment ago: melt out of it.
+        let from = null, since = 0;
+        for (let n = 1; n <= 3 && a - n >= 0; n++) if (frames[a - n][4] !== A[4]) { from = frames[a - n][4]; since = (n - 1 + k) / 3; break; }
+        return { x: scMix(A[0], B[0], k), y: scMix(A[1], B[1], k), z: scMix(A[2], B[2], k), rot: A[3] + turn * k, move: A[4], step: A[4] === B[4] ? scMix(A[5], B[5], k) : A[5], from, since };
+    }
+
+    _actedJoints(s, time) {
+        const pose = (m) => { const j = Mannequin.pose(m, time, s.step); return m === 'jump' || m === 'fall' ? Mannequin.ground(j, 0) || j : j; };
+        let j = pose(s.move);
+        if (s.from) j = Mannequin.blend(pose(s.from), j, s.since);
+        return Mannequin.place(j, s.x, s.y, s.z, s.rot);
     }
 
     // ── Data ────────────────────────────────────────────────────────────────
@@ -83,6 +236,7 @@ class SceneStudio {
             if (i === index) return take;
             const after = { ...take };
             if (take.track) return { ...take, off: true };
+            if (take.acted) { const end = take.acted.frames[take.acted.frames.length - 1]; return { x: end[0], z: end[2], rot: end[3], move: ['walk', 'run', 'sneak', 'jump', 'fall', 'push'].includes(end[4]) ? 'stand' : end[4] }; }
             if (take.to) { after.rot = Math.atan2(take.to.x - take.x, take.to.z - take.z); after.x = take.to.x; after.z = take.to.z; delete after.to; if (Mannequin.MOVES[take.move] && Mannequin.MOVES[take.move].stride) after.move = 'stand'; }
             return after;
         }
@@ -150,6 +304,7 @@ class SceneStudio {
 
     /** Change the framing the user is looking at. */
     _aim(change) {
+        if (this.view !== 'top') this.done.camera = true;
         if (this.view === 'top') { change(this.over); return; }
         const { shot, i } = this.at(this.time);
         const end = this.view === 'end' && shot.move !== 'still';
@@ -186,6 +341,8 @@ class SceneStudio {
             Mannequin.JOINTS.forEach((n, j) => { out[n] = [0, 1, 2].map((q) => scMix(A[j * 3 + q], B[j * 3 + q], k) + (q === 0 ? take.x : q === 2 ? take.z : 0)); });
             return out;
         }
+        if (this.act && this.act.person === person && this.act.now) { const n = this.act.now; return this._actedJoints({ x: n[0], y: n[1], z: n[2], rot: n[3], move: n[4], step: n[5] }, millis() / 1000); }
+        if (take.acted) return this._actedJoints(this._actedAt(take.acted, local), time);
         const move = Mannequin.MOVES[take.move] || Mannequin.MOVES.stand;
         const spot = this._spot(take, local, shot.dur);
         const lift = take.move === 'sit' ? (take.seat || 0) : 0;
@@ -198,13 +355,15 @@ class SceneStudio {
         return { x: take.x + dx * k, z: take.z + dz * k, rot: Math.hypot(dx, dz) > 5 ? Math.atan2(dx, dz) : take.rot, gone: Math.hypot(dx, dz) * k };
     }
 
-    render(time, helpers) {
+    render(time, helpers, live = false) {
         const look = SCENE_LOOKS[this.scene.look] || SCENE_LOOKS.studio;
-        const c = helpers || this.playing || this.recorder ? this.liveCamera : this.cameraAt(time), eye = SceneStudio.eye(c);
+        const c = live || helpers || this.playing || this.recorder ? this.liveCamera : this.cameraAt(time), eye = SceneStudio.eye(c);
         // On a chroma key the video needs clean green: no floor, fog or sky.
         const flat = look.flat;
-        const wide = width / height;
-        perspective(c.fov, wide, 5, 14000);
+        // The frame is a window inside a wider picture: same lens, seen beyond its edges.
+        const f = this.recorder || this._big ? { x: 0, y: 0, w: width, h: height } : this.frameBox;
+        perspective(2 * Math.atan(Math.tan(c.fov / 2) * height / f.h), width / height, 5, 14000);
+        [_renderer.uPMatrix.mat4, _renderer._curCamera.projMatrix.mat4].forEach((m) => { m[8] = 1 - (f.x + f.w / 2) / width * 2; m[9] = (f.y + f.h / 2) / height * 2 - 1; });
         camera(eye.x, -eye.y, eye.z, c.x, -c.y, c.z, 0, 1, 0);
         const world = AGWorld.ready;
         if (world) {
@@ -241,24 +400,38 @@ class SceneStudio {
     _drawPerson(person, time) {
         const { i, local, shot } = this.at(time), take = this.takeOf(person, i);
         if (take.off) return;
-        if (person.who !== 'me' || take.track) {
+        const live = this.act && this.act.person === person ? this.act.now : null;
+        if (person.who !== 'me' || take.track || (CONFIG.meta.skin === 'mannequin' && !AnimationClipRegistry.names().includes(take.move))) {
             const joints = this.jointsAt(person, time);
-            if (joints) Mannequin.draw(joints, person.color);
+            if (joints) Mannequin.draw(joints, this._styleOf(person));
             return;
         }
-        const spot = this._spot(take, local, shot.dur), animator = this.me.animator;
-        const clip = SCENE_ME[take.move] || (animator.clips[take.move] ? take.move : 'IDLE');
+        const acted = live ? { x: live[0], y: live[1], z: live[2], rot: live[3], move: live[4], step: live[5] } : take.acted ? this._actedAt(take.acted, local) : null;
+        const spot = acted || this._spot(take, local, shot.dur), move = acted ? acted.move : take.move, animator = this.me.animator;
+        const clip = SCENE_ME[move] || (animator.clips[move] ? move : 'IDLE');
         animator.play(clip);
         animator.activeClip = animator.clips[clip];
         animator.fadeClip = null;
         animator.currentTime = Math.max(0, time);
+        if (acted && (clip === 'WALK' || clip === 'RUN')) animator.currentTime = acted.step * Math.PI * 2 / (clip === 'RUN' ? 10 : 4);
+        if (clip === 'JUMP') animator.currentTime = 0.19;
+        this.me.act = null;
+        this.me.onFeet = !!acted;
+        this.me.crouch = move === 'crouch' || move === 'sneak' || move === 'sit' ? 1 : 0;
         this.me.update(0, createVector(0, 0, 0), 0, 0);
         push();
-        translate(spot.x, 0, spot.z);
+        translate(spot.x, -(spot.y || 0), spot.z);
         rotateY(spot.rot);
         scale(160 / OrbitCamera.characterRenderHeight(CONFIG));
         this.me.display();
         pop();
+    }
+
+    _styleOf(person) {
+        if (person.who === 'me') return AGLook.style(CONFIG);
+        const l = person.look;
+        if (!l) return person.color;
+        return { skin: l.skin, top: l.top, legs: l.legs, shoes: l.shoes, face: { ...CONFIG.factory.face, style: l.face }, hat: { type: l.hat, color: l.hatColor, secondaryColor: '#ffffff' } };
     }
 
     // Selection ring, walking path and, from above, the shot's camera.
@@ -305,18 +478,21 @@ class SceneStudio {
     frame() {
         if (this.busy) return;
         const step = Math.min(deltaTime, 100) / 1000;
+        if (this.act) { if (!AGShell.paused()) this._actFrame(Math.min(step, 0.05)); this.render(this.time, false, true); this._tick(); return; }
+        if (AGShell.paused()) this.playing = false;
         if (this.recorder) { this._recordFrame(); return; }
         if (this.playing) {
             this.time += step;
-            if (this.time >= this.length) { this.time = 0; if (this.video) this.video.currentTime = 0; }
+            if (this._one && this.time >= this._one) { this.time = this._one - 1e-3; this._one = 0; this.playing = false; this.goto(this.at(this.time).i); this.layout(); }
+            else if (this.time >= this.length) { this.time = 0; if (this.video) this.video.currentTime = 0; this._wrap(); if (!this.playing) this.layout(); }
             this._syncVideo();
         } else if (this._thumbs && this._thumbs.length) {
             const i = this._thumbs.shift(), cell = this.strip.children[i], canvas = cell && cell.querySelector('canvas');
             if (canvas) {
                 this.render(this.startOf(i) + this.scene.shots[i].dur * 0.35, false);
                 const w = canvas.width = Math.max(2, cell.clientWidth * 2), h = canvas.height = Math.max(2, cell.clientHeight * 2);
-                const src = drawingContext.canvas, k = Math.max(w / src.width, h / src.height);
-                canvas.getContext('2d').drawImage(src, (w - src.width * k) / 2, (h - src.height * k) * 0.3, src.width * k, src.height * k);
+                const src = drawingContext.canvas, d = src.width / width, f = this.frameBox, k = Math.max(w / f.w, h / f.h), sw = w / k, sh = h / k;
+                canvas.getContext('2d').drawImage(src, (f.x + (f.w - sw) / 2) * d, (f.y + (f.h - sh) * 0.3) * d, sw * d, sh * d, 0, 0, w, h);
             }
         }
         this.render(this.time, !this.playing);
@@ -325,7 +501,7 @@ class SceneStudio {
 
     // ── Mouse and touch on the picture ──────────────────────────────────────
     _ray(e) {
-        const r = this.canvas.getBoundingClientRect(), c = this.liveCamera, eye = SceneStudio.eye(c);
+        const b = this.canvas.getBoundingClientRect(), F = this.frameBox, r = { left: b.left + F.x, top: b.top + F.y, width: F.w, height: F.h }, c = this.liveCamera, eye = SceneStudio.eye(c);
         const t = Math.tan(c.fov / 2), nx = ((e.clientX - r.left) / r.width * 2 - 1) * t * r.width / r.height, ny = (1 - (e.clientY - r.top) / r.height * 2) * t;
         const f = [-Math.cos(c.pitch) * Math.sin(c.yaw), -Math.sin(c.pitch), -Math.cos(c.pitch) * Math.cos(c.yaw)];
         const right = [Math.cos(c.yaw), 0, -Math.sin(c.yaw)];
@@ -374,7 +550,9 @@ class SceneStudio {
         const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
         el.addEventListener('contextmenu', (e) => e.preventDefault());
         el.addEventListener('pointerdown', (e) => {
-            if (this.recorder || this.busy) return;
+            if (this.recorder || this.busy || this.act) return;
+            window.game.started = true;
+            if (this.playing) { this.togglePlay(); return; }
             el.setPointerCapture(e.pointerId);
             fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
             this.playing = false;
@@ -392,7 +570,7 @@ class SceneStudio {
         });
         el.addEventListener('pointermove', (e) => {
             const f = fingers.get(e.pointerId);
-            if (!f) { if (!this.recorder && e.pointerType === 'mouse') el.style.cursor = this._pick(this._ray(e)) ? 'grab' : 'default'; return; }
+            if (!f) { if (!this.recorder && !this.act && e.pointerType === 'mouse') el.style.cursor = this._pick(this._ray(e)) ? 'grab' : 'default'; return; }
             const dx = e.clientX - f.x, dy = e.clientY - f.y;
             f.x = e.clientX; f.y = e.clientY;
             if (fingers.size === 2) {
@@ -429,26 +607,28 @@ class SceneStudio {
         let wheel = 0;
         el.addEventListener('wheel', (e) => {
             e.preventDefault();
-            if (this.recorder || this.busy) return;
-            this.playing = false;
+            if (this.recorder || this.busy || this.act || this.playing) return;
             this._aim((c) => { c.dist *= Math.exp(e.deltaY * 0.0012); });
             clearTimeout(wheel);
             wheel = setTimeout(() => this._changed(), 300);
         }, { passive: false });
         window.addEventListener('keydown', (e) => {
-            if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
+            if (/SELECT|TEXTAREA/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && e.target.type !== 'range') || AGShell.paused()) return;
+            window.game.started = true;
+            if (this.act) { if (e.key === 'Escape') { e.stopImmediatePropagation(); this.endAct(false); } return; }
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); this.undo(); }
             else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); this.duplicate(); }
             else if (e.metaKey || e.ctrlKey) return;
             else if (e.code === 'Space') { e.preventDefault(); this.togglePlay(); }
             else if (e.key === 'Delete' || e.key === 'Backspace') this.remove();
+            else if (e.key.toLowerCase() === 't' && !e.repeat) { this.input.release(); this.startAct(); }
             else if (e.key.toLowerCase() === 'r') this._turn(Math.PI / 4);
-            else if (e.key === 'Escape') { this.selected = null; this._refresh(); }
-        });
+            else if (e.key === 'Escape' && (this.playing || this.selected)) { e.stopImmediatePropagation(); if (this.playing) this.togglePlay(); else { this.selected = null; this._refresh(); } }
+        }, true);
     }
 
     _pan(c, dx, dy) {
-        const k = c.dist * Math.tan(c.fov / 2) * 2 / this.canvas.clientHeight;
+        const k = c.dist * Math.tan(c.fov / 2) * 2 / this.frameBox.h;
         c.x -= Math.cos(c.yaw) * dx * k; c.z += Math.sin(c.yaw) * dx * k;
         if (this.view === 'top') { c.x -= Math.sin(c.yaw) * dy * k; c.z -= Math.cos(c.yaw) * dy * k; } else c.y = scClamp(c.y + dy * k, 0, 600);
     }
@@ -463,6 +643,7 @@ class SceneStudio {
         if (i) p.takes[shot.id] = { ...spot };
         this.scene.people.push(p);
         this.selected = { kind: 'people', id: p.id };
+        AGAudio.play('collect');
         this._changed();
     }
 
@@ -471,6 +652,7 @@ class SceneStudio {
         const o = { id: this._uid(), model, x: Math.round(c.x - Math.sin(c.yaw) * (90 + r)), z: Math.round(c.z - Math.cos(c.yaw) * (90 + r)), rot: 0, size: 1 };
         this.scene.objects.push(o);
         this.selected = { kind: 'objects', id: o.id };
+        AGAudio.play('collect');
         this._changed();
     }
 
@@ -504,7 +686,7 @@ class SceneStudio {
 
     setMove(person, move) {
         const take = this.editTake(person), def = Mannequin.MOVES[move];
-        delete take.track; delete take.to; delete take.seat;
+        delete take.track; delete take.acted; delete take.to; delete take.seat;
         take.move = move;
         if (def && def.stride) {
             const far = Math.min(700, def.speed * this.shot.dur);
@@ -544,9 +726,12 @@ class SceneStudio {
     togglePlay() {
         if (this.busy || this.recorder) return;
         this.playing = !this.playing;
+        this._one = 0;
+        window.game.started = true;
         if (this.playing && this.time > this.length - 0.05) this.time = 0;
         this._seekVideo();
         if (this.video) { if (this.playing) this.video.play().catch(() => {}); else this.video.pause(); }
+        this.layout();
         this._refresh();
     }
 
@@ -633,14 +818,15 @@ class SceneStudio {
     _bigCanvas() {
         this._shown = [this.canvas.style.width, this.canvas.style.height, pixelDensity()];
         const [w, h] = this._exportSize();
+        this._big = true;
         pixelDensity(1);
         resizeCanvas(w, h);
-        this.canvas.style.width = this._shown[0];
-        this.canvas.style.height = this._shown[1];
+        const f = this.frameBox;
+        Object.assign(this.canvas.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.w}px`, height: `${f.h}px` });
         return [w, h];
     }
 
-    _normalCanvas() { pixelDensity(this._shown[2]); this.layout(); }
+    _normalCanvas() { this._big = false; pixelDensity(this._shown[2]); this.layout(); }
 
     _save(blob, ext) {
         const a = document.createElement('a');
@@ -734,24 +920,27 @@ class SceneStudio {
         } catch (e) { AGStage.toast('That file is not a scene'); }
     }
 
-    // ── Layout: the picture fills what the panels leave free ────────────────
+    // ── Layout: the picture fills the window; the frame, what the panels leave ──
     layout() {
-        const phone = window.innerWidth <= 760, W = window.innerWidth;
+        const phone = window.innerWidth <= 760, W = window.innerWidth, H = window.innerHeight;
+        const cinema = !!(this.playing || this.recorder || this.act);          // the panels step aside
+        document.body.classList.toggle('sc-cinema', cinema);
         const rect = (id) => { const el = document.getElementById(id); return el && el.offsetWidth ? el.getBoundingClientRect() : null; };
-        const left = rect('sc-left'), right = rect('sc-right'), strip = rect('sc-strip');
-        const box = phone
-            ? { l: 8, r: W - 8, t: 104, b: Math.min(...[left, right, strip].filter(Boolean).map((r) => r.top)) - 8 }
-            : { l: left.right + 16, r: right.left - 16, t: 64, b: strip.top - 16 };
+        const left = rect('sc-left'), right = rect('sc-right'), strip = rect('sc-strip'), under = this.act ? (phone ? 190 : 84) : 24;
+        const box = cinema ? { l: phone ? 0 : 24, r: W - (phone ? 0 : 24), t: phone ? 104 : 68, b: Math.min(H - under, strip ? strip.top - 16 : H) }
+            : phone ? { l: 8, r: W - 8, t: 142, b: Math.min(...[left, right, strip].filter(Boolean).map((r) => r.top)) - 8 }
+                : { l: left.right + 16, r: right.left - 16, t: 104, b: strip.top - 16 };
         const a = SCENE_ASPECTS[this.scene.aspect] || 16 / 9, two = !!this.video, beside = two && a < 1;
         const aw = box.r - box.l, ah = Math.max(80, box.b - box.t);
         const w = Math.floor(Math.min(beside ? (aw - 8) / 2 : aw, (two && !beside ? (ah - 8) / 2 : ah) * a)), h = Math.floor(w / a);
         const cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
-        const place = (el, x, y) => Object.assign(el.style, { left: `${Math.round(x)}px`, top: `${Math.round(y)}px`, width: `${w}px`, height: `${h}px` });
-        if (!this.recorder) resizeCanvas(w, h);
+        const spot = !two ? [cx - w / 2, cy - h / 2] : beside ? [cx + 4, cy - h / 2] : [cx - w / 2, cy + 4];
+        const f = this.frameBox = { x: Math.round(spot[0]), y: Math.round(spot[1]), w, h };
+        const place = (el, x, y, w, h) => Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+        if (!this._big) { if (width !== W || height !== H) resizeCanvas(W, H); place(this.canvas, 0, 0, W, H); }
         this.canvas.id = 'sc-canvas';
-        if (!two) place(this.canvas, cx - w / 2, cy - h / 2);
-        else if (beside) { place(this.video, cx - w - 4, cy - h / 2); place(this.canvas, cx + 4, cy - h / 2); }
-        else { place(this.video, cx - w / 2, cy - h - 4); place(this.canvas, cx - w / 2, cy + 4); }
+        place(this.mask, f.x, f.y, f.w, f.h);
+        if (two) place(this.video, beside ? Math.round(cx - w - 4) : f.x, beside ? f.y : Math.round(cy - h - 4), w, h);
     }
 
     // ── Panels ──────────────────────────────────────────────────────────────
@@ -771,7 +960,13 @@ class SceneStudio {
         this.right.id = 'sc-right';
         const strip = el('section', 'ag-shell-panel');
         strip.id = 'sc-strip';
-        document.body.append(this.left, this.right, strip);
+        this.mask = el('div');
+        this.mask.id = 'sc-frame';
+        this.emotes = el('div');
+        this.emotes.id = 'sc-emotes';
+        SCENE_ACTS.forEach((m, n) => { const b = el('button', 'ag-pill', null, () => { b.blur(); this._emote(m); }); b.dataset.move = m; b.append(el('kbd', '', String(n + 1)), el('span', '', Mannequin.MOVES[m].name)); this.emotes.append(b); });
+        this.emotes.append(el('button', 'ag-pill', 'Cancel', () => this.endAct(false)));
+        document.body.append(this.mask, this.left, this.right, strip, this.emotes);
 
         // Left: how to start, what to add
         const pick = (accept, then) => {
@@ -780,22 +975,7 @@ class SceneStudio {
             input.onchange = () => { if (input.files[0]) then(input.files[0]); };
             return input;
         };
-        const start = el('select', 'ag-select');
-        start.id = 'sc-start';
-        start.setAttribute('aria-label', 'Start from…');
-        start.append(new Option('Start from…', ''));
-        SceneTemplates.list.forEach((t) => start.append(new Option(t.name, t.id)));
-        start.append(new Option('Open a scene file…', '#open'));
         const openFile = pick('.json,application/json', (f) => this.openProject(f));
-        start.onchange = () => {
-            const id = start.value;
-            start.value = '';
-            if (id === '#open') { openFile.value = ''; openFile.click(); return; }
-            this.scene = this._fresh(id);
-            this.time = 0; this.selected = null; this.view = 'start'; this.playing = false;
-            this.layout();
-            this._changed();
-        };
         this.videoInput = pick('video/*', (f) => this.openVideo(f));
         this.videoInput.id = 'sc-file';
         this.videoInput.hidden = true;
@@ -816,12 +996,15 @@ class SceneStudio {
         };
         cats.onchange = fill;
         fill();
-        this.left.append(start, this.videoInput, this.videoBox, el('div', 'map-section', 'People'), people, el('div', 'map-section', 'Objects'), cats, things);
+        this.left.append(this.videoInput, el('div', 'map-section', 'People'), people, el('div', 'map-section', 'Objects'), cats, things, el('div', 'map-section', 'From a video'), this.videoBox);
 
         // Bottom: the shots
         const bar = el('div', 'sc-bar');
         this.playBtn = el('button', 'std-btn std-btn-primary sc-play', '▶', () => this.togglePlay());
         this.playBtn.setAttribute('aria-label', 'Play / pause');
+        this.actBtn = el('button', 'std-btn sc-act', null, () => { this.actBtn.blur(); window.game.started = true; this.startAct(); });
+        this.actBtn.append(el('i'), el('span', '', 'Act'));
+        this.actBtn.title = 'Act a take (T)';
         this.clock = el('span', 'sc-clock', '');
         this.views = el('div', 'ag-seg');
         [['start', 'Start'], ['end', 'End'], ['top', 'From above']].forEach(([id, name]) => { const b = el('button', '', name, () => this.setView(id)); b.dataset.view = id; this.views.append(b); });
@@ -842,10 +1025,13 @@ class SceneStudio {
         this.splitEntry = entry('Video with reference', () => this.exportVideo(true));
         entry('Image', () => this.exportImage());
         entry('Scene file', () => this.exportProject());
+        entry('Open a scene file…', () => { openFile.value = ''; openFile.click(); });
         out.append(outBtn, outList);
         const gap = el('span'); gap.style.flex = '1';
         const stop = el('button', 'std-btn sc-stop', 'Cancel', () => { this._cancel = true; });
-        bar.append(this.playBtn, this.clock, this.views, this.undoBtn, gap, look, aspect, stop, out);
+        bar.append(this.playBtn, this.actBtn, this.clock, this.views, this.undoBtn, gap, look, aspect, stop, out);
+
+        if (window.innerWidth <= 760) this.left.prepend(this._row('Background', look), this._row('Screen shape', aspect));      // no room in the bar
 
         const rail = el('div', 'sc-rail');
         this.strip = el('div', 'sc-shots');
@@ -868,9 +1054,12 @@ class SceneStudio {
             // A click chooses the shot; a drag leaves the playhead where it is.
             if (Math.abs(e.clientX - this._from) < 4) { this.selected = null; this.goto(this.at(this.time).i); } else this._refresh();
         });
+        [this.left, this.right, strip].forEach((e) => e.addEventListener('pointerdown', () => { window.game.started = true; }));
         AGStage.phoneSheets([['#sc-left', 'Add'], ['#sc-right', 'Edit']]);
         document.getElementById('ag-sheets').addEventListener('click', () => this.layout());
     }
+
+    _showEmotes() { [...this.emotes.children].forEach((b) => b.classList.toggle('active', !!this.act && b.dataset.move === this.act.emote)); }
 
     _tile(icon, name, on) {
         const b = this._el('button', 'map-tool', null, on);
@@ -896,6 +1085,7 @@ class SceneStudio {
     _refresh() {
         if (!this.right) return;
         const el = this._el.bind(this), { shot, i } = this.at(this.time);
+        this._showEmotes();
         // Strip
         const key = JSON.stringify(this.scene.shots.map((s) => [s.id, s.dur]));
         if (key !== this._stripKey) {
@@ -944,17 +1134,20 @@ class SceneStudio {
             out.push(title, this._row('In this shot', here));
             if (o.who !== 'me') {
                 const dots = el('div', 'sc-dots');
-                SCENE_COLORS.forEach((c) => { const b = el('button', '', null, () => { o.color = c; this._changed(); }); b.style.background = c; b.setAttribute('aria-pressed', String(o.color === c)); b.setAttribute('aria-label', c); dots.append(b); });
-                out.push(dots);
+                SCENE_COLORS.forEach((c) => { const b = el('button', '', null, () => { o.color = c; delete o.look; this._changed(); }); b.style.background = c; b.setAttribute('aria-pressed', String(o.color === c && !o.look)); b.setAttribute('aria-label', c); dots.append(b); });
+                out.push(dots, ...this._outfit(o));
             }
             if (take.track) out.push(el('p', 'ag-panel-note', 'Moves as in the video. Pick a move below to replace it.'));
+            const act = el('button', 'std-btn sc-act', null, () => this.startAct());
+            act.append(el('i'), el('span', '', take.acted ? 'Act it again' : 'Act it yourself'));
+            out.push(act);
             out.push(el('div', 'map-section', 'Move in this shot'));
             const moves = el('div', 'sc-moves');
-            const add = (id, icon, name) => { const b = this._tile(icon, name, () => this.setMove(o, id)); b.classList.toggle('active', take.move === id && !take.track); moves.append(b); };
-            Object.entries(Mannequin.MOVES).forEach(([id, m]) => { if (o.who !== 'me' || SCENE_ME[id]) add(id, m.icon, m.name); });
+            const add = (id, icon, name) => { const b = this._tile(icon, name, () => this.setMove(o, id)); b.classList.toggle('active', take.move === id && !take.track && !take.acted); moves.append(b); };
+            Object.entries(Mannequin.MOVES).forEach(([id, m]) => { if (o.who !== 'me' || SCENE_ME[id] || CONFIG.meta.skin === 'mannequin') add(id, m.icon, m.name); });
             if (o.who === 'me' && typeof AnimationClipRegistry !== 'undefined') AnimationClipRegistry.names().forEach((n) => add(n, '⭐', n));
             out.push(moves);
-            if (!take.track && !take.off) {
+            if (!take.track && !take.acted && !take.off) {
                 if (take.to) out.push(el('p', 'ag-panel-note', 'Drag the blue ring to choose where they go.'));
                 else out.push(this._slider('Turn', Math.round(take.rot * 180 / Math.PI), -180, 180, 1, (v) => { this.editTake(o).rot = v * Math.PI / 180; }));
                 if (take.move === 'sit') out.push(this._slider('Seat height', take.seat || 0, -30, 60, 1, (v) => { this.editTake(o).seat = v; }));
@@ -994,6 +1187,33 @@ class SceneStudio {
         this.right.replaceChildren(...out);
     }
 
+    // Clothes, face and hat of a mannequin: the same pieces as in ME.
+    _outfit(o) {
+        const el = this._el.bind(this);
+        const dress = (part) => { o.look = { ...(o.look || { skin: o.color, top: o.color, legs: o.color, shoes: o.color, face: 'none', hat: 'none', hatColor: '#3b2417' }), ...part }; this._changed(); };
+        const swatches = el('div', 'me-swatches');
+        [['skin', 'Head'], ['top', 'Top'], ['legs', 'Legs'], ['shoes', 'Shoes']].forEach(([part, name]) => {
+            const w = el('label', 'me-swatch'), i = document.createElement('input');
+            i.type = 'color'; i.value = o.look ? o.look[part] : o.color;
+            i.onchange = () => dress({ [part]: i.value });
+            w.append(i, el('span', '', name));
+            swatches.append(w);
+        });
+        const choose = (label, list, value, part) => {
+            const s = el('select', 'ag-select');
+            list.forEach(([id, name]) => s.append(new Option(name, id)));
+            s.value = value;
+            s.onchange = () => dress({ [part]: s.value });
+            return this._row(label, s);
+        };
+        const clothes = el('button', 'std-btn std-btn-quiet', 'Surprise me', () => {
+            const pick = (a) => a[Math.floor(Math.random() * a.length)], themes = Object.values(CONFIG.themes).filter((t) => t.head !== t.body), t = pick(themes);
+            dress({ skin: pick(['#f2c9a4', '#c68a5e', '#8d5a3b', '#e8b48c', t.head]), top: t.body, legs: t.limb, shoes: t.shoes, face: pick(['Geometric', 'happy', 'wink', 'cool']), hat: pick(['hair', 'cap', 'beanie', 'headphones']), hatColor: pick(['#3b2417', '#1c1c22', '#b5562b', '#d8b25a', t.limb]) });
+        });
+        const names = (list) => Object.entries(list).map(([id, v]) => [id, v.name || v.label || v]);
+        return [swatches, choose('Face', names(AGLook.EXPRESSIONS).filter(([id]) => id !== 'Emoji'), o.look ? o.look.face : 'none', 'face'), choose('Hat', names(AGLook.HATS), o.look ? o.look.hat : 'none', 'hat'), clothes];
+    }
+
     _tick() {
         const total = this.length, clock = `${this.time.toFixed(1)} / ${total.toFixed(1)}s`;
         if (this.clock.textContent !== clock) this.clock.textContent = clock;
@@ -1005,7 +1225,7 @@ class SceneStudio {
 let sceneStudio;
 
 function setup() {
-    createCanvas(640, 360, WEBGL);
+    createCanvas(windowWidth, windowHeight, WEBGL);
     pixelDensity(Math.min(window.devicePixelRatio || 1, 2));
     AGWorld.install(_renderer);
     updateAnatomyFromMeta();

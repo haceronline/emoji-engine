@@ -45,6 +45,7 @@ class InputManager {
 
     constructor() {
         this.keys = {};
+        this.taps = {};              // keys pressed since the last frame
         this.moveInput = createVector(0, 0); // X = Horizontal (Strafe), Y = Vertical (Forward/Back)
         this.mouseDelta = createVector(0, 0);
         this.isJumpPressed = false;
@@ -58,6 +59,9 @@ class InputManager {
         this._listenersBound = false;
         this._disposed = false;
         this._handleKeyDown = (e) => {
+            const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+            if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+            if (!e.repeat) this.taps[e.code] = true;
             this.keys[e.code] = true;
             this.updateMoveInput();
         };
@@ -144,9 +148,19 @@ class InputManager {
 
     // Press/release a physical-key action from a virtual control (mobile buttons).
     setVirtualKey(code, pressed) {
+        if (pressed && !this.keys[code]) this.taps[code] = true;
         this.keys[code] = !!pressed;
         this.updateMoveInput();
     }
+
+    /** Was one of these keys pressed since the last frame? */
+    tap(...codes) { return codes.some((c) => this.taps[c]); }
+    held(...codes) { return codes.some((c) => this.keys[c]); }
+    /** Any sign of the player wanting to play. */
+    any() { return this.moveInput.magSq() > 0.02 || ['Space', 'ShiftLeft', 'KeyC', 'KeyF', 'KeyQ', 'KeyE'].some((c) => this.taps[c]); }
+    endFrame() { this.taps = {}; }
+    /** Let go of everything (a menu opened). */
+    release() { this.keys = {}; this.taps = {}; this.virtualMove.active = false; this.updateMoveInput(); }
 
     // Getters for cleaner API
     getAxisInput() {

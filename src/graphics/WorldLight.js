@@ -174,9 +174,10 @@ in vec2 vNdc;
 out vec4 outColor;
 uniform mat4 uInvView;
 uniform vec2 uTanFov;
+uniform vec2 uShift;              // off-centre lens (SCENES)
 ${SKY_GLSL}
 void main() {
-    vec3 dir = normalize(mat3(uInvView) * vec3(vNdc * uTanFov, -1.0));
+    vec3 dir = normalize(mat3(uInvView) * vec3((vNdc + uShift) * uTanFov, -1.0));
     float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) / 255.0;
     outColor = vec4(skyColor(dir) + dither, 1.0);
 }`;
@@ -374,7 +375,7 @@ void main() {}`;
             R = renderer;
             gl = R.GL;
             try {
-                sky = program(SCREEN_VERT, SKY_FRAG, SKY_NAMES.concat('uTanFov'));
+                sky = program(SCREEN_VERT, SKY_FRAG, SKY_NAMES.concat('uTanFov', 'uShift'));
                 flash = program(SCREEN_VERT, FLASH_FRAG, ['uColor']);
                 depth = program(DEPTH_VERT, DEPTH_FRAG, ['uMatrix']);
                 vaoScreen = gl.createVertexArray();
@@ -446,6 +447,7 @@ void main() {}`;
             setSky(sky.u);
             // p5's projection flips Y, so keep the signs.
             gl.uniform2f(sky.u.uTanFov, 1 / proj[0], 1 / proj[5]);
+            gl.uniform2f(sky.u.uShift, proj[8], proj[9]);
             gl.disable(gl.BLEND);
             drawScreen();
             gl.enable(gl.BLEND);

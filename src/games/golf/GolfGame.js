@@ -1,363 +1,312 @@
 // src/games/golf/GolfGame.js
-// Modo GOLF: apunta con el mouse, ajusta la potencia, lanza la bola al hoyo.
+// Golf: pull back from the ball and let go, or aim with A / D and hold Space.
 //
-// Mecánicas:
-//   - El personaje ES una bola (esfera p5 con física de rodadura y rebote)
-//   - Clic izquierdo + arrastrar = apunta. Suelta = lanza con la potencia dada
-//   - La bola rebota en muros (restitución 0.55)
-//   - Alcanzar el hoyo (cilindro verde) completa el nivel
-//   - Contador de tiros (par) y best per level
+// Holes: 'T' tee, 'H' hole, '#' wall, '.' grass, 's' sand (slow), 'w' water (one
+// stroke more), 'o' bumper, 'M' windmill, ' ' nothing.
+
+const GOLF_HOLES = [
+    { name: 'Warm up', par: 2, map: ['#######', '#..H..#', '#.....#', '#.....#', '#.....#', '#..T..#', '#######'] },
+    { name: 'The corner', par: 3, map: ['#########', '#......H#', '#.......#', '#...#####', '#...#    ', '#...#    ', '#.T.#    ', '#####    '] },
+    { name: 'The pond', par: 3, map: ['#######', '#..H..#', '#.....#', '#.www.#', '#.www.#', '#.....#', '#.....#', '#..T..#', '#######'] },
+    { name: 'Windmill', par: 3, map: ['#######', '#..H..#', '#.....#', '##...##', ' #.M.# ', '##...##', '#.....#', '#.....#', '#..T..#', '#######'] },
+    { name: 'Pinball', par: 4, map: ['#########', '#H.s...o#', '#..s....#', '#sso..o.#', '#....o..#', '#.o....s#', '#....o.s#', '#######.#', '      #.#', '      #T#', '      ###'] },
+    { name: 'Grand tour', par: 5, map: ['#########', '#H..#...#', '#...#...#', '#ss...o.#', '#####...#', '    #.M.#', '#####...#', '#ww.....#', '#.......#', '#.T.....#', '#########'] }
+];
 
 class GolfGame extends Game {
     constructor() {
         super();
-        this.environment = new Environment('GOLF');
-        this.character   = null;   // no se usa — la bola es el protagonista
-
-        // ── Ball state ──────────────────────────────────────────────────
-        this._ballPos  = { x: 0, y: 0, z: 0 };
-        this._ballVel  = { x: 0, y: 0, z: 0 };
-        this._ballR    = 28;
-        this._rolling  = false;
-        this._strokes  = 0;
-        this._holeDone = false;
-
-        // ── Aim state ───────────────────────────────────────────────────
-        this._aiming   = false;
-        this._aimStart = { x: 0, y: 0 };
-        this._aimVec   = { x: 0, z: 0 };
-        this._power    = 0;       // 0..1
-
-        // ── Hole ────────────────────────────────────────────────────────
-        this._holePos  = { x: 0, z: 0 };
-        this._holeR    = 40;
-
-        this.objectiveStatus = { total: 1, completed: 0, done: false };
-        this.collectibleStatus = { total: 0, collected: 0 };
-        this._emitGameEvent = WalkerGame.prototype._emitGameEvent;
-
-        this.bestScore = this._loadBest();
+        this.environment = null;
+        this.character = new Character(CONFIG);
+        this.body = new Body(this.character);
+        this.playerPosition = this.body.pos;
+        this.cell = 120;
+        this.r = 11;                 // ball
+        this.cup = 23;
+        this.top = 1050;
+        this.camera.phi = 2.3;
+        this._build();
     }
 
-    _loadBest() { try { return parseInt(localStorage.getItem('ag_golf_best') || '99', 10); } catch(e) { return 99; } }
-    _saveBest(s) { try { localStorage.setItem('ag_golf_best', String(s)); } catch(e) {} }
+    levels() { return GOLF_HOLES.map((h) => ({ name: h.name, note: `Par ${h.par}` })); }
 
-    init() {
-        super.init();
-        if (this.camera) {
-            // phi > PI/2 = cámara por encima del campo (p5 WEBGL: Y+ es abajo;
-            // con phi < PI/2 la cámara quedaba BAJO el césped).
-            this.camera.radius = 820;
-            this.camera.phi    = 2.3;   // vista elevada estilo minigolf
-            this.camera.theta  = 0;
-        }
-        if (!this.environment.obstacles || !this.environment.obstacles.length) {
-            this._seedGolfCourse();
-        }
-        this._resetBall();
-        this._buildGolfHUD();
+    _build() {
+        const { map } = GOLF_HOLES[this.level];
+        this.map = map; this.rows = map.length; this.cols = map[0].length;
+        this.bumpers = []; this.mills = [];
+        map.forEach((line, y) => [...line].forEach((c, x) => {
+            const p = this._at(x, y);
+            if (c === 'T') this.tee = p;
+            if (c === 'H') this.hole = p;
+            if (c === 'o') this.bumpers.push({ ...p, r: 34, press: 0 });
+            if (c === 'M') this.mills.push({ ...p, len: 150, a: 0 });
+        }));
     }
 
-    _resetBall() {
-        const sp = this.environment.getSpawnPoint();
-        if (sp && sp.pos) { this._ballPos = { x: sp.pos.x, y: 0, z: sp.pos.z }; }
-        else { this._ballPos = { x: 0, y: 0, z: 0 }; }
-        this._ballVel  = { x: 0, y: 0, z: 0 };
-        this._rolling  = false;
-        this._holeDone = false;
-        this._strokes  = 0;
-
-        // Find hole position from objectives
-        const objectives = this.environment.getObjectives();
-        if (objectives.length > 0) {
-            this._holePos = { x: objectives[0].pos.x, z: objectives[0].pos.z };
-        }
+    restart() {
+        this._build();
+        this.ball = { x: this.tee.x, z: this.tee.z, vx: 0, vz: 0, y: 0, vy: 0 };
+        this.safe = { x: this.tee.x, z: this.tee.z };
+        this.strokes = 0; this.power = 0; this.charge = -1; this.pull = null; this.rolling = false; this.sunk = 0;
+        this.trail = [];
+        this.aim = this._towardsHole();
+        this.camera.theta = this.aim + PI;
+        this.camera.radius = 640;
+        const s = this._stance();
+        this.body.place(s.x, 0, s.z, s.a);
     }
 
-    // ── Update ──────────────────────────────────────────────────────────
-    update(dt = 1/60) {
+    _towardsHole() { return Math.atan2(this.hole.x - this.ball.x, this.hole.z - this.ball.z); }
+    _at(x, y) { return { x: ((this.cols - 1) / 2 - x) * this.cell, z: ((this.rows - 1) / 2 - y) * this.cell }; }
+    _char(x, z) { const c = Math.round((this.cols - 1) / 2 - x / this.cell), r = Math.round((this.rows - 1) / 2 - z / this.cell); return (this.map[r] || '')[c] || ' '; }
+
+    hud() {
+        const aiming = this.pull || this.charge >= 0;
+        return {
+            stats: [['Strokes', String(this.strokes)], ['Par', String(GOLF_HOLES[this.level].par)]],
+            meter: { label: 'Power', value: aiming ? this.power : 0, color: this.power > 0.85 ? '#ff5c5c' : this.power > 0.5 ? '#ffd24a' : '#6ee7a8' }
+        };
+    }
+
+    // ── Aim ─────────────────────────────────────────────────────────────────
+    _onBall() {
+        if (!mouseIsPressed) return false;
+        const p = screenPosition(this.ball.x, -this.r, this.ball.z), e = document.elementFromPoint(mouseX, mouseY);
+        return e && e.tagName === 'CANVAS' && Math.hypot(p.x - mouseX, p.y - mouseY) < 95;
+    }
+
+    wantsStart() { return !this._pressed && this._onBall(); }
+
+    _aimWithMouse() {
+        const press = mouseIsPressed && !this._pressed;
+        this._pressed = mouseIsPressed;
+        if (press && this._onBall()) this.pull = { x: mouseX, y: mouseY };
+        AGStage.locked = !!this.pull;
+        if (!this.pull) return;
+        const dx = mouseX - this.pull.x, dy = mouseY - this.pull.y, far = Math.hypot(dx, dy);
+        this.power = constrain((far - 12) / Math.min(230, height * 0.32), 0, 1);
+        if (far > 12) this.aim = this.camera.theta + PI - Math.atan2(-dx, dy);
+        if (!mouseIsPressed) { this.pull = null; AGStage.locked = false; if (this.power > 0.03) this._shoot(); }
+    }
+
+    _aimWithKeys(dt) {
+        const s = this.input.getAxisInput();
+        this._turn = Math.abs(s.x) > 0.1 ? Math.min(1.7, (this._turn || 0.3) + dt * 1.6) : 0.3;    // slow first, to be precise
+        if (!this.pull && Math.abs(s.x) > 0.1) { this.aim -= s.x * this._turn * dt; this._byKeys = true; }
+        if (this.input.held('Space') && !this.pull) {
+            this.charge = this.charge < 0 ? 0 : this.charge + dt;
+            this.power = 0.5 - 0.5 * Math.cos(this.charge * 2.3);
+        } else if (this.charge >= 0) { this.charge = -1; if (this.power > 0.03) this._shoot(); }
+    }
+
+    _shoot() {
+        const b = this.ball, v = 90 + Math.pow(this.power, 1.35) * (this.top - 90);
+        this.strokes += 1;
+        this.safe = { x: b.x, z: b.z };
+        b.vx = Math.sin(this.aim) * v; b.vz = Math.cos(this.aim) * v;
+        this.rolling = true; this._swing = 0.35; this.power = 0; this.trail.length = 0;
+        this.sound('swing');
+        this.fx.dust(b.x, 0, b.z, 4, '#c8f0b0');
+    }
+
+    // ── Ball ────────────────────────────────────────────────────────────────
+    _roll(dt) {
+        const b = this.ball, v = Math.hypot(b.vx, b.vz), n = Math.max(1, Math.ceil(v * dt / 7)), h = dt / n;
+        for (let i = 0; i < n; i++) {
+            b.x += b.vx * h; b.z += b.vz * h;
+            this._bounce();
+            const c = this._char(b.x, b.z), now = Math.hypot(b.vx, b.vz);
+            const slow = Math.max(0, now - (c === 's' ? 1000 : 250) * h) / (now || 1);
+            b.vx *= slow; b.vz *= slow;
+            const dx = this.hole.x - b.x, dz = this.hole.z - b.z, d = Math.hypot(dx, dz);
+            if (d < this.cup) {
+                if (now < 430) { this._sink(); return; }
+                b.vx += dx / d * 900 * h; b.vz += dz / d * 900 * h;      // too fast: it only bends
+            }
+            if (c === 'w') { this._water(); return; }
+        }
+        if (Math.hypot(b.vx, b.vz) < 6) { b.vx = b.vz = 0; this.rolling = false; this._ready(); }
+    }
+
+    _reflect(nx, nz, keep) {
+        const b = this.ball, into = b.vx * nx + b.vz * nz;
+        if (into >= 0) return 0;
+        b.vx -= nx * into * (1 + keep); b.vz -= nz * into * (1 + keep);
+        return -into;
+    }
+
+    _bounce() {
+        const b = this.ball, c = this.cell, r = this.r;
+        const cx = Math.round((this.cols - 1) / 2 - b.x / c), cy = Math.round((this.rows - 1) / 2 - b.z / c);
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+            if ((this.map[cy + i] || '')[cx + j] !== '#') continue;
+            const p = this._at(cx + j, cy + i), qx = constrain(b.x, p.x - c / 2, p.x + c / 2), qz = constrain(b.z, p.z - c / 2, p.z + c / 2);
+            const dx = b.x - qx, dz = b.z - qz, d = Math.hypot(dx, dz);
+            if (d >= r || d === 0) continue;
+            b.x = qx + dx / d * r; b.z = qz + dz / d * r;
+            if (this._reflect(dx / d, dz / d, 0.72) > 60) { this.sound('step'); this.fx.dust(b.x, 0, b.z, 2); }
+        }
+        this.bumpers.forEach((o) => {
+            const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz);
+            if (d >= o.r + r || d === 0) return;
+            b.x = o.x + dx / d * (o.r + r); b.z = o.z + dz / d * (o.r + r);
+            this._reflect(dx / d, dz / d, 1);
+            b.vx += dx / d * 170; b.vz += dz / d * 170;
+            o.press = 1;
+            this.sound('spring');
+        });
+        this.mills.forEach((m) => {
+            [0, HALF_PI].forEach((off) => {
+                const ux = Math.sin(m.a + off), uz = Math.cos(m.a + off), dx = b.x - m.x, dz = b.z - m.z;
+                const along = constrain(dx * ux + dz * uz, -m.len, m.len), ox = dx - ux * along, oz = dz - uz * along, d = Math.hypot(ox, oz);
+                if (d >= r + 7 || d === 0) return;
+                const nx = ox / d, nz = oz / d;
+                b.x = m.x + ux * along + nx * (r + 7); b.z = m.z + uz * along + nz * (r + 7);
+                this._reflect(nx, nz, 0.7);
+                const push = 0.9 * Math.abs(along);       // the arm carries it
+                b.vx += nx * push * 0.5; b.vz += nz * push * 0.5;
+                this.sound('step');
+            });
+        });
+    }
+
+    _water() {
+        const b = this.ball;
+        this.sound('splash');
+        this.fx.burst(b.x, 0, b.z, '#9fe0ff', 16, 240);
+        this.fx.pop('+1 stroke', b.x, -70, b.z);
+        this.strokes += 1;
+        Object.assign(b, { x: this.safe.x, z: this.safe.z, vx: 0, vz: 0 });
+        this.rolling = false;
+        this._ready();
+    }
+
+    _ready() {
+        this.aim = this._towardsHole();
+        this._byKeys = true;
+        this.sound('tick');
+    }
+
+    _sink() {
+        const b = this.ball, par = GOLF_HOLES[this.level].par, n = this.strokes;
+        Object.assign(b, { x: this.hole.x, z: this.hole.z, vx: 0, vz: 0 });
+        this.rolling = false; this.sunk = 0.01;
+        this.sound('victory');
+        this.fx.burst(b.x, -10, b.z, '#ffd24a', 22, 380);
+        const name = n === 1 ? 'Hole in one!' : n < par ? 'Under par!' : n === par ? 'Par' : 'In the hole';
+        this.fx.pop(name, b.x, -120, b.z, true);
+        this.finish({
+            title: name, goals: [['Get it in the hole', true], [`Use ${par} strokes or fewer`, n <= par], [`Use ${par - 1} or fewer`, n <= par - 1]],
+            score: { label: 'Strokes', value: n, best: 'low' }
+        });
+    }
+
+    // ── Frame ───────────────────────────────────────────────────────────────
+    update(dt) {
         super.update(dt);
-
-        // InputManager guarda e.code ('KeyW', 'ShiftLeft', 'Space'...), no caracteres.
-        const k = (...codes) => this.input && this.input.keys && codes.some(c => this.input.keys[c]);
-
-        // R = reiniciar el hoyo (replay), también disponible tras embocar.
-        if (k('KeyR')) { if (!this._rHeld) { this._resetBall(); this._rHeld = true; } }
-        else this._rHeld = false;
-
-        if (this._holeDone) { this._updateGolfHUD(); return; }
-        const LAUNCH_SPEED = 900;
-
-        if (!this._rolling) {
-            // Aim direction with WASD/arrows
-            let ax = 0, az = 0;
-            if (k('KeyA', 'ArrowLeft'))  ax -= 1;
-            if (k('KeyD', 'ArrowRight')) ax += 1;
-            if (k('KeyW', 'ArrowUp'))    az -= 1;
-            if (k('KeyS', 'ArrowDown'))  az += 1;
-            const mag = Math.sqrt(ax*ax + az*az);
-            if (mag > 0) { this._aimVec = { x: ax/mag, z: az/mag }; }
-
-            // Power with shift (hold = more power)
-            if (k('ShiftLeft', 'ShiftRight')) {
-                this._power = Math.min(1, (this._power || 0) + dt * 1.2);
-            } else {
-                this._power = this._power || 0;
-            }
-
-            // Launch on space
-            if (k('Space') && !this._spaceHeld) {
-                this._spaceHeld = true;
-                const spd = LAUNCH_SPEED * Math.max(0.25, this._power);
-                this._ballVel = { x: this._aimVec.x * spd, y: 0, z: this._aimVec.z * spd };
-                this._rolling = true;
-                this._strokes++;
-                this._power = 0;
-                if (typeof AGAudio !== 'undefined') AGAudio.play('jump');
-            }
-            if (!k('Space')) this._spaceHeld = false;
-        }
-
-        // Physics
-        if (this._rolling) {
-            const FRICTION = 0.88;
-            this._ballPos.x += this._ballVel.x * dt;
-            this._ballPos.z += this._ballVel.z * dt;
-
-            // Wall bouncing
-            const col = this.environment.resolveCircleBlocksXZ(this._ballPos.x, this._ballPos.z, this._ballR);
-            if (col.collided) {
-                const dx = col.x - this._ballPos.x;
-                const dz = col.z - this._ballPos.z;
-                if (Math.abs(dx) > 0.1) this._ballVel.x *= -0.55;
-                if (Math.abs(dz) > 0.1) this._ballVel.z *= -0.55;
-            }
-            this._ballPos.x = col.x;
-            this._ballPos.z = col.z;
-
-            // Friction
-            this._ballVel.x *= Math.pow(FRICTION, dt * 60);
-            this._ballVel.z *= Math.pow(FRICTION, dt * 60);
-
-            const speed2 = this._ballVel.x**2 + this._ballVel.z**2;
-            if (speed2 < 100) { this._rolling = false; this._ballVel = { x:0, y:0, z:0 }; }
-
-            // Check hole
-            const dx2 = this._ballPos.x - this._holePos.x;
-            const dz2 = this._ballPos.z - this._holePos.z;
-            if (Math.sqrt(dx2*dx2 + dz2*dz2) < this._holeR) {
-                this._holeDone = true;
-                if (this._strokes < this.bestScore) { this.bestScore = this._strokes; this._saveBest(this._strokes); }
-                this.objectiveStatus = { total: 1, completed: 1, done: true };
-                this._emitGameEvent('antigravity-level-complete', { mode: 'GOLF', strokes: this._strokes, best: this.bestScore,
-                    mapId: (typeof MapService !== 'undefined') ? MapService.activeMapId('GOLF') : null });
-            }
-        }
-
-        // Camera follows ball
-        this.camera.update(createVector(this._ballPos.x, 0, this._ballPos.z), { x: 0, y: 0 });
-        this._updateGolfHUD();
+        this._scene(dt);
+        if (this.rolling) { this._pressed = mouseIsPressed; this._roll(dt); }
+        else { this._aimWithMouse(); if (!this.rolling) this._aimWithKeys(dt); }
+        this._walk(dt);
+        this._look(dt);
     }
 
-    // ── Render ──────────────────────────────────────────────────────────
+    idle(dt) { this._scene(dt); this._pressed = mouseIsPressed && !this._onBall(); this._walk(dt); this._look(dt); }
+
+    _scene(dt) {
+        this.mills.forEach((m) => { m.a += dt * 0.9; });
+        this.bumpers.forEach((o) => { o.press = Math.max(0, o.press - dt * 4); });
+        if (this.sunk) this.sunk = Math.min(1, this.sunk + dt * 4);
+    }
+
+    _stance() {
+        const b = this.ball, a = this.aim, side = 52;
+        return { x: b.x + Math.cos(a) * side - Math.sin(a) * 8, z: b.z - Math.sin(a) * side - Math.cos(a) * 8, a: a - HALF_PI };
+    }
+
+    // The player walks to the ball when it stops, and stands next to it.
+    _walk(dt) {
+        const b = this.body, c = this.character, s = this._stance(), p = b.pos;
+        this._swing = Math.max(0, (this._swing || 0) - dt);
+        const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz);
+        const go = !this.rolling && !this.over && d > 4, v = Math.min(d / Math.max(dt, 0.001), constrain(d * 4, 120, 900));
+        if (go) { p.x += dx / d * v * dt; p.z += dz / d * v * dt; b.steps += v * dt; }
+        b.turn(go && d > 40 ? Math.atan2(dx, dz) : this.rolling ? Math.atan2(this.ball.x - p.x, this.ball.z - p.z) : s.a, dt, 12);
+        c.onFeet = true;
+        c.act = this._swing > 0 ? 'push' : null;
+        c.setState(this.over ? 'CELEBRATE' : go && v > 200 ? 'RUN' : go && v > 40 ? 'WALK' : 'IDLE');
+        c.step = b.steps / (v > 200 ? 250 : 150);
+        c.update(dt, createVector(0, 0, 0), 0, b.facing);
+    }
+
+    _look(dt) {
+        const b = this.ball;
+        if (this._byKeys && !this.pull && !mouseIsPressed) this.turnCameraTo(this.aim + PI, dt, 5);
+        if (mouseIsPressed) this._byKeys = false;
+        if (this.rolling && !mouseIsPressed) this.turnCameraTo(Math.atan2(b.vx, b.vz) + PI, dt, 0.7);
+        this._eye = this._eye || { x: b.x, z: b.z };
+        const k = 1 - Math.exp(-7 * dt);
+        this._eye.x += (b.x - this._eye.x) * k; this._eye.z += (b.z - this._eye.z) * k;
+        this.camera.phi = constrain(this.camera.phi, 1.8, 3);
+        this.camera.update(createVector(this._eye.x, 40, this._eye.z), this.input.getMouseDelta());
+    }
+
+    dispose() { if (typeof AGStage !== 'undefined') AGStage.locked = false; super.dispose(); }
+
+    // ── Drawing ─────────────────────────────────────────────────────────────
     draw() {
-        background(30, 60, 30);
-        this._drawBackdropGradient([70, 148, 214], [206, 232, 222]);
-
-        // Luz de mediodía soleada — verde vibrante
-        ambientLight(110, 130, 90);
-        directionalLight(255, 255, 220, -0.4, 0.85, -0.3);
-        directionalLight(100, 200, 120, 0.5, 0.3, 0.6);
-
-        this.environment.draw();
-        this._drawHole();
-        this._drawBall();
-        if (!this._rolling && !this._holeDone) this._drawAimIndicator();
-    }
-
-    _drawBall() {
-        const tick = (typeof frameCount !== 'undefined' ? frameCount : 0);
-        push();
-        translate(this._ballPos.x, -this._ballR, this._ballPos.z);
-        if (this._rolling) rotateX(tick * 0.15);
-        noStroke(); fill(255, 255, 255);
-        sphere(this._ballR, 16, 12);
-        // Dimple suggestion
-        fill(230, 230, 230);
-        for (let i = 0; i < 6; i++) {
-            push();
-            rotateY((i / 6) * Math.PI * 2);
-            translate(this._ballR * 0.6, 0, 0);
-            sphere(4, 6, 4);
-            pop();
+        background(160, 214, 240);
+        this._drawBackdropGradient([92, 170, 232], [214, 240, 246]);
+        this.applyShake();
+        ambientLight(70, 78, 84);
+        directionalLight(224, 214, 188, -0.45, 0.85, -0.35);
+        const c = this.cell, b = this.ball, h = this.hole;
+        this.block(0, 26, 0, this.cols * c + 900, 30, this.rows * c + 900, '#7fbf6a', 4);
+        this.map.forEach((line, y) => [...line].forEach((ch, x) => {
+            if (ch === ' ') return;
+            const p = this._at(x, y);
+            if (ch === '#') { this.block(p.x, -34, p.z, c, 60, c, '#f4ead6', 5); return; }
+            if (ch === 'w') { this.block(p.x, 9, p.z, c, 20, c, '#3f9fd8', 1); return; }
+            this.block(p.x, 0, p.z, c, 26, c, ch === 's' ? '#ecd28e' : (x + y) % 2 ? '#5bbd62' : '#64c86b', 1);
+        }));
+        push(); noStroke(); translate(h.x, -0.6, h.z); fill('#16301c'); ambientMaterial('#16301c'); cylinder(this.cup, 1.4, 28, 1); pop();
+        const near = constrain((190 - Math.hypot(b.x - h.x, b.z - h.z)) / 100, 0, 1) * 130;      // the flag lifts when the ball is near
+        push(); noStroke(); translate(h.x, -near, h.z); fill(255); ambientMaterial(255);
+        push(); translate(0, -80, 0); cylinder(2.6, 160, 8, 1); pop();
+        fill('#ff5c5c'); ambientMaterial('#ff5c5c'); translate(24, -142, 0); rotateY(Math.sin(millis() / 300) * 0.2); box(46, 30, 2.5); pop();
+        this.bumpers.forEach((o) => {
+            push(); noStroke(); translate(o.x, -20, o.z); scale(1 + Math.sin(o.press * PI) * 0.16);
+            fill('#ff7d9a'); ambientMaterial('#ff7d9a'); cylinder(o.r, 40, 28, 1);
+            translate(0, -22, 0); fill(255); ambientMaterial(255); cylinder(o.r * 0.66, 5, 28, 1); pop();
+        });
+        this.mills.forEach((m) => {
+            push(); translate(m.x, -20, m.z); rotateY(m.a); noStroke();
+            fill('#ff9d5c'); ambientMaterial('#ff9d5c'); box(14, 32, m.len * 2); box(m.len * 2, 32, 14);
+            fill(255); ambientMaterial(255); cylinder(26, 44, 24, 1); pop();
+        });
+        if (this.sunk < 1) {
+            push(); noStroke(); translate(b.x, -this.r + this.sunk * 30, b.z); fill(255); ambientMaterial(255); sphere(this.r, 20, 14); pop();
         }
-        pop();
-        // Shadow
-        push();
-        translate(this._ballPos.x, -1, this._ballPos.z);
-        rotateX(Math.PI/2);
-        noStroke(); fill(0, 0, 0, 60);
-        ellipse(0, 0, this._ballR * 2.2, this._ballR * 2.2, 16);
-        pop();
+        if (!this.rolling && !this.over) this._drawAim();
+        this.body.draw();
+        this.fx.draw();
     }
 
-    _drawHole() {
-        const tick = (typeof frameCount !== 'undefined' ? frameCount : 0);
-        push();
-        translate(this._holePos.x, -2, this._holePos.z);
-        // Hole circle
-        rotateX(Math.PI/2); noStroke();
-        fill(10, 40, 10);
-        ellipse(0, 0, this._holeR * 2, this._holeR * 2, 20);
-        // Pulse ring
-        const pulse = 1 + Math.sin(tick * 0.08) * 0.12;
-        noFill(); stroke(100, 220, 100, 120); strokeWeight(2);
-        ellipse(0, 0, this._holeR * 2 * pulse, this._holeR * 2 * pulse, 20);
-        pop();
-        // Flag
-        push();
-        translate(this._holePos.x + this._holeR, -2, this._holePos.z);
-        noStroke(); fill(50, 50, 50);
-        cylinder(3, 120, 6, 1);
-        translate(12, -100, 0);
-        fill(220, 40, 40); box(24, 16, 4);
-        pop();
-    }
-
-    _drawAimIndicator() {
-        if (!this._aimVec || (Math.abs(this._aimVec.x) < 0.01 && Math.abs(this._aimVec.z) < 0.01)) return;
-        const pwr = Math.max(0.25, this._power);
-        push();
-        translate(this._ballPos.x, -2, this._ballPos.z);
-        rotateX(Math.PI/2);
-        noFill();
-        const col = pwr > 0.7 ? [255, 80, 80] : [255, 220, 60];
-        stroke(...col, 180); strokeWeight(3);
-        // Arrow line in aim direction
-        const len = 80 + pwr * 200;
-        line(0, 0, this._aimVec.x * len, this._aimVec.z * len);
-        // Arrowhead
-        const ax = this._aimVec.x * len, az = this._aimVec.z * len;
-        const perp = { x: -this._aimVec.z * 18, z: this._aimVec.x * 18 };
-        line(ax, az, ax - this._aimVec.x * 22 + perp.x, az - this._aimVec.z * 22 + perp.z);
-        line(ax, az, ax - this._aimVec.x * 22 - perp.x, az - this._aimVec.z * 22 - perp.z);
-        pop();
-    }
-
-    _buildGolfHUD() {
-        if (document.getElementById('golf-hud')) return;
-        const hud = document.createElement('div');
-        hud.id = 'golf-hud';
-        hud.style.cssText = `position:absolute;top:var(--ag-hud-top);right:16px;
-            background:rgba(14,15,17,.88);border:1px solid var(--c-border,#252830);
-            border-radius:var(--radius,6px);backdrop-filter:blur(10px);
-            padding:8px 14px;pointer-events:none;z-index:860;
-            font-family:var(--ag-font-display,monospace);`;
-        hud.innerHTML = `
-            <div style="font-size:12px;color:var(--c-text-dim);margin-bottom:4px;">Shots</div>
-            <div id="golf-strokes" style="font-size:22px;font-weight:700;color:var(--c-text);font-variant-numeric:tabular-nums;">0</div>
-            <div id="golf-best" style="font-size:12px;color:var(--c-text-dim);">Best: --</div>
-        `;
-        document.body.appendChild(hud);
-        const tip = document.createElement('div');
-        tip.id = 'golf-tip';
-        tip.style.cssText = `position:absolute;bottom:60px;left:50%;transform:translateX(-50%);
-            background:rgba(14,15,17,.88);border:1px solid var(--c-border,#252830);
-            border-radius:var(--radius,6px);padding:6px 14px;pointer-events:none;z-index:860;
-            font-family:var(--ag-font-display,monospace);font-size:12px;
-            color:var(--c-text-dim);`;
-        tip.textContent = '←→ Aim · Shift = Power · Space = Shoot · R = Restart';
-        document.body.appendChild(tip);
-    }
-
-    _updateGolfHUD() {
-        const sel = document.getElementById('golf-strokes');
-        const bel = document.getElementById('golf-best');
-        if (sel) sel.textContent = String(this._strokes);
-        if (bel) bel.textContent = this.bestScore < 99 ? `Best: ${this.bestScore}` : 'Best: --';
-    }
-
-    dispose() {
-        const hud = document.getElementById('golf-hud');
-        if (hud) hud.remove();
-        const tip = document.getElementById('golf-tip');
-        if (tip) tip.remove();
-        super.dispose();
-    }
-
-    _seedGolfCourse() {
-        this.environment.updateData(this._buildCourse(), { persist: true });
-    }
-
-    _buildCourse() {
-        const props = []; let n = 0; const uid = () => `gf_${++n}`; const CELL = 160;
-        const floor = (x,z,w,d,color='#2a5c2a') => {
-            const id=uid();
-            return { id,type:'Group',assetId:'__floor__',emoji:'🟩',displayName:'Fairway',color,
-                pos:{x,y:0,z},rot:{x:0,y:0,z:0},scale:{x:w*3.2,y:0.1,z:d*3.2},
-                metadata:{noDNA:true},
-                children:[{id:id+'b',type:'Cube',pos:{x:0,y:0,z:0},rot:{x:0,y:0,z:0},scale:{x:1,y:1,z:1},color},
-                          {id:id+'t',type:'Cube',pos:{x:0,y:-3,z:0},rot:{x:0,y:0,z:0},scale:{x:0.95,y:0.4,z:0.95},color:'#3a7a3a'}],
-                collision:{type:'none',aabb:{offset:{x:0,y:0,z:0},halfExtents:{x:w*CELL/2,y:3,z:d*CELL/2}}}
-            };
-        };
-        const wall = (x,z,sx,sz) => {
-            const id=uid();
-            return {id,type:'Group',assetId:'__wall__',emoji:'🧱',displayName:'Wall',color:'#a87850',
-                pos:{x,y:0,z},rot:{x:0,y:0,z:0},scale:{x:sx*3.2,y:1.2,z:sz*0.22},
-                metadata:{noDNA:true},
-                children:[{id:id+'m',type:'Cube',pos:{x:0,y:0,z:0},rot:{x:0,y:0,z:0},scale:{x:1,y:1,z:1},color:'#a87850'}],
-                collision:{type:'block',aabb:{offset:{x:0,y:0,z:0},halfExtents:{x:sx*CELL/2,y:60,z:11}}}
-            };
-        };
-        const spawn = (x,z) => ({
-            id:uid(),type:'Spawn',assetId:'__spawn__',emoji:'🚩',displayName:'Tee',color:'#fff',
-            pos:{x,y:0,z},rot:{x:0,y:0,z:0},scale:{x:1,y:1,z:1},
-            metadata:{role:'player_spawn',noDNA:true},
-            children:[{id:uid()+'m',type:'Cylinder',pos:{x:0,y:-12,z:0},rot:{x:0,y:0,z:0},scale:{x:0.16,y:0.3,z:0.16},color:'#fff'}],
-            collision:{type:'none',aabb:{offset:{x:0,y:0,z:0},halfExtents:{x:25,y:25,z:25}}}
-        });
-        const objective = (x,z) => ({
-            id:uid(),type:'Objective',assetId:'__objective__',emoji:'⎈',displayName:'Hole',color:'#22c55e',
-            pos:{x,y:0,z},rot:{x:0,y:0,z:0},scale:{x:1,y:1,z:1},
-            metadata:{objectiveId:'hole_1',completed:false,noDNA:true},
-            collision:{type:'trigger',aabb:{offset:{x:0,y:0,z:0},halfExtents:{x:45,y:45,z:45}}}
-        });
-
-        // Dog-leg fairway con obstáculos
-        props.push(floor(0, 0, 3, 5, '#2a5c2a'));          // zona de salida
-        props.push(floor(400, -560, 3, 4, '#336633'));      // codo
-        props.push(floor(640, -1040, 2, 3, '#2a5c2a'));     // zona del hoyo
-
-        // Rough (más oscuro)
-        props.push(floor(-280, -300, 1, 7, '#1e4a1e'));
-        props.push(floor(280, -300, 1, 7, '#1e4a1e'));
-
-        // Muros perimetrales
-        props.push(wall(0, 400, 3, 1));
-        props.push(wall(0, -400, 3, 1));
-        props.push(wall(-480, 0, 1, 5));
-        props.push(wall(480, 0, 1, 5));
-        props.push(wall(640, -880, 2, 1));
-        props.push(wall(640, -1280, 2, 1));
-        props.push(wall(960, -1080, 1, 3));
-        props.push(wall(320, -1080, 1, 3));
-
-        // Obstáculo: árbol en el codo
-        props.push({ id:uid(), type:'Group', assetId:'Tree_1', emoji:'🌳', displayName:'Tree', color:'#228B22',
-            pos:{x:200,y:0,z:-400},rot:{x:0,y:0,z:0},scale:{x:1,y:1,z:1},
-            metadata:{noDNA:false},children:[],
-            collision:{type:'block',aabb:{offset:{x:0,y:0,z:0},halfExtents:{x:30,y:80,z:30}}} });
-
-        props.push(spawn(0, 240));
-        props.push(objective(640, -1100));
-        return props;
+    // Dots: where the ball will go, and how far at this power.
+    _drawAim() {
+        const b = this.ball, dx = Math.sin(this.aim), dz = Math.cos(this.aim);
+        const v = 90 + Math.pow(this.power, 1.35) * (this.top - 90), far = this.power > 0.03 ? v * v / 500 : 170;
+        const n = Math.min(16, Math.ceil(far / 48)), c = this.power > 0.85 ? '#ff5c5c' : this.power > 0.5 ? '#ffd24a' : '#ffffff';
+        this.ring(b.x, 0, b.z, 26, c, 4);
+        for (let i = 1; i <= n; i++) {
+            const d = 26 + i * Math.min(far, 900) / n;
+            if (this._char(b.x + dx * d, b.z + dz * d) === '#') break;
+            push(); noStroke(); fill(c); emissiveMaterial(c); translate(b.x + dx * d, -4, b.z + dz * d); sphere(6.5 - i * 0.22, 10, 8); pop();
+        }
     }
 }
 
 if (typeof window !== 'undefined') {
     window.GolfGame = GolfGame;
-    if (typeof GameRegistry !== 'undefined') {
-        GameRegistry.setFactory('GOLF', () => new GolfGame());
-    }
+    if (typeof GameRegistry !== 'undefined') GameRegistry.setFactory('GOLF', () => new GolfGame());
 }

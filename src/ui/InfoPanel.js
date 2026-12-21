@@ -12,7 +12,7 @@ const INFO_MODULES = [
     ['ME', 'customization.html', 'Who you are']
 ];
 const INFO_ROADMAP = [
-    ['Ready', ['Eight games, a scene creator and four studios, with shared light and shadows', 'Your character and saved moves come with you into the game', 'Scenes from a video: people become mannequins, cuts become shots', 'English and Spanish']],
+    ['Ready', ['Nine games, one of them a movie set, and four studios', 'Your character and saved moves come with you into the game', 'Scenes from a video: people become mannequins, cuts become shots', 'English and Spanish']],
     ['Now', ['One set of controls across every module', 'A five-minute guided tutorial']],
     ['Next', ['Scenes that follow a moving camera, and hands and faces', 'Variation per model: one tree, a whole forest', 'Bigger worlds that stay smooth on phones']],
     ['Later', ['Plug in your own games, moves and models', 'Reference and examples for developers']]

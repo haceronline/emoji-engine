@@ -24,6 +24,15 @@
         objective: { notes: [[659, 0, 0.08], [988, 0.08, 0.14]], type: 'sine', gain: 0.25 },
         jump:      { notes: [[330, 0, 0.05], [560, 0.05, 0.08]], type: 'square', gain: 0.12 },
         land:      { notes: [[180, 0, 0.07]], type: 'sine', gain: 0.16 },
+        hit:       { notes: [[150, 0, 0.08], [90, 0.05, 0.14]], type: 'sawtooth', gain: 0.18 },
+        dash:      { notes: [[260, 0, 0.04], [520, 0.03, 0.05], [390, 0.07, 0.06]], type: 'triangle', gain: 0.16 },
+        spring:    { notes: [[260, 0, 0.05], [520, 0.05, 0.06], [780, 0.10, 0.12]], type: 'triangle', gain: 0.18 },
+        push:      { notes: [[120, 0, 0.09]], type: 'triangle', gain: 0.22 },
+        step:      { notes: [[200, 0, 0.03]], type: 'sine', gain: 0.07 },
+        swing:     { notes: [[420, 0, 0.03], [880, 0.02, 0.04]], type: 'square', gain: 0.10 },
+        splash:    { notes: [[300, 0, 0.06], [220, 0.05, 0.08], [160, 0.12, 0.14]], type: 'sine', gain: 0.22 },
+        alert:     { notes: [[880, 0, 0.07], [880, 0.12, 0.07]], type: 'square', gain: 0.10 },
+        tick:      { notes: [[1200, 0, 0.03]], type: 'sine', gain: 0.10 },
         // Ascending victory arpeggio.
         victory:   { notes: [[523, 0, 0.12], [659, 0.12, 0.12], [784, 0.24, 0.12], [1047, 0.36, 0.30]], type: 'triangle', gain: 0.28 },
         deny:      { notes: [[220, 0, 0.10], [180, 0.10, 0.14]], type: 'sawtooth', gain: 0.16 }

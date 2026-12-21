@@ -1,46 +1,24 @@
 // src/games/urban_explorer/WalkerGame.js
-// The Urban Explorer Game Mode (Original Biped Character)
+// Explorer: collect every gem of a map from MAPS, then reach its flag.
+// Low things (benches, crates, cars) can be climbed; walls cannot.
 
 class WalkerGame extends Game {
     constructor() {
         super();
-        // Override World State
-        this.playerPosition = createVector(0, 0, 0);
-        this.playerRotation = 0;
-
-        // Entity
-        // CONFIG is global
         this.character = new Character(CONFIG);
-
-        // Environment Props
+        this.body = new Body(this.character);
+        this.playerPosition = this.body.pos;      // the editors read it by this name
         this.environment = new Environment('WALKER');
-        this.walkSpeed = 120;
-        this.runSpeed = 260;
         this.objectiveCaptureRadius = 90;
         this.objectiveStatus = { total: 0, completed: 0, done: false };
         this.collectibleStatus = { total: 0, collected: 0 };
-        this.collectibleCaptureRadius = 70;
-        this._velocity = createVector(0, 0, 0);
-        this.playerColliderRadius = 34;
-        this._collisionTogglePressed = false;
-        this._triggerInside = new Set();
-        this._nextTriggerSet = new Set();
-        this._interactPressed = false;
-        // One-shot action override (CELEBRATE / PICKUP). While the timer runs
-        // and the player stays still, locomotion state control is suspended.
-        this._actionState = null;
-        this._actionTimer = 0;
         this._nearInteriorDoorId = null;
-        this._debugTriggerLogs = false;
-        this._interiorState = {
-            active: false,
-            doorId: null,
-            exteriorSnapshot: null,
-            exteriorPlayer: null
+        this._interiorState = { active: false, doorId: null, exteriorSnapshot: null, exteriorPlayer: null };
+        this._npcs = [];
+        this._world = {
+            floor: (x, z, y) => this._floorUnder(x, z, y),
+            walls: (x, z, y) => this.environment.resolveCircleBlocksXZ(x, z, this.body.radius, y)
         };
-
-        // Load Saved Map (Handled by Environment now)
-        // this.loadSavedMap();
     }
 
     init() {
@@ -49,376 +27,216 @@ class WalkerGame extends Game {
         this._syncNPCs();
     }
 
-    // Build NPC instances from the map's NPC markers (reusing instances by id
-    // so patrol state survives a map refresh that keeps the same markers).
-    _syncNPCs() {
-        if (!this._npcs) this._npcs = [];
-        if (!this.environment || typeof this.environment.getNPCs !== 'function') { this._npcs = []; return; }
-        const markers = this.environment.getNPCs();
-        const byId = {};
-        this._npcs.forEach((n) => { byId[n.id] = n; });
-        const next = [];
-        markers.forEach((m) => {
-            const id = (m.metadata && m.metadata.npcId) ? m.metadata.npcId : m.id;
-            const pos = m.pos || { x: 0, y: 0, z: 0 };
-            let npc = byId[id];
-            if (!npc && typeof NPC !== 'undefined') {
-                npc = new NPC({ id, x: pos.x, z: pos.z, color: m.color || '#e2b06a' });
-            } else if (npc) {
-                npc.home.set(pos.x, 0, pos.z);
+    // ── The round ───────────────────────────────────────────────────────────
+    recordId() { return `WALKER/${(typeof MapService !== 'undefined' && MapService.activeMapId && MapService.activeMapId('WALKER')) || 'mine'}`; }
+
+    restart() {
+        if (this._interiorState.active) this.exitInterior();
+        const env = this.environment;
+        env.getObjectives().forEach((o) => { o.metadata.completed = false; });
+        env.getCollectibles().forEach((o) => { (o.metadata = o.metadata || {}).collected = false; });
+        this.objectiveStatus = { total: env.getObjectives().length, completed: 0, done: false };
+        this.collectibleStatus = { total: env.getCollectibles().length, collected: 0 };
+        this._lock();
+        this.resetFromMap();
+        this._syncNPCs();
+        this.par = this._par();
+    }
+
+    // The flags open when the last gem is collected.
+    _lock() {
+        const g = this.collectibleStatus, shut = g.collected < g.total;
+        this.environment.getObjectives().forEach((o) => { o.metadata.locked = shut; });
+        return shut;
+    }
+
+    // Time to beat: a run through every gem and then every flag, nearest first.
+    _par() {
+        let at = this.playerPosition, far = 0;
+        [this.environment.getCollectibles(), this.environment.getObjectives()].forEach((group) => {
+            const left = group.map((o) => o.pos);
+            while (left.length) {
+                const d = (p) => Math.hypot(p.x - at.x, p.z - at.z);
+                left.sort((p, q) => d(p) - d(q));
+                far += d(left[0]);
+                at = left.shift();
             }
-            if (npc) next.push(npc);
         });
-        this._npcs = next;
+        return Math.ceil(far * 1.5 / this.body.sprint + 4);
     }
 
-    _updateNPCs(dt) {
-        if (!this._npcs || !this._npcs.length) return;
-        const getH = (x, z) => this.getFloorHeightAt(x, z);
-        this._npcs.forEach((npc) => npc.update(dt, this.playerPosition, getH));
+    /** What to look for now: the nearest gem, or the nearest flag. */
+    _nextStop() {
+        const p = this.playerPosition, env = this.environment, near = (list) => list.sort((a, b) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) - Math.hypot(b.pos.x - p.x, b.pos.z - p.z))[0];
+        const flags = env.getObjectives().filter((o) => !o.metadata.completed);
+        if (!flags.length) return null;
+        return near(env.getCollectibles().filter((o) => !o.metadata.collected)) || near(flags);
     }
 
-    getFloorHeightAt(x, z) {
-        return this.environment.getHeightAt(x, z);
+    /** Closed the result: keep walking around. */
+    resume() { this.over = false; this.freeRoam = true; }
+
+    hud() {
+        const o = this.objectiveStatus, g = this.collectibleStatus;
+        const door = this._interiorState.active ? 'E: go out' : this._nearInteriorDoorId ? 'E: go in' : '';
+        return {
+            stats: o.total && !this.freeRoam ? [['Time', AGShell.clock(this.time)], ...(o.total > 1 ? [['Flags', `${o.completed} / ${o.total}`]] : [])] : [],
+            gems: [g.collected, g.total], note: door
+        };
     }
 
+    // ── Frame ───────────────────────────────────────────────────────────────
     update(dt = 1 / 60) {
-        // Base update (Input)
         super.update(dt);
+        const input = this.input, body = this.body;
+        const emote = input.getWave() ? 'WAVE' : input.getDance() ? (CONFIG.settings.emote || 'DANCE') : null;
+        if (this._cheer > 0) this._cheer -= dt;
+        const want = emote ? { x: 0, z: 0, amount: 0 } : this.heading();
+        body.update(dt, want, this._world, { sprint: input.getRun(), jump: input.tap('Space'), jumpHeld: input.getJump() });
+        if (body.jumped) this.sound('jump');
+        if (body.landed && body.fallSpeed > 250) { this.sound('land'); this.fx.dust(body.pos.x, body.pos.y, body.pos.z, 6); }
+        this._stepDust(dt);
+        body.emote = emote || (this._cheer > 0 ? 'CELEBRATE' : null);
+        body.animate(dt);
 
-        // Game Logic
-        let moveInput = this.input.getAxisInput();
-        let isMoving = moveInput.magSq() > 0.01 && !this.input.getWave();
-
-        // SFX: jump on the press edge.
-        const jumpNow = this.input.getJump();
-        if (jumpNow && !this._jumpPrev && typeof AGAudio !== 'undefined') AGAudio.play('jump');
-        this._jumpPrev = jumpNow;
-
-        let velocity = this._velocity;
-        velocity.set(0, 0, 0);
-
-        if (isMoving) {
-            let speed = this.input.getRun() ? this.runSpeed : this.walkSpeed;
-            // Camera is inherited from Game
-            let inputAngle = atan2(moveInput.x, moveInput.y);
-            let worldAngle = this.camera.theta + Math.PI - inputAngle;
-
-            let vx = speed * sin(worldAngle);
-            let vz = speed * cos(worldAngle);
-            velocity.set(vx, 0, vz);
-
-            const nextX = this.playerPosition.x + vx * dt;
-            const nextZ = this.playerPosition.z + vz * dt;
-            const resolved = this.environment.resolveCircleBlocksXZ(nextX, nextZ, this.playerColliderRadius);
-            this.playerPosition.x = resolved.x;
-            this.playerPosition.z = resolved.z;
-
-            // Smooth Rotation
-            let targetRot = worldAngle;
-            let isBackwards = (moveInput.y < -0.8 && abs(moveInput.x) < 0.4);
-            if (isBackwards) targetRot = worldAngle + Math.PI;
-
-            let diff = targetRot - this.playerRotation;
-            while (diff < -PI) diff += TWO_PI;
-            while (diff > PI) diff -= TWO_PI;
-            const rotLerp = 1 - Math.exp(-10 * dt);
-            this.playerRotation += diff * rotLerp;
-
-            if (!this.disableStateControl) {
-                // State Logic
-                let targetState = 'WALK';
-                if (this.input.getRun()) targetState = 'RUN';
-                if (this.input.getJump()) targetState = 'JUMP_IDLE'; // Simplified for now
-
-                // BACKWARD Logic
-                // If moving backwards (s key), reverse animation
-                if (isBackwards) {
-                    this.character.animator.timeScale = -1.0;
-                } else {
-                    this.character.animator.timeScale = 1.0;
-                }
-
-                this.character.setState(targetState);
-            }
-        } else {
-            if (!this.disableStateControl) {
-                // Reset Speed when idle
-                this.character.animator.timeScale = 1.0;
-
-                let targetState = 'IDLE';
-                if (this.input.getJump()) targetState = 'JUMP_IDLE';
-
-                // Action override: one-shots (celebrate/pickup) win over idle,
-                // then dance while F is held. Jump cancels everything.
-                if (targetState === 'IDLE') {
-                    if (this._actionTimer > 0) {
-                        this._actionTimer -= dt;
-                        targetState = this._actionState;
-                    } else if (this.input.getDance && this.input.getDance()) {
-                        const emote = CONFIG.settings && CONFIG.settings.emote;
-                        targetState = this.character.animator.clips[emote] ? emote : 'DANCE';
-                    }
-                }
-
-                this.character.setState(targetState);
-            }
+        if (input.tap('KeyK')) this.environment.toggleCollisionDebug();
+        this._nearInteriorDoorId = this.environment.collectTriggerHitsXZ(body.pos.x, body.pos.z, body.radius)
+            .find((id) => this.environment.hasInteriorDoorId(id)) || null;
+        if (input.tap('KeyE')) {
+            if (this._interiorState.active) this.exitInterior();
+            else if (this._nearInteriorDoorId) this.enterInterior(this._nearInteriorDoorId);
         }
-
-        // Moving or jumping cancels any pending action one-shot.
-        if (isMoving || this.input.getJump()) this._actionTimer = 0;
-
-        // Match locomotion cycle speed to world speed to reduce foot sliding.
-        const worldSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-        const walkStride = Math.max(1, CONFIG.animation.stepLength * 2);
-        const runStride = Math.max(1, CONFIG.animation.stepLength * 2 * 1.6);
-        const clipBaseOmega = this.character.physics.state === 'RUN' ? 10.0 : 4.0;
-        const stride = this.character.physics.state === 'RUN' ? runStride : walkStride;
-        const desiredOmega = (stride > 0) ? (TWO_PI * (worldSpeed / stride)) : clipBaseOmega;
-        let autoScale = desiredOmega / clipBaseOmega;
-        autoScale = constrain(autoScale, 0.35, 2.5);
-        const backwards = (moveInput.y < -0.8 && abs(moveInput.x) < 0.4);
-        if (isMoving) this.character.animator.timeScale = backwards ? -autoScale : autoScale;
-
-        // Gravity / Ground Snapping
-        let groundH = this.getFloorHeightAt(this.playerPosition.x, this.playerPosition.z);
-        // Soft snap or hard snap? Hard snap for now to prevent sinking.
-        this.playerPosition.y = groundH;
-
-        // Update Character (Animation)
-        // Pass 0 as groundHeight because we have already moved the Root to the Ground level.
-        // The Animation Clip calculates relative to Root.
-        this.character.update(dt, velocity, 0, this.playerRotation);
-
-        if (this.input.keys && this.input.keys['KeyK']) {
-            if (!this._collisionTogglePressed && this.environment && this.environment.toggleCollisionDebug) {
-                this.environment.toggleCollisionDebug();
-            }
-            this._collisionTogglePressed = true;
-        } else {
-            this._collisionTogglePressed = false;
-        }
-
-        const triggerHits = this.environment.collectTriggerHitsXZ(this.playerPosition.x, this.playerPosition.z, this.playerColliderRadius);
-        const nextTriggerSet = this._nextTriggerSet;
-        nextTriggerSet.clear();
-        for (let i = 0; i < triggerHits.length; i++) nextTriggerSet.add(triggerHits[i]);
-        this._nearInteriorDoorId = null;
-        nextTriggerSet.forEach((id) => {
-            if (!this._nearInteriorDoorId && this.environment.hasInteriorDoorId(id)) this._nearInteriorDoorId = id;
-        });
-
-        nextTriggerSet.forEach((id) => {
-            if (!this._triggerInside.has(id)) {
-                window.__agLastTriggerHit = id;
-                if (this._debugTriggerLogs) console.log(`[PLAY] Trigger entered: ${id}`);
-            }
-        });
-        this._triggerInside.clear();
-        nextTriggerSet.forEach((id) => this._triggerInside.add(id));
-
-        if (this.input.keys && this.input.keys['KeyE']) {
-            if (!this._interactPressed) {
-                if (this._interiorState.active) this.exitInterior();
-                else if (this._nearInteriorDoorId) this.enterInterior(this._nearInteriorDoorId);
-            }
-            this._interactPressed = true;
-        } else {
-            this._interactPressed = false;
-        }
-
-        this._updateObjectives();
-        this._updateCollectibles();
+        this._pickUp();
         this._updateNPCs(dt);
-        this.camera.update(this.playerPosition, this.input.getMouseDelta(), this.environment._propObstacles);
+        this.followTurn(dt);
+        this.camera.update(this._lookAt(dt), input.getMouseDelta(), this.environment._propObstacles);
     }
 
-    _updateCollectibles() {
-        if (!this.environment || typeof this.environment.getCollectibles !== 'function') return;
-        const gems = this.environment.getCollectibles();
-        let collected = 0;
-        let anyNew = false;
-        gems.forEach((gem) => {
-            if (!gem.metadata) gem.metadata = { collected: false };
-            const pos = gem.pos || { x: 0, y: 0, z: 0 };
-            if (!gem.metadata.collected) {
-                const d = dist(this.playerPosition.x, this.playerPosition.z, pos.x, pos.z);
-                if (d <= this.collectibleCaptureRadius) {
-                    gem.metadata.collected = true;
-                    anyNew = true;
-                    if (typeof AGAudio !== 'undefined') AGAudio.play('collect');
-                    this._playAction('PICKUP', 0.65);
-                    this._emitGameEvent('antigravity-collectible', { collectibleId: gem.metadata.collectibleId });
-                }
-            }
-            if (gem.metadata.collected) collected += 1;
+    idle(dt) {
+        this.body.vx = this.body.vz = 0;
+        this.body.emote = this.over ? 'CELEBRATE' : null;
+        this.body.animate(dt);
+        this._updateNPCs(dt);
+        this.camera.update(this._lookAt(dt), this.input.getMouseDelta(), this.environment._propObstacles);
+    }
+
+    // The camera follows the ground more than the jump, so the horizon stays calm.
+    _lookAt(dt) {
+        const p = this.playerPosition;
+        if (this._eyeY === undefined || Math.abs(this._eyeY - p.y) > 400) this._eyeY = p.y;
+        this._eyeY += (p.y - this._eyeY) * (1 - Math.exp(-(this.body.grounded ? 9 : 2.5) * dt));
+        return createVector(p.x, this._eyeY, p.z);
+    }
+
+    _stepDust(dt) {
+        this._dust = (this._dust || 0) - dt;
+        if (this._dust > 0 || !this.body.grounded || this.body.pace < 340) return;
+        this._dust = 0.13;
+        this.fx.dust(this.body.pos.x, this.body.pos.y, this.body.pos.z, 1);
+    }
+
+    // Highest thing under the feet that they can stand on (y is down).
+    _floorUnder(x, z, y) {
+        let ground = this.getFloorHeightAt(x, z);
+        this.environment._propObstacles.forEach((o) => {
+            const c = o.collision;
+            if (!c || c.type !== 'block') return;
+            const h = c.aabb.halfExtents;
+            if (Math.min(h.x, h.z) <= 16 && o.assetId !== '__wall__') return;      // poles and trunks
+            const top = -(o.assetId === '__wall__' ? 139 : h.y);
+            if (Math.abs(x - o.pos.x) < h.x + 12 && Math.abs(z - o.pos.z) < h.z + 12 && top >= y - 12 && top < ground && h.y > 8) ground = top;
         });
-        if (anyNew) this.environment.saveMap();
-        this.collectibleStatus.total = gems.length;
-        this.collectibleStatus.collected = collected;
+        return ground;
     }
 
-    // Vertical gradient backdrop — drawn in screen space before the 3D scene
-    // so it sits behind everything. Falls back to a flat fill if anything is
-    // unavailable. Colors come from CONFIG.colors.sky (themeable).
+    getFloorHeightAt(x, z) { return -this.environment.getHeightAt(x, z); }
+
+    _pickUp() {
+        const p = this.playerPosition, env = this.environment;
+        env.getCollectibles().forEach((gem) => {
+            if (gem.metadata.collected || Math.hypot(p.x - gem.pos.x, p.z - gem.pos.z) > 66) return;
+            gem.metadata.collected = true;
+            this.collectibleStatus.collected += 1;
+            this.gotGem(gem.pos.x, gem.pos.y - 60, gem.pos.z);
+            if (!this._lock() && this.objectiveStatus.total && !this.freeRoam) { this.sound('objective'); this.fx.pop('The flag is open!', p.x, p.y - 200, p.z, true); }
+        });
+        if (this._interiorState.active) return;
+        env.getObjectives().forEach((goal) => {
+            if (goal.metadata.completed || goal.metadata.locked || Math.hypot(p.x - goal.pos.x, p.z - goal.pos.z) > this.objectiveCaptureRadius) return;
+            goal.metadata.completed = true;
+            this.objectiveStatus.completed += 1;
+            this._cheer = 0.9;
+            this.fx.burst(goal.pos.x, goal.pos.y - 60, goal.pos.z, '#6ee7a8', 18, 320);
+            const o = this.objectiveStatus;
+            if (o.completed < o.total) { this.sound('objective'); this.fx.pop(`${o.completed} / ${o.total}`, p.x, p.y - 190, p.z, true); }
+            if (o.completed >= o.total && !this.freeRoam) this._win();
+        });
+    }
+
+    _win() {
+        this.objectiveStatus.done = true;
+        this.sound('victory');
+        const slow = Math.ceil(this.par * 1.6);
+        const goals = [['Reach the flag', true], [`Finish in ${slow} seconds`, this.time <= slow], [`Finish in ${this.par} seconds`, this.time <= this.par]];
+        this.finish({ goals, score: { label: 'Time', value: this.time, best: 'low', time: true } });
+    }
+
+    // ── Drawing ─────────────────────────────────────────────────────────────
     _drawSky() {
-        const sky = (typeof CONFIG !== 'undefined' && CONFIG.colors && CONFIG.colors.sky)
-            ? CONFIG.colors.sky
-            : { topR: 26, topG: 32, topB: 48, botR: 58, botG: 54, botB: 70 };
-        // Base clear (covers any gaps / depth)
+        const sky = CONFIG.colors.sky;
         background((sky.topR + sky.botR) / 2, (sky.topG + sky.botG) / 2, (sky.topB + sky.botB) / 2);
         this._drawBackdropGradient([sky.topR, sky.topG, sky.topB], [sky.botR, sky.botG, sky.botB]);
     }
 
     draw() {
         this._drawSky();
-        const obstacleCount = (this.environment && this.environment.obstacles) ? this.environment.obstacles.length : 0;
-        if (typeof window !== 'undefined') {
-            if (obstacleCount >= 120) window.__agRenderQuality = 'LOW';
-            else if (obstacleCount >= 70) window.__agRenderQuality = 'MEDIUM';
-            else window.__agRenderQuality = 'HIGH';
-        }
-
-        // ── Cinematic lighting ──────────────────────────────────────────────
-        // Lower ambient so geometry keeps its form; a warm key light from the
-        // upper-right + a cool fill from the left reads as "golden hour".
+        const props = this.environment.obstacles.length;
+        window.__agRenderQuality = props >= 120 ? 'LOW' : props >= 70 ? 'MEDIUM' : 'HIGH';
+        this.applyShake();
         ambientLight(95, 100, 118);
-        directionalLight(255, 244, 214, -0.5, 0.85, -0.35);   // warm key (sun)
-        directionalLight(120, 150, 200, 0.6, 0.4, 0.5);        // cool fill (sky bounce)
-        if (obstacleCount < 120) {
-            // Soft warm rim light that follows the player → keeps the hero lit.
-            pointLight(255, 226, 196, this.playerPosition.x, -320, this.playerPosition.z + 260);
-        }
-
-        // Draw Static Environment
+        directionalLight(255, 244, 214, -0.5, 0.85, -0.35);   // sun
+        directionalLight(120, 150, 200, 0.6, 0.4, 0.5);        // sky
         this.environment.draw();
-
-        // Draw Character
-        push();
-        translate(this.playerPosition.x, this.playerPosition.y, this.playerPosition.z);
-        rotateY(this.playerRotation); // Face Movement direction (PI offset removed)
-        this.character.display();
-        pop();
-
-        // Draw NPCs
-        if (this._npcs && this._npcs.length) {
-            for (let npc of this._npcs) npc.display();
+        this.body.draw();
+        const p = this.playerPosition;
+        if (!this.body.grounded) this.blob(p.x, this._floorUnder(p.x, p.z, p.y), p.z, 34);
+        if (typeof AGShell !== 'undefined' && !this.over && !this._interiorState.active) {
+            const next = this._nextStop();
+            if (next) this.guide(p, next.pos, this._floorUnder(p.x, p.z, p.y), next.metadata.locked === undefined ? '#ffd24a' : '#6ee7a8');
         }
-
-        this._drawObjectiveHud();
-        this._drawInteractionHud();
+        this._npcs.forEach((npc) => npc.display());
+        this.fx.draw();
     }
 
-    // Interface for Map Editor
+    // ── The map ─────────────────────────────────────────────────────────────
+    /** People of the map; the ones already there keep walking. */
+    _syncNPCs() {
+        if (typeof NPC === 'undefined') { this._npcs = []; return; }      // the studios show the map without people
+        const old = {};
+        this._npcs.forEach((n) => { old[n.id] = n; });
+        this._npcs = this.environment.getNPCs().map((m) => {
+            const id = (m.metadata && m.metadata.npcId) || m.id, npc = old[id] || new NPC({ id, x: m.pos.x, z: m.pos.z, color: m.color });
+            npc.home.set(m.pos.x, 0, m.pos.z);
+            return npc;
+        });
+    }
+
+    _updateNPCs(dt) { this._npcs.forEach((npc) => npc.update(dt, this.playerPosition, (x, z) => this.getFloorHeightAt(x, z))); }
+
     updateMapData(mapData) {
-        if (this.environment) {
-            this.environment.updateData(mapData);
-            this.objectiveStatus = { total: 0, completed: 0, done: false };
-            this.resetFromMap();
-            this._syncNPCs();
-        }
+        this.environment.updateData(mapData);
+        this.freeRoam = false;
+        this.restart();
     }
 
     resetFromMap() {
-        if (!this.environment || typeof this.environment.getSpawnPoint !== 'function') return;
         const spawn = this.environment.getSpawnPoint();
-        if (!spawn || !spawn.pos) return;
-        this.playerPosition.x = Number(spawn.pos.x) || 0;
-        this.playerPosition.z = Number(spawn.pos.z) || 0;
-        this.playerPosition.y = this.getFloorHeightAt(this.playerPosition.x, this.playerPosition.z);
-    }
-
-    _updateObjectives() {
-        if (!this.environment || typeof this.environment.getObjectives !== 'function') return;
-        const objectives = this.environment.getObjectives();
-        let total = objectives.length;
-        let completed = 0;
-
-        const wasDone = this.objectiveStatus.done;
-        let anyNewlyCompleted = false;
-        objectives.forEach((obj) => {
-            if (!obj.metadata) obj.metadata = { objectiveId: `obj_${obj.id || Math.random()}`, completed: false };
-            const pos = obj.pos || { x: 0, y: 0, z: 0 };
-            if (!obj.metadata.completed) {
-                const d = dist(this.playerPosition.x, this.playerPosition.z, pos.x, pos.z);
-                if (d <= this.objectiveCaptureRadius) {
-                    obj.metadata.completed = true;
-                    anyNewlyCompleted = true;
-                    this._playAction('CELEBRATE', 1.6);
-                    this._emitGameEvent('antigravity-objective-complete', {
-                        objectiveId: obj.metadata.objectiveId,
-                        pos: { x: pos.x, y: pos.y, z: pos.z }
-                    });
-                }
-            }
-            if (obj.metadata.completed) completed += 1;
-        });
-        // Persist only once per capture event — not on every frame after completion.
-        if (anyNewlyCompleted) this.environment.saveMap();
-
-        this.objectiveStatus.total = total;
-        this.objectiveStatus.completed = completed;
-        this.objectiveStatus.done = total > 0 && completed >= total;
-
-        // Fire the level-complete event exactly once, on the transition.
-        if (this.objectiveStatus.done && !wasDone) {
-            this._emitGameEvent('antigravity-level-complete', {
-                mode: 'WALKER',
-                total: total,
-                completed: completed,
-                mapId: (typeof MapService !== 'undefined' && typeof MapService.activeMapId === 'function') ? MapService.activeMapId('WALKER') : null
-            });
-        }
-    }
-
-    // Queue a one-shot action animation. CELEBRATE outranks PICKUP so reaching
-    // an objective while grabbing a gem shows the celebration, not the bend.
-    _playAction(state, duration) {
-        if (!this.character || !this.character.animator || !this.character.animator.clips[state]) return;
-        if (this._actionState === 'CELEBRATE' && this._actionTimer > 0 && state !== 'CELEBRATE') return;
-        this._actionState = state;
-        this._actionTimer = duration;
-    }
-
-    _emitGameEvent(name, detail) {
-        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-            window.dispatchEvent(new CustomEvent(name, { detail: detail || {} }));
-        }
-    }
-
-    _drawObjectiveHud() {
-        // When the DOM HUD (PlayHUD) is mounted it owns the objective display.
-        if (typeof window !== 'undefined' && window.__agDomHud) return;
-        const total = this.objectiveStatus.total || 0;
-        if (total <= 0) return;
-
-        push();
-        resetMatrix();
-        translate(-width / 2 + 18, -height / 2 + 28);
-        fill('#c8f5ff');
-        textAlign(LEFT, TOP);
-        textSize(13);
-        text(AGI18n.t('Objectives'), 10, 10);
-
-        const done = this.objectiveStatus.completed || 0;
-        const line = `${done}/${total} reached`;
-        fill(this.objectiveStatus.done ? '#77ff99' : '#ffffff');
-        textSize(12);
-        text(AGI18n.t(line), 10, 34);
-        pop();
-    }
-
-    _drawInteractionHud() {
-        const canInteract = !!this._nearInteriorDoorId || this._interiorState.active;
-        if (!canInteract) return;
-        push();
-        resetMatrix();
-        fill('#d9ecff');
-        textAlign(CENTER, TOP);
-        textSize(12);
-        const label = this._interiorState.active ? 'Press E to exit interior' : 'Press E to enter interior';
-        text(AGI18n.t(label), 0, -height / 2 + 18);
-        pop();
+        const x = spawn ? Number(spawn.pos.x) || 0 : 0, z = spawn ? Number(spawn.pos.z) || 0 : 0;
+        const first = this.environment.getObjectives()[0];
+        this.body.place(x, this.getFloorHeightAt(x, z), z, first ? Math.atan2(first.pos.x - x, first.pos.z - z) : 0);
+        this.camera.theta = this.body.facing + Math.PI;
+        this.freeRoam = false;
+        this._cheer = 0;
     }
 
     enterInterior(doorId) {
@@ -438,7 +256,6 @@ class WalkerGame extends Game {
         const interior = this._buildInteriorSnapshot(door);
         this.environment.updateData(interior, { persist: false });
         this.resetFromMap();
-        this._triggerInside.clear();
         this._nearInteriorDoorId = null;
         return true;
     }
@@ -457,7 +274,6 @@ class WalkerGame extends Game {
         this._interiorState.doorId = null;
         this._interiorState.exteriorSnapshot = null;
         this._interiorState.exteriorPlayer = null;
-        this._triggerInside.clear();
         this._nearInteriorDoorId = null;
         return true;
     }

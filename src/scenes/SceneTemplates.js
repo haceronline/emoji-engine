@@ -15,7 +15,7 @@ const SceneTemplates = (function () {
 
     const list = [
         {
-            id: 'stairs', name: 'Meeting on the stairs', look: 'green', aspect: '16:9',
+            id: 'stairs', name: 'Meeting on the stairs', look: 'day', aspect: '16:9',
             people: [
                 person(ORANGE, { a: { x: -40, z: 230, rot: 0, move: 'walk', to: { x: -30, z: 60 } }, b: { x: -30, z: 60, rot: 0.6, move: 'talk' }, c: { x: -30, z: 60, rot: 0.7, move: 'listen' } }),
                 person(WHITE, { a: { x: 70, z: 20, rot: -0.5, move: 'phone' }, b: { x: 60, z: 30, rot: -1.1, move: 'listen' }, c: { x: 60, z: 30, rot: -1.2, move: 'talk' } })

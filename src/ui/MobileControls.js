@@ -17,7 +17,7 @@ class MobileControls {
         this._onMode = () => this._buildButtons();
         this._injectCSS();
         this._build();
-        window.addEventListener('antigravity-game-change', this._onMode);
+        window.addEventListener('ag-round-ready', this._onMode);
     }
 
     static shouldEnable() {
@@ -126,39 +126,8 @@ class MobileControls {
     // same physical keys its game checks), so the cluster never advertises an
     // action the active game can't perform. Movement always lives on the stick.
     _actionDefs() {
-        const mode = (typeof CONFIG !== 'undefined' && CONFIG.gameMode) ? CONFIG.gameMode : 'WALKER';
-        const MAP = {
-            WALKER: [
-                { code: 'Space',     ico: '⤴',  label: 'Jump', primary: true },
-                { code: 'KeyE',      ico: '✋',  label: 'Use' },
-                { code: 'ShiftLeft', ico: '🏃', label: 'Run' },
-                { code: 'KeyF',      ico: '🕺', label: 'Dance' }
-            ],
-            DRIFT: [
-                { code: 'ShiftLeft', ico: '⚡', label: 'Boost', primary: true }
-            ],
-            PLATFORM: [
-                { code: 'Space',     ico: '⤴',  label: 'Jump', primary: true },
-                { code: 'ShiftLeft', ico: '🏃', label: 'Run' }
-            ],
-            STEALTH: [
-                { code: 'KeyC',      ico: '🤫', label: 'Crouch', primary: true }
-            ],
-            RUNNER: [
-                { code: 'Space',     ico: '⤴',  label: 'Jump', primary: true },
-                { code: 'KeyC',      ico: '🛷', label: 'Slide' }
-            ],
-            GOLF: [
-                { code: 'Space',     ico: '🏌️', label: 'Launch', primary: true },
-                { code: 'ShiftLeft', ico: '💪', label: 'Power' },
-                { code: 'KeyR',      ico: '↺',  label: 'Reset' }
-            ],
-            PUZZLE: [
-                { code: 'KeyR',      ico: '↺',  label: 'Reset', primary: true }
-            ],
-            ARENA: []   // pure dodging — movement only
-        };
-        return MAP[mode] || MAP.WALKER;
+        const def = GameRegistry.get(window.game && window.game.id || CONFIG.gameMode);
+        return ((def && def.touch) || []).map(([code, ico, label], i) => ({ code, ico, label, primary: i === 0 }));
     }
 
     _buildButtons() {
@@ -183,7 +152,7 @@ class MobileControls {
     }
 
     dispose() {
-        window.removeEventListener('antigravity-game-change', this._onMode);
+        window.removeEventListener('ag-round-ready', this._onMode);
         if (this.root && this.root.parentNode) this.root.parentNode.removeChild(this.root);
     }
 }
@@ -192,7 +161,7 @@ if (typeof window !== 'undefined') {
     window.MobileControls = MobileControls;
     window.addEventListener('load', () => {
         const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        if ((p.endsWith('/index') || p === '') && MobileControls.shouldEnable()) {
+        if ((/\/(index|scene_studio)$/.test(p) || p === '') && MobileControls.shouldEnable()) {
             if (!window.__mobileControls) window.__mobileControls = new MobileControls();
         }
     });

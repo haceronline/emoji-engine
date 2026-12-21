@@ -113,7 +113,8 @@ class Car {
         rotateY(this.rotation);
 
         // Run Tilt (lean back under acceleration)
-        if (this.state === 'RUN') rotateX(-0.08);
+        if (this.state === 'RUN') rotateX(-0.04);
+        if (this.lean) rotateZ(this.lean * 0.09);      // the body leans out of the turn
 
         noStroke();
 
@@ -171,8 +172,8 @@ class Car {
         // --- Wheels (axle along X, sitting at the four corners) ---
         const wx = w / 2 + wheelW / 2 - 2;
         const wz = len * 0.32;
-        this.drawWheel(wx, 0, wz, wheelR, wheelW);
-        this.drawWheel(-wx, 0, wz, wheelR, wheelW);
+        this.drawWheel(wx, 0, wz, wheelR, wheelW, this.wheelTurn);
+        this.drawWheel(-wx, 0, wz, wheelR, wheelW, this.wheelTurn);
         this.drawWheel(wx, 0, -wz, wheelR, wheelW);
         this.drawWheel(-wx, 0, -wz, wheelR, wheelW);
 
@@ -193,9 +194,10 @@ class Car {
         return `rgb(${r},${g},${b})`;
     }
 
-    drawWheel(x, y, z, r, ww) {
+    drawWheel(x, y, z, r, ww, turn = 0) {
         push();
         translate(x, y, z);
+        if (turn) rotateY(-turn * 0.45);
         // p5 cylinder axis is Y; rotate so the axle points along X (left-right).
         rotateZ(HALF_PI);
         // Spin around the axle from linear speed.

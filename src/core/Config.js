@@ -13,6 +13,7 @@ const CONFIG = {
         shoulder: '#333333',
         neck: '#D0D0D0',
         head: '#FFFFFF',
+        shoes: '#2A2A2A',
         // Atmospheric backdrop (golden-hour twilight) — drives WalkerGame._drawSky
         sky: { topR: 52, topG: 80, topB: 142, botR: 236, botG: 172, botB: 132 },
         // Ground discs — drives Environment._drawFloorGrid
@@ -20,31 +21,44 @@ const CONFIG = {
     },
     // Themes Preset Data
     themes: {
+        'Clay': {
+            background: '#121212', limb: '#f07a2b', body: '#f07a2b', belly: '#f07a2b',
+            chest: '#f07a2b', shoulder: '#f07a2b', neck: '#f07a2b', head: '#f07a2b', shoes: '#f07a2b'
+        },
+        'Street': {
+            background: '#121212', limb: '#27364f', body: '#e8edf5', belly: '#dfe5ee',
+            chest: '#e8edf5', shoulder: '#e8edf5', neck: '#b9794f', head: '#c68a5e', shoes: '#ffffff'
+        },
+        'Mint': {
+            background: '#121212', limb: '#1f5f52', body: '#7fe0c0', belly: '#7fe0c0',
+            chest: '#8be8ca', shoulder: '#1f5f52', neck: '#f3c9a5', head: '#f7d3b2', shoes: '#ffd24a'
+        },
         'Mono': {
             background: '#121212', limb: '#2A2A2A', body: '#EEEEEE', belly: '#E0E0E0',
-            chest: '#F5F5F5', shoulder: '#333333', neck: '#D0D0D0', head: '#FFFFFF'
+            chest: '#F5F5F5', shoulder: '#333333', neck: '#D0D0D0', head: '#FFFFFF', shoes: '#2A2A2A'
         },
         'Neon': {
             background: '#050510', limb: '#FF00FF', body: '#00FFFF', belly: '#FF0099',
-            chest: '#00CCFF', shoulder: '#FF33CC', neck: '#0099FF', head: '#FF66FF'
+            chest: '#00CCFF', shoulder: '#FF33CC', neck: '#0099FF', head: '#FF66FF', shoes: '#FFFFFF'
         },
         'Warm': {
             background: '#FFF5E6', limb: '#8B4513', body: '#D2691E', belly: '#CD853F',
-            chest: '#FF7F50', shoulder: '#8B4513', neck: '#DEB887', head: '#FFE4B5'
+            chest: '#FF7F50', shoulder: '#8B4513', neck: '#DEB887', head: '#FFE4B5', shoes: '#5C2E0E'
         },
         'Cool': {
             background: '#E0F7FA', limb: '#006064', body: '#00ACC1', belly: '#26C6DA',
-            chest: '#4DD0E1', shoulder: '#00838F', neck: '#80DEEA', head: '#B2EBF2'
+            chest: '#4DD0E1', shoulder: '#00838F', neck: '#80DEEA', head: '#B2EBF2', shoes: '#FFFFFF'
         },
         'Dracula': {
             background: '#282a36', limb: '#44475a', body: '#ff79c6', belly: '#bd93f9',
-            chest: '#ff5555', shoulder: '#6272a4', neck: '#8be9fd', head: '#f8f8f2'
+            chest: '#ff5555', shoulder: '#6272a4', neck: '#8be9fd', head: '#f8f8f2', shoes: '#50fa7b'
         }
     },
     // Meta Controls
     meta: {
         height: 0.5,
-        build: 0.5
+        build: 0.5,
+        skin: 'classic'          // 'classic' | 'mannequin'
     },
     anatomy: {
         thighLength: 80,
@@ -171,7 +185,7 @@ const CONFIG = {
         if (data) {
             try {
                 // Merge loaded data into current config
-                if (data.colors) Object.assign(this.colors, data.colors);
+                if (data.colors) Object.assign(this.colors, { shoes: data.colors.limb || this.colors.shoes }, data.colors);
                 if (data.meta) Object.assign(this.meta, data.meta);
                 if (data.face) Object.assign(this.face, data.face);
                 if (data.accessories) Object.assign(this.accessories, data.accessories);

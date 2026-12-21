@@ -59,7 +59,7 @@ class Foot {
         let l = this.config.anatomy.footLength;
         let h = this.config.anatomy.footHeight;
         let ar = this.config.anatomy.ankleRadius;
-        let color = this.config.colors.limb;
+        let color = this.config.colors.shoes || this.config.colors.limb;
 
         push();
         fill(color);
@@ -163,210 +163,6 @@ class LegVisual {
     }
 }
 
-class Face {
-    constructor(config) {
-        this.config = config;
-        this.emojiTexture = null;
-        this.lastEmoji = '';
-    }
-
-    display(headPart) {
-        let f = this.config.face;
-
-        // Always draw the head sphere first per user request
-        headPart.display();
-
-        if (f.style === 'Emoji') {
-            this.drawEmoji(headPart.radius, f.emoji);
-        } else {
-            let headR = headPart.radius;
-            push();
-            translate(0, 0, headR); // Move to front of head
-            // Draw Features on top
-            this.drawGeometric(f);
-            pop();
-        }
-    }
-
-    drawEmoji(headR, emojiChar) {
-        if (!this.emojiTexture || this.lastEmoji !== emojiChar) {
-            this.emojiTexture = createGraphics(512, 512);
-            this.emojiTexture.clear();
-            this.emojiTexture.textAlign(CENTER, CENTER);
-            this.emojiTexture.textSize(400);
-            this.emojiTexture.text(emojiChar, 256, 256);
-            this.lastEmoji = emojiChar;
-        }
-
-        push();
-        noStroke();
-        // Position plane slightly in front of the sphere
-        translate(0, 0, headR + 2);
-        texture(this.emojiTexture);
-        plane(headR * 2.4, headR * 2.4);
-        pop();
-    }
-
-    drawGeometric(f) {
-        noStroke(); // Ensure no stroke per request
-        const q = agGetRenderDetail();
-
-        // Eyes
-        fill(f.eyeColor);
-        push();
-        translate(-f.eyeSpacing, f.eyeHeight, 0);
-        sphere(f.eyeSize, q.sphereX, q.sphereY);
-        pop();
-
-        push();
-        translate(f.eyeSpacing, f.eyeHeight, 0);
-        sphere(f.eyeSize, q.sphereX, q.sphereY);
-        pop();
-
-        // Nose - Removed per user request
-
-        // Mouth - "Snowman" style (5 spheres)
-        fill(f.mouthColor);
-        push();
-        translate(0, f.mouthY, 0); // Base mouth position
-
-        let numSpheres = 5;
-        let w = f.mouthWidth;
-        let smileH = f.smile * 10; // Scale smile factor
-        // Radius of each mouth dot. Map typically small (3-4?)
-        let dotRadius = f.mouthHeight;
-
-        for (let i = 0; i < numSpheres; i++) {
-            // Map t from -1 to 1
-            let t = map(i, 0, numSpheres - 1, -1, 1);
-            // X goes from -w/2 to w/2
-            let x = t * (w / 2);
-            // Y uses parabola-like shape for smile: y = x^2 normalized
-            // If t=0 (center), y=0. If t=1 or -1 (corners), y = -smileH (Corners UP means negative Y in P5 if Y+ is down? Wait.
-            // In P5 WebGL with default camera: Y+ is Down. 
-            // A smile has corners LOWER or HIGHER?
-            // "Geometric" smile usually means corners UP (visually).
-            // So Y should be negative? 
-            // Previous code: cornerY = -offset (Up).
-            // So corners should be negative Y.
-            let y = -1 * (t * t) * smileH;
-
-            push();
-            translate(x, y, 0);
-            sphere(dotRadius, q.sphereX, q.sphereY);
-            pop();
-        }
-        pop();
-    }
-}
-
-class AccessoryRenderer {
-    constructor(config) {
-        this.config = config;
-    }
-
-    display(headR) {
-        let acc = this.config.accessories;
-        if (acc.type === 'none') return;
-
-        push();
-        // Position at top of head sphere
-        // Since head is a sphere, top is -headR
-        // Move up a bit more to avoid intersection
-        translate(0, -headR * 0.85, 0); // Lowered from 0.9 per user request
-
-        fill(acc.color);
-        noStroke();
-
-        switch (acc.type) {
-            case 'wizard':
-                this.drawWizardHat(headR);
-                break;
-            case 'magician':
-                this.drawMagicianHat(headR);
-                break;
-            case 'cap':
-                this.drawCap(headR);
-                break;
-        }
-        pop();
-    }
-
-    drawWizardHat(headR) {
-        const q = agGetRenderDetail();
-        // Brim (Horizontal Disk)
-        push();
-        // cylinder is Y-aligned, height=4 makes it a flat disk on the head.
-        cylinder(headR * 1.5, 4, q.cylX, q.cylY);
-        pop();
-
-        // Cone (Rotated to point UP)
-        push();
-        translate(0, -headR * 1.0, 0); // Lowered from 1.25 (User: "Too up")
-        rotateX(PI); // In p5 WebGL Y+ is down, so rotate 180 to point tip UP
-        cone(headR * 0.9, headR * 2.5); // Radius reduced from 1.2 to 0.9 (User: "Base too big")
-        pop();
-
-        // Stripe
-        push();
-        fill(this.config.accessories.secondaryColor);
-        translate(0, -headR * 0.1, 0);
-        cylinder(headR * 0.92, 8, q.cylX, q.cylY);
-        pop();
-    }
-
-    drawMagicianHat(headR) {
-        const q = agGetRenderDetail();
-        // Brim (Horizontal Disk)
-        push();
-        translate(0, headR * 0.2, 0); // Added translation to lower it further
-        cylinder(headR * 1.4, 4, q.cylX, q.cylY);
-        pop();
-
-        // Top Hat (Cylinder)
-        push();
-        translate(0, -headR * 0.8, 0); // Adjusted from -1.0 + offset
-        cylinder(headR * 0.9, headR * 2.0, q.cylX, q.cylY);
-        pop();
-
-        // Stripe/Ribbon
-        push();
-        fill(this.config.accessories.secondaryColor);
-        translate(0, -headR * 0.15, 0);
-        cylinder(headR * 0.92, 12, q.cylX, q.cylY);
-        pop();
-    }
-
-    drawCap(headR) {
-        // Main dome (hemisphere)
-        push();
-        // Move down slightly to sit on head
-        translate(0, headR * 0.2, 0);
-        // scale to make it slightly flattened
-        scale(1, 0.7, 1);
-        sphere(headR * 1.05);
-        pop();
-
-        // Visor
-        push();
-        fill(this.config.accessories.color);
-        // User: "Visor cube is a little high". 
-        // Current Y = headR * 0.1. Increase Y to lower it.
-        translate(0, headR * 0.25, headR * 0.8);
-        rotateX(0.1);
-        box(headR * 1.8, 4, headR * 1.2);
-        pop();
-
-        // Top button
-        push();
-        fill(this.config.accessories.secondaryColor);
-        translate(0, -headR * 0.5, 0);
-        const q = agGetRenderDetail();
-        sphere(headR * 0.15, q.sphereX, q.sphereY);
-        pop();
-    }
-}
-
 class CharacterRenderer {
     constructor(config) {
         this.config = config;
@@ -383,11 +179,64 @@ class CharacterRenderer {
 
         this.leftLegVisual = new LegVisual(config);
         this.rightLegVisual = new LegVisual(config);
-        this.face = new Face(config);
-        this.accessoryRenderer = new AccessoryRenderer(config);
     }
 
-    display(physicsState) {
+    get skin() {
+        return this.config.meta.skin === 'mannequin' && typeof Mannequin !== 'undefined' && typeof AGShapes !== 'undefined' ? 'mannequin' : 'classic';
+    }
+
+    /**
+     * extra: what the game knows and a clip does not (see Character).
+     *   act: a move of the mannequin to play instead of the clip
+     *   crouch: 0-1   onFeet: the game moves the character up and down itself
+     */
+    display(physicsState, extra = {}) {
+        if (this.skin === 'mannequin') { this._displayMannequin(physicsState, extra); return; }
+        const crouch = extra.crouch || 0;
+        push();
+        if (crouch) scale(1 + crouch * 0.12, 1 - crouch * 0.42, 1 + crouch * 0.12);
+        if (extra.onFeet) translate(0, this._lift(physicsState) * 0.4, 0);
+        this._displayClassic(physicsState);
+        pop();
+    }
+
+    // How far a clip raises both feet off its own floor.
+    _lift(pose) {
+        const a = this.config.anatomy, floor = a.thighLength + a.shinLength;
+        const low = Math.max(pose.leftLeg.anklePos.y, pose.rightLeg.anklePos.y);
+        return Math.max(0, floor - low - 4);
+    }
+
+    _displayMannequin(pose, extra) {
+        const now = millis() / 1000, M = Mannequin;
+        const act = extra.act || M.TWINS[pose.state];
+        const step = extra.step !== undefined ? extra.step : (pose.time || 0) / TWO_PI;
+        let j;
+        if (act && !(pose.spine || (pose.arms && pose.arms.left))) {
+            j = M.pose(act, extra.act ? now : (pose.state === 'JUMP' ? pose.time / 3.4 : now), step);
+            if (extra.crouch) {
+                const walking = act === 'walk' || act === 'run' || act === 'sneak';
+                j = M.blend(j, M.pose(walking ? 'sneak' : 'crouch', now, step), extra.crouch);
+            }
+            if (extra.onFeet && act !== 'slide' && act !== 'lie') M.ground(j, 0);
+        } else {
+            const a = this.config.anatomy;
+            j = M.fromPose({ ...pose, lift: extra.onFeet ? 0 : this._lift(pose) * 78 / (a.thighLength + a.shinLength) },
+                (side) => this.stateArm(side, pose.time || 0, pose.state));
+        }
+        // Changing move: melt into it for a moment instead of jumping there.
+        const name = act || pose.state;
+        if (name !== this._shown) { this._from = this._last; this._shown = name; this._since = now; }
+        const k = (now - this._since) / 0.16;
+        if (this._from && k < 1) j = M.blend(this._from, j, k * k * (3 - 2 * k));
+        this._last = j;
+        push();
+        scale(OrbitCamera.characterRenderHeight(this.config) / 160);
+        M.draw(j, AGLook.style(this.config));
+        pop();
+    }
+
+    _displayClassic(physicsState) {
         let { bodyPos, bodyRot, hipRotZ, leftLeg, rightLeg, time, state, waveArm, arms, head, spine } = physicsState;
 
         push();
@@ -482,8 +331,12 @@ class CharacterRenderer {
             rotateX(headSway * 0.5);
         }
 
-        this.face.display(this.parts.head);
-        this.accessoryRenderer.display(this.parts.head.radius);
+        const r = this.parts.head.radius;
+        this.parts.head.display();
+        if (typeof AGLook !== 'undefined') {
+            AGLook.face(this.config.face, [r, r, r]);
+            AGLook.hat(this.config.accessories, [r, r, r]);
+        }
         pop();
 
         // --- Arms ---

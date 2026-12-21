@@ -26,7 +26,7 @@ Six integrated modules that all write into the same scene model:
 | **MOVES**  | Author animation clips on a rigged skeleton |
 | **MAPS**   | Paint 2D grids that become 3D worlds with collision |
 | **ME**     | Create the character (and car) you play as, everywhere |
-| **SCENES** | Direct mannequins shot by shot on a green screen, or copy the movement from a video, and export it |
+| **SCENES** | Act a take with the keyboard, film it shot by shot, or copy the movement from a video, and export your movie |
 | **PLAY**   | 8 modes: Explorer, Drift, Platform, Stealth, Runner, Golf, Puzzle, Arena |
 
 …all in vanilla JavaScript, p5.js as the only runtime, no build step.
@@ -74,7 +74,7 @@ See [`VISION.md`](docs/VISION.md) for the full rationale.
 
 A proposal, open to discussion in [issues](https://github.com/haceronline/procedural-engine/issues). Also in the app, under **Info**.
 
-- **Ready** — eight games, a scene creator and four studios with shared light and shadows · scenes from a video · your character and saved moves come with you into the game · English and Spanish
+- **Ready** — nine games, one of them a movie set, and four studios with shared light and shadows · scenes from a video · your character and saved moves come with you into the game · English and Spanish
 - **Now** — one set of controls across every module · a five-minute guided tutorial
 - **Next** — scenes that follow a moving camera, and hands and faces · variation per model (one tree, a whole forest) · bigger worlds that stay smooth on phones
 - **Later** — plug in your own games, moves and models · reference and examples for developers
@@ -122,8 +122,9 @@ you already have with `PW_CHANNEL=chrome npm run smoke`.
 |---|---|---|
 | A new model | `src/studio/PrefabLibrary.js` → a recipe of a few lines | `Pine` |
 | A new kind of ground or map tile | `src/studio/GridAuthoringCatalog.js` | `grass` |
-| A new mannequin move | `src/scenes/Mannequin.js` → `MOVES` | `wave` |
+| A new mannequin move | `src/graphics/Mannequin.js` → `MOVES` | `wave` |
 | A new starter scene | `src/scenes/SceneTemplates.js` | `stairs` |
+| A new puzzle | `src/games/puzzle/PuzzleGame.js` (check it with `node scripts/solve-puzzles.mjs`) | `One push` |
 | A new game context | `src/games/*/` + extend `Game` | `neon_drift` |
 | A new map preset | `src/core/MapPresets.js` | `walker-sunset-plaza` |
 | A new animation clip | `src/animation/clips/*.js` | `IdleClip` |

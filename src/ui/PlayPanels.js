@@ -1,6 +1,7 @@
 // src/ui/PlayPanels.js
-// Selector de PLAY: una píldora con el juego actual que abre un cajón con los
-// modos (GameRegistry es la fuente de verdad) y los mapas del modo.
+// La píldora con el juego actual y el cajón que abre: qué juego (GameRegistry es
+// la fuente de verdad) y en qué nivel. Es el mismo en PLAY y en SCENES, que es
+// un juego más aunque viva en su propia página. Mientras está abierto, hay pausa.
 
 class PlayPanels {
     constructor(app) {
@@ -29,14 +30,13 @@ class PlayPanels {
         const s = document.createElement('style');
         s.id = 'mode-cards-css';
         s.textContent = `
-            .ag-mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-            .ag-mode-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 68px; box-sizing: border-box;
+            .ag-mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+            .ag-mode-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 78px; box-sizing: border-box;
                 padding: 6px 2px; border: 1px solid transparent; border-radius: 10px; background: var(--c-surface-2); color: var(--c-text-dim);
                 font-size: 12px; cursor: pointer; }
             .ag-mode-card:hover { background: var(--c-hover); color: var(--c-text); }
             .ag-mode-card.active { border-color: var(--c-accent); color: var(--c-text); }
-            .ag-mode-card--wide { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 6px 14px; text-decoration: none; min-height: 56px; }
-            .ag-mode-card--wide b { display: block; color: var(--c-text); font-weight: 600; }
+            .ag-mode-card__stars { font-size: 11px; color: #ffd24a; min-height: 13px; }
             .ag-mode-card--soon { opacity: .45; cursor: default; }
             .ag-mode-card__emoji { font-size: 22px; line-height: 1; }
             #play-mode-desc { margin: 12px 0 20px; }
@@ -78,7 +78,7 @@ class PlayPanels {
         const resetBtn = document.createElement('button');
         resetBtn.className = 'std-btn';
         resetBtn.textContent = 'Restart';
-        resetBtn.onclick = () => { this._resetObjectives(); this.setOpen(false); };
+        resetBtn.onclick = () => { this.setOpen(false); if (window.game) window.game.begin(); };
         actions.appendChild(resetBtn);
         this._editLink = document.createElement('a');
         this._editLink.className = 'std-btn';
@@ -97,12 +97,14 @@ class PlayPanels {
 
         this.leftPanel.addEventListener('click', (e) => { if (e.target.closest('.ms-item')) this.setOpen(false); });
         document.addEventListener('pointerdown', (e) => { if (e.target.tagName === 'CANVAS') this.setOpen(false); });
-        window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.setOpen(false); });
+        window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open], #settings-backdrop.open')) this.setOpen(!document.body.classList.contains('play-panels-open')); });
         window.addEventListener('antigravity-game-change', () => this.update());
+        window.addEventListener('ag-round-ready', () => this.update());
     }
 
     setOpen(open) {
         document.body.classList.toggle('play-panels-open', open);
+        if (open) this.update();
         this._toggle.setAttribute('aria-expanded', String(open));
     }
 
@@ -113,10 +115,10 @@ class PlayPanels {
             : [{ id: 'WALKER', label: 'Explorer', emoji: '🏃', color: '#5b7cfa', factory: true },
                { id: 'DRIFT',  label: 'Drift',    emoji: '🚗', color: '#f97316', factory: true }];
 
-        const current = (typeof CONFIG !== 'undefined' && CONFIG.gameMode) ? CONFIG.gameMode : 'WALKER';
+        const current = PlayPanels.mode();
 
         modes.forEach((def) => {
-            const isAvailable = typeof def.factory === 'function';
+            const isAvailable = typeof def.factory === 'function' || !!def.page || PlayPanels.mode() === 'SCENES';     // from SCENES, a game opens on its own page
             const isActive    = def.id === current;
             const card = document.createElement('button');
             card.className = 'ag-mode-card' +
@@ -127,56 +129,50 @@ class PlayPanels {
             card.innerHTML = `
                 <div class="ag-mode-card__emoji">${def.emoji || '🎮'}</div>
                 <div class="ag-mode-card__label">${def.label || def.id}</div>
+                <div class="ag-mode-card__stars"></div>
             `;
             if (isAvailable) {
                 card.onclick = () => this._switchMode(def.id);
             }
             this._modeGrid.appendChild(card);
         });
-        // The scene creator sits with the games, on a page of its own.
-        const scenes = document.createElement('a');
-        scenes.className = 'ag-mode-card ag-mode-card--wide';
-        scenes.href = 'scene_studio.html';
-        scenes.innerHTML = '<div class="ag-mode-card__emoji">🎬</div><div><b>Scene creator</b><span>Direct mannequins, shots and video</span></div>';
-        this._modeGrid.appendChild(scenes);
     }
 
     update() {
-        const mode = (typeof CONFIG !== 'undefined' && CONFIG.gameMode) ? CONFIG.gameMode : 'WALKER';
+        const mode = PlayPanels.mode();
         const def = (typeof GameRegistry !== 'undefined') ? GameRegistry.getAll().find((d) => d.id === mode) : null;
         if (def) {
             this._toggle.innerHTML = `${def.emoji} <span>${def.label}</span> <span aria-hidden="true">▾</span>`;
             this._modeDesc.textContent = def.description || '';
         }
         const hasMaps = mode === 'WALKER' || mode === 'DRIFT';
-        this.leftPanel.style.display = this._editLink.style.display = hasMaps ? '' : 'none';
+        this._editLink.style.display = hasMaps ? '' : 'none';
+        this.leftPanel.firstElementChild.textContent = hasMaps ? 'Maps' : (def && def.levelsTitle) || 'Levels';
         // Actualizar estado activo de las tarjetas
         if (this._modeGrid) {
             this._modeGrid.querySelectorAll('.ag-mode-card').forEach((card) => {
                 card.classList.toggle('active', card.dataset.mode === mode);
+                const stars = AGProgress.starsIn(card.dataset.mode);
+                card.querySelector('.ag-mode-card__stars').textContent = stars ? `★ ${stars}` : '';
             });
         }
     }
 
-    _switchMode(mode) {
-        if (typeof CONFIG === 'undefined') return;
-        if (CONFIG.gameMode === mode) return;
-        CONFIG.gameMode = mode;
-        if (typeof CONFIG.save === 'function') CONFIG.save();
-        window.dispatchEvent(new CustomEvent('antigravity-game-change', { detail: { mode } }));
-        this.update();
+    /** SCENES lives on its own page; the other games share PLAY. */
+    static mode() {
+        if (typeof sceneStudio !== 'undefined' || location.pathname.includes('scene_studio')) return 'SCENES';
+        return CONFIG.gameMode || 'WALKER';
     }
 
-    _resetObjectives() {
-        const g = window.game;
-        if (!g) return;
-        if (g.environment && g.environment._objectives) {
-            g.environment._objectives.forEach(o => { if (o.metadata) o.metadata.completed = false; });
-        }
-        if (g.objectiveStatus) { g.objectiveStatus.completed = 0; g.objectiveStatus.done = false; }
-        if (g.environment && typeof g.environment.saveMap === 'function') g.environment.saveMap();
-        // Si el juego tiene su propio reset, usarlo
-        if (typeof g.reset === 'function') g.reset();
+    _switchMode(mode) {
+        if (PlayPanels.mode() === mode) { this.setOpen(false); return; }
+        const def = GameRegistry.get(mode);
+        if (def.page) { location.href = def.page; return; }
+        CONFIG.gameMode = mode;
+        CONFIG.save();
+        if (PlayPanels.mode() === 'SCENES') { location.href = 'index.html'; return; }
+        window.dispatchEvent(new CustomEvent('antigravity-game-change', { detail: { mode } }));
+        this.setOpen(false);
     }
 
     // Compat: PlayPanels._switchMode era llamado con solo WALKER/DRIFT antes
@@ -189,7 +185,7 @@ if (typeof window !== 'undefined') {
 
     window.addEventListener('load', () => {
         const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        if (p.endsWith('/index') || p === '') {
+        if (p.endsWith('/index') || p === '' || p.endsWith('/scene_studio')) {
             window.__playPanels = new PlayPanels(window.app || null);
         }
     });

@@ -63,8 +63,9 @@ class StudioGame extends Game {
     }
 
     update(dt = 1 / 60) {
-        this.currentGame.update(dt);
-        // Sync camera (optional, careful with override)
+        // The studios look at the game, they don't play it.
+        if (this.sharedInput) { this.sharedInput.update(); this.sharedInput.endFrame(); }
+        if (!this.currentGame.disableStateControl) this.currentGame.idle(dt);
     }
 
     draw() {

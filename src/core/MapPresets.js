@@ -58,57 +58,57 @@
 
     const ALL = [
         // ── On foot ─────────────────────────────────────────────────────
-        map('walker-sunset-plaza', 'Sunset Plaza', 'WALKER', '🌅', 'Shops, trees and a fountain. The goal waits by the north side.', [
+        map('walker-sunset-plaza', 'Sunset Plaza', 'WALKER', '🌅', 'Shops, trees and a fountain. The flag waits by the north side.', [
             's-Bs-Bs-',
-            'l..G...*',
+            'l*.G...*',
             't,u..u,t',
-            'E..F-..Q',
-            'E..--..Q',
+            'E..F-.*Q',
+            'E*.--..Q',
             't,u..u,t',
-            '*..P...l',
+            '*.*P..*l',
             'uM.S..vu'
         ], { E: ['Bench', 1], Q: ['Bench', 3], v: ['Vending', 2], M: ['Mailbox', 2] }),
 
-        map('walker-park-path', 'Park Path', 'WALKER', '🌳', 'A pond, a bridge and two goals in opposite corners.', [
+        map('walker-park-path', 'Park Path', 'WALKER', '🌳', 'A pond, a bridge and two flags in opposite corners.', [
             'pbpptpbp',
-            'pG..,*,p',
+            'pG.*,*,p',
             't,.,~~,b',
-            'u,..==.Q',
+            'u*..==*Q',
             'p,.,~~.p',
-            'tf.P,,.t',
+            'tf*P,,*t',
             'p,S.g,Gp',
             'bpubptpp'
         ], { Q: ['Bench', 3] }),
 
         map('walker-rooftop', 'Rooftop', 'WALKER', '🌇', 'Two terraces and one narrow bridge over the pool.', [
             'aaaaaaaa',
-            'iK*wwuGi',
-            'iYwwwPwi',
+            'iK*w*uGi',
+            'iYw*wPwi',
             '~~~%~~~~',
             '~~~%~~~~',
             'iqwwww*i',
-            'iUwSwoLi',
+            'iU*SwoLi',
             'aaaaaaaa'
         ], { a: ['Railing'], i: ['Railing', 1], Y: ['Table'], q: ['Plant'], U: ['Arcade', 1], o: ['Sofa', 2], u: ['Plant'] }),
 
         map('walker-laberinto', 'Labyrinth', 'WALKER', '🌀', 'Two barriers force a zigzag from north to south.', [
             '########',
-            '#S,,,,L#',
+            '#S,*,,L#',
             '######,#',
-            '#*,,,,,#',
+            '#*,,*,,#',
             '#,######',
-            '#,,,,P,#',
+            '#,,*,P,#',
             '#L#f#*G#',
             '########'
         ]),
 
         map('walker-dos-mundos', 'Two Worlds', 'WALKER', '🌗', 'One wall between the forest and the city. Find the way through.', [
             'ptpp#BkB',
-            'pG,j#..v',
-            'p,x,#l.M',
+            'pG,j#*.v',
+            'p*x,#l.M',
             'b,,,...*',
-            'pf,g#...',
-            'to,P#.V-',
+            'pf*g#...',
+            'to,P#*V-',
             'u*,,#S.l',
             'pbup#uks'
         ], { v: ['Vending', 3], M: ['Mailbox', 3], V: ['Bike', 0, 2, 1], s: ['Bldg'] }),
@@ -116,67 +116,67 @@
         map('walker-desert-camp', 'Desert Camp', 'WALKER', '🏜️', 'Cross the oasis and warm up by the fire.', [
             'OcOOcOOO',
             'O:*:::GO',
-            'c::::A:c',
-            'O~~:::::',
+            'c::*:A:c',
+            'O~~:::*:',
             'y~~:x:PO',
-            'O:y:j-:O',
+            'O*y:j-:O',
             'c::S--*N',
             'OOcOcOOO'
         ], { j: ['Tent', 3, 2, 2], N: ['Barrel'], }),
 
         map('walker-harbor', 'Harbor', 'WALKER', '⚓', 'Containers on one side, water on the other. Walk out on the pier.', [
             'XXKX~~~~',
-            '--.-~~Gw',
+            '--*-~~Gw',
             '*....www',
             'XC.C~~~~',
-            '-..P~w*~',
-            'C.X..w~~',
-            'KS-.~~~~',
+            '-*.P~w*~',
+            'C.X*.w~~',
+            'KS-*~~~~',
             'CC.l~~~~'
         ], { X: ['Container', 0, 1, 2] }),
 
         map('walker-loft', 'Loft', 'WALKER', '🛋️', 'Two rooms, one doorway. Who left the lamp on?', [
             '########',
             '#bhNwhd#',
-            '#-wwwwc#',
+            '#-w*wwc#',
             '#*wwwwG#',
             '###w####',
-            '#VwwY*q#',
-            '#twSwwP#',
+            '#V*wY*q#',
+            '#t*SwwP#',
             '########'
         ], { b: ['Bed', 0, 1, 2], h: ['Shelf'], N: ['FloorLamp'], d: ['Desk'], c: ['Chair', 2], V: ['TV', 1], Y: ['Sofa', 3], q: ['Plant'], t: ['Table'] }),
 
         // ── At the wheel ────────────────────────────────────────────────
         map('drift-neon-speedway', 'Neon Speedway', 'DRIFT', '🏎️', 'A walled oval with a garage in the middle and cones on the corners.', [
             '########',
-            '#nrrrrn#',
+            '#nrGrrn#',
             '#rrrrrr#',
-            '#rrH-rr#',
-            '#rr--rr#',
+            '#GrH-rr#',
+            '#rr--rG#',
             '#rrrrrr#',
-            '#nSrrGn#',
+            '#nSrGrn#',
             '########'
         ]),
 
         map('drift-city-sprint', 'City Sprint', 'DRIFT', '🏙️', 'A street circuit between towers, with tight corners.', [
             'BtBkBtBB',
-            'BrrrrrrB',
+            'BrrGrrrB',
             'lr,fu,rt',
-            'BrrGr,rB',
+            'BrGrr,GB',
             'tu,ur,rl',
-            'B,t,r,rB',
+            'B,t,G,rB',
             'uuM,rSru',
             'tuultuut'
         ]),
 
         map('drift-desert-rally', 'Desert Rally', 'DRIFT', '🌵', 'Loose sand, tall rocks and one long loop.', [
             'OOcOOcOO',
-            'O:rrrr:O',
+            'O:rGrr:O',
             'crr::rrO',
-            'Or:Ty:rc',
-            'Gr:oT:rO',
+            'Or:Ty:Gc',
+            'OG:oT:rO',
             'crr::rrO',
-            'O:rSrr:c',
+            'O:rSrG:c',
             'OOOcOOOO'
         ])
     ];

@@ -355,7 +355,8 @@ class Environment {
         return target;
     }
 
-    resolveCircleBlocksXZ(nextX, nextZ, radius = 28) {
+    /** `feetY` (y down): things whose top is under the feet don't get in the way. */
+    resolveCircleBlocksXZ(nextX, nextZ, radius = 28, feetY = null) {
         let x = nextX;
         let z = nextZ;
         let collided = false;
@@ -364,6 +365,7 @@ class Environment {
             if (!obj.collision || obj.collision.type !== 'block') continue;
             const aabbRaw = obj.collision.aabb || {};
             const heRaw = aabbRaw.halfExtents || { x: 50, z: 50 };
+            if (feetY !== null && heRaw.y > 8 && (Math.min(heRaw.x, heRaw.z) > 16 || obj.assetId === '__wall__') && -(obj.assetId === '__wall__' ? 139 : heRaw.y) >= feetY - 12) continue;
             const broadX = Math.max(1, Number(heRaw.x) || 1) + radius + 2;
             const broadZ = Math.max(1, Number(heRaw.z) || 1) + radius + 2;
             const centerX = (obj.pos && obj.pos.x) || 0;
@@ -502,27 +504,21 @@ class Environment {
 
         // Draw gameplay objectives
         for (let marker of this._objectives) {
-            push();
             const pos = marker.pos || { x: 0, y: 0, z: 0 };
             const done = !!(marker.metadata && marker.metadata.completed);
-            const pulse = 1 + Math.sin((typeof frameCount !== 'undefined' ? frameCount : 0) * 0.08) * 0.08;
-
-            translate(pos.x, pos.y - 5, pos.z);
-            rotateX(PI / 2);
-            noFill();
-            strokeWeight(3);
-            stroke(done ? '#48d17a' : '#00f3ff');
-            ellipse(0, 0, 90 * pulse, 90 * pulse);
-            pop();
-
+            const shut = !!(marker.metadata && marker.metadata.locked);      // its turn has not come yet
+            const t = millis() / 1000, ink = done ? '#3b8f63' : shut ? '#7d8494' : '#6ee7a8';
             push();
-            translate(pos.x, pos.y - 45, pos.z);
-            rotateY((typeof frameCount !== 'undefined' ? frameCount : 0) * 0.02);
-            fill(done ? '#48d17a' : '#00f3ff');
             noStroke();
-            textAlign(CENTER, CENTER);
-            textSize(44);
-            text(done ? '✓' : '⎈', 0, 0);
+            fill(ink); emissiveMaterial(ink);
+            push(); translate(pos.x, pos.y - 5, pos.z); rotateX(PI / 2); scale(1, 1, 0.5);
+            const pulse = done ? 0.8 : 1 + Math.sin(t * 4) * 0.05;
+            scale(pulse); torus(52, 4.5, 32, 6); pop();
+            if (!done && !(shut && this.mode === 'DRIFT')) {      // a flag you can see from far away
+                const x = pos.x, y = pos.y, z = pos.z;
+                push(); translate(x, y - 85, z); cylinder(3.5, 170, 8, 1); pop();
+                push(); translate(x + 30, y - 146 + Math.sin(t * 3) * 2, z); rotateY(Math.sin(t * 3) * 0.12); box(56, 36, 3); pop();
+            }
             pop();
         }
 

@@ -1,9 +1,17 @@
-// src/entities/Character.js
-// Orchestrator: Connects Logic with Visuals
+// Character.js
+// Orchestrator: connects logic with visuals, for either skin of ME.
+//
+// Games may set, at any time:
+//   act      a move of the mannequin (Mannequin.MOVES) to show instead of the clip
+//   crouch   0-1, how low the body is
+//   onFeet   true when the game itself moves the character up and down
 
 class Character {
     constructor(config) {
         this.config = config;
+        this.act = null;
+        this.crouch = 0;
+        this.onFeet = false;
 
         // Systems
         this.physics = new PhysicsEngine(config); // Minimal
@@ -47,6 +55,11 @@ class Character {
     setState(newState) {
         this.physics.state = newState;
 
+        // 'm:phone' = a move only the mannequin knows; the classic body dances.
+        const own = newState.startsWith('m:');
+        this.ownMove = own && this.renderer.skin === 'mannequin' ? newState.slice(2) : null;
+        if (own) newState = this.ownMove ? 'IDLE' : 'DANCE';
+
         // Map State to Clip
         let clipName = 'IDLE';
         if (newState === 'WALK') clipName = 'WALK';
@@ -81,7 +94,7 @@ class Character {
     display() {
         // 3. Render
         let pose = this.animator.pose;
-        this.renderer.display(pose);
+        this.renderer.display(pose, { act: this.act || this.ownMove, crouch: this.crouch, onFeet: this.onFeet, step: this.step });
     }
 }
 

@@ -44,10 +44,13 @@
         { id: 'theme-neon',     label: 'Neon',    gemCost: 5,  type: 'theme', value: 'Neon' },
         { id: 'hat-wizard',     label: 'Wizard',  gemCost: 8,  type: 'hat',   value: 'wizard' },
         { id: 'theme-cool',     label: 'Cool',    gemCost: 12, type: 'theme', value: 'Cool' },
-        { id: 'hat-magician',   label: 'Magician',gemCost: 15, type: 'hat',   value: 'magician' },
+        { id: 'hat-magician',   label: 'Top hat', gemCost: 15, type: 'hat',   value: 'magician' },
         { id: 'theme-warm',     label: 'Warm',    gemCost: 20, type: 'theme', value: 'Warm' },
-        { id: 'theme-dracula',  label: 'Dracula', gemCost: 25, type: 'theme', value: 'Dracula' }
+        { id: 'theme-dracula',  label: 'Dracula', gemCost: 25, type: 'theme', value: 'Dracula' },
+        { id: 'hat-crown',      label: 'Crown',   gemCost: 40, type: 'hat',   value: 'crown' }
     ];
+
+    const countBits = (n) => (n & 1) + (n >> 1 & 1) + (n >> 2 & 1);
 
     const AGProgress = {
         // ── Map completion ────────────────────────────────────────────────
@@ -82,6 +85,35 @@
             else data.completedMaps = {};
             _write(data);
         },
+
+        // ── Records: best number and stars of each level ──────────────────
+        // id is 'MODE/level'. Stars are three goals; each one stays earned.
+        record(id) { return (_read().records || {})[id] || { stars: 0, best: null }; },
+
+        /** Save a round. Returns what is new: { best, isBest, fresh: stars earned now }. */
+        saveRound(id, goals, value, better) {
+            const data = _read();
+            data.records = data.records || {};
+            const old = data.records[id] || { stars: 0, best: null };
+            const now = goals.reduce((bits, reached, i) => bits | (reached ? 1 << i : 0), 0);
+            const isBest = value !== null && (old.best === null || (better === 'low' ? value < old.best : value > old.best));
+            data.records[id] = { stars: old.stars | now, best: isBest ? value : old.best };
+            const fresh = countBits(now & ~old.stars);
+            // A star is worth two gems, the first time.
+            data.totalGems = (data.totalGems || 0) + fresh * 2;
+            _write(data);
+            if (fresh) window.dispatchEvent(new CustomEvent('ag-gems-changed', { detail: { total: data.totalGems } }));
+            return { best: data.records[id].best, isBest, first: old.best === null, fresh, stars: data.records[id].stars };
+        },
+
+        /** Stars earned in a game, over all its levels. */
+        starsIn(mode) {
+            const r = _read().records || {};
+            return Object.keys(r).filter((id) => id.startsWith(mode + '/')).reduce((n, id) => n + countBits(r[id].stars), 0);
+        },
+
+        level(mode) { return (_read().levels || {})[mode] || 0; },
+        setLevel(mode, i) { const data = _read(); data.levels = { ...data.levels, [mode]: i }; _write(data); },
 
         // ── Gem banking ───────────────────────────────────────────────────
         // Gems se acumulan de por vida entre sesiones.

@@ -174,6 +174,7 @@ class MapEditor {
     loadAssets() {
         try {
             if (typeof AssetRegistry !== 'undefined') {
+                AssetRegistry.ensureDefaults();         // first visit: nothing saved yet
                 this.assets = AssetRegistry.getAll();
             } else {
                 this.assets = [];

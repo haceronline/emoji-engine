@@ -5,7 +5,6 @@
 class App {
     constructor() {
         this.activeGame = null;
-        // this.ui = new MainMenu(this); // REMOVED: NavBar handles this now
         this.mode = 'GAME'; // Default to GAME mode always
         this._handleGameChange = (e) => {
             if (e.detail && e.detail.mode) {
@@ -61,7 +60,11 @@ class App {
             this.activeGame = game;
 
             if (this.activeGame) {
-                if (character) this.activeGame.character = character;
+                this.activeGame.id = gameType;
+                if (character) {
+                    this.activeGame.character = character;
+                    if (this.activeGame.body) this.activeGame.body.character = character;
+                }
                 this.activeGame.init();
 
                 // Cargar snapshot de mapa del modo correcto
@@ -80,8 +83,9 @@ class App {
                     }
                 }
 
-                if (typeof this.activeGame.resetFromMap === 'function') this.activeGame.resetFromMap();
                 window.game = this.activeGame;
+                if (this.activeGame.levels()) this.activeGame.level = Math.min(AGProgress.level(gameType), this.activeGame.levels().length - 1);
+                this.activeGame.begin();
             }
 
         } else {
@@ -117,7 +121,8 @@ class App {
 
     update(dt = 1 / 60) {
         if (this.activeGame) {
-            this.activeGame.update(dt);
+            if (typeof this.activeGame.tick === 'function') this.activeGame.tick(dt);
+            else this.activeGame.update(dt);
         }
     }
 

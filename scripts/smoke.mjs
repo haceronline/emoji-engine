@@ -5,7 +5,8 @@ import { chromium } from 'playwright';
 
 const root = process.cwd();
 const host = '127.0.0.1';
-const port = 4173;
+const port = Number(process.env.PORT) || 4173;
+const only = process.argv.slice(2);      // node scripts/smoke.mjs play scenes   runs just those pages
 
 function mime(file) {
   if (file.endsWith('.html')) return 'text/html';
@@ -37,6 +38,7 @@ function createServer() {
 }
 
 async function runPage(context, name, url, checks) {
+  if (only.length && !only.includes(name)) return { name, ok: true, skipped: true, detail: [], errors: [] };
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
@@ -66,6 +68,7 @@ async function runPage(context, name, url, checks) {
 
 function printResults(results) {
   for (const result of results) {
+    if (result.skipped) continue;
     console.log(`PAGE ${result.name}: ${result.ok ? 'PASS' : 'FAIL'}`);
     for (const d of result.detail) {
       console.log(`  check ${d.name}: ${d.ok ? 'PASS' : 'FAIL'}`);
@@ -512,6 +515,24 @@ async function main() {
           sceneStudio.addPerson('mannequin');
           sceneStudio.addShot();
           return s.people.length === people + 1 && s.shots.length === shots + 1;
+        })
+      }),
+      // SCENES is one more game: same shell, and a take can be acted live.
+      async (page) => ({
+        name: 'scene-uses-the-game-shell',
+        ok: await page.evaluate(() => !!document.getElementById('gs') && !!document.getElementById('play-drawer') && window.game.id === 'SCENES')
+      }),
+      async (page) => ({
+        name: 'scene-act-a-take',
+        ok: await page.evaluate(async () => {
+          document.querySelectorAll('.tut-start').forEach((b) => b.click());
+          sceneStudio.loadMovie('stairs');
+          sceneStudio.startAct();
+          const act = sceneStudio.act;
+          act.wait = 0; act.dur = 0.6;
+          for (let i = 0; i < 100 && sceneStudio.act; i++) await new Promise((r) => setTimeout(r, 100));
+          const take = act.person.takes[act.shot.id];
+          return !sceneStudio.act && take.acted.frames.length > 8 && !!sceneStudio.jointsAt(act.person, 0.3);
         })
       })
     ])
