@@ -1,0 +1,463 @@
+/* ── Design Tokens ──────────────────────────────────────────────────────────
+   Un solo lugar para cambiar todo el sistema visual. No hardcodear colores,
+   radios ni tamaños fuera de estos tokens.
+   ──────────────────────────────────────────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+    /* ── Tipografía ─────────────────────────────────────────────────────── */
+    /* Display: nombres de studio, headers de panel (pixel, identidad) */
+    --ag-font-display: 'Silkscreen', monospace;
+    /* UI: labels, valores, controles (monospace limpio) */
+    --ag-font-ui: 'DM Mono', ui-monospace, monospace;
+    /* Alias legacy — apunta al stack UI para compatibilidad */
+    --ag-font: var(--ag-font-ui);
+
+    /* ── Colores — 7 tokens, nada más ──────────────────────────────────── */
+    --c-bg:        #0e0f11;   /* fondo global */
+    --c-surface:   #161820;   /* panels primarios */
+    --c-surface-2: #1c1e27;   /* panels elevados, hover, modales */
+    --c-border:    #252830;   /* bordes — más sutil que antes */
+    --c-text:      #e2e4ed;   /* texto principal */
+    --c-text-dim:  #5a5f7a;   /* labels, metadatos, placeholders */
+    --c-accent:    #5b7cfa;   /* acento único — azul índigo */
+
+    /* Aliases de compatibilidad con código existente */
+    --ag-panel-bg:   var(--c-surface);
+    --ag-panel-bg-2: var(--c-surface-2);
+    --ag-border:     var(--c-border);
+    --ag-text:       var(--c-text);
+    --ag-text-soft:  var(--c-text-dim);
+    --ag-accent:     var(--c-accent);
+    --ag-danger:     #e05555;
+
+    /* ── Espaciado (múltiplos de 8) ─────────────────────────────────────── */
+    --s-1: 8px;
+    --s-2: 16px;
+    --s-3: 24px;
+    --s-4: 32px;
+
+    /* ── Radio de borde — un solo valor ─────────────────────────────────── */
+    --radius: 6px;
+
+    /* ── Layout ─────────────────────────────────────────────────────────── */
+    --ag-side-width: 280px;
+    --ag-side-top:   54px;
+    --ag-side-bottom: 10px;
+}
+
+#studio-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    font-family: var(--ag-font);
+    color: var(--ag-text);
+}
+
+#studio-overlay.active {
+    display: block;
+}
+
+.studio-panel {
+    pointer-events: auto;
+    background: var(--ag-panel-bg);
+    /* Solid dark gray, less transparent for pro feel */
+    border: 1px solid var(--ag-border);
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+}
+
+/* --- TOP BAR (Modeller) --- */
+#studio-topbar {
+    top: 54px;
+    left: 10px;
+    right: 10px;
+    height: 40px;
+    border-radius: var(--radius);
+    z-index: 100;
+    font-family: var(--ag-font);
+    color: var(--ag-text);
+}
+
+/* --- LEFT SIDEBAR (Assets) --- */
+#studio-sidebar-left {
+    top: 104px;
+    left: 10px;
+    width: var(--ag-side-width);
+    bottom: 140px;
+    border-radius: var(--radius);
+}
+
+.studio-header {
+    padding: var(--s-1) var(--s-2);
+    background: var(--ag-panel-bg-2);
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--ag-border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--ag-font-display);
+    color: var(--c-text);
+}
+
+.studio-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    font-family: var(--ag-font);
+    /* Explicit */
+    color: var(--ag-text);
+    /* Explicit */
+}
+
+.clip-item {
+    padding: 6px var(--s-1);
+    cursor: pointer;
+    border-radius: var(--radius);
+    margin-bottom: 2px;
+    font-size: 12px;
+    font-family: var(--ag-font);
+    color: var(--c-text-dim);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background .1s, color .1s;
+}
+
+.clip-item:hover {
+    background: var(--c-surface-2);
+    color: var(--c-text);
+}
+
+.clip-item.active {
+    background: var(--c-accent);
+    color: #fff;
+}
+
+.sidebar-footer {
+    padding: var(--s-1) var(--s-2);
+    border-top: 1px solid var(--c-border);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s-1);
+}
+
+/* --- RIGHT INSPECTOR (Properties) --- */
+#studio-inspector {
+    top: 104px;
+    right: 10px;
+    width: var(--ag-side-width);
+    border-radius: var(--radius);
+    max-height: 80%;
+    font-family: var(--ag-font);
+}
+
+.prop-group {
+    margin-bottom: 10px;
+}
+
+.prop-label {
+    font-size: 10px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--c-text-dim);
+    margin-bottom: var(--s-1);
+}
+
+.prop-row {
+    display: flex;
+    gap: var(--s-1);
+    margin-bottom: var(--s-1);
+}
+
+.input-box {
+    flex: 1;
+    background: var(--c-bg);
+    border: 1px solid var(--c-border);
+    color: var(--c-text);
+    padding: 4px var(--s-1);
+    font-size: 12px;
+    font-family: var(--ag-font);
+    border-radius: var(--radius);
+    text-align: right;
+}
+
+.input-box:focus {
+    border-color: var(--c-accent);
+    outline: none;
+}
+
+/* --- BOTTOM TIMELINE --- */
+#studio-timeline {
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 130px;
+    border-top: 1px solid var(--c-border);
+    background: var(--c-surface);
+}
+
+.timeline-controls {
+    height: 36px;
+    background: var(--c-surface-2);
+    display: flex;
+    align-items: center;
+    padding: 0 var(--s-2);
+    border-bottom: 1px solid var(--c-border);
+    gap: var(--s-1);
+}
+
+.btn-icon {
+    background: none;
+    border: none;
+    color: var(--c-text-dim);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 4px var(--s-1);
+    border-radius: var(--radius);
+    transition: background .1s, color .1s;
+}
+
+.btn-icon:hover {
+    background: var(--c-surface-2);
+    color: var(--c-text);
+}
+
+.btn-icon.active {
+    color: var(--ag-danger);
+}
+
+/* For Record button */
+
+.timeline-track-area {
+    flex: 1;
+    position: relative;
+    background: var(--c-bg);
+    overflow-x: auto;
+    overflow-y: hidden;
+    background-image: linear-gradient(to right, var(--c-border) 1px, transparent 1px);
+    background-size: 20px 100%;
+}
+
+#timeline-scrubber {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--c-accent);
+    z-index: 10;
+    pointer-events: none;
+}
+
+#timeline-scrubber-head {
+    width: 11px;
+    height: 12px;
+    background: var(--c-accent);
+    position: absolute;
+    top: 0;
+    left: -5px;
+    border-radius: 0 0 5px 5px;
+}
+
+/* Button Styles */
+.std-btn {
+    background: var(--c-surface-2);
+    border: 1px solid var(--c-border);
+    color: var(--c-text);
+    padding: 5px var(--s-2);
+    cursor: pointer;
+    font-size: 11px;
+    font-family: var(--ag-font);
+    border-radius: var(--radius);
+    text-align: center;
+    transition: background .1s, border-color .1s;
+}
+
+/* --- Shared Shell for MAPS --- */
+.ag-shell-panel {
+    pointer-events: auto;
+    background: var(--c-surface);
+    border: 1px solid var(--c-border);
+    color: var(--c-text);
+    font-family: var(--ag-font);
+    border-radius: var(--radius);
+    box-sizing: border-box;
+}
+
+.ag-module-side {
+    position: absolute;
+    top: var(--ag-side-top);
+    bottom: var(--ag-side-bottom);
+    width: var(--ag-side-width);
+    padding: 10px;
+    overflow-y: auto;
+    box-sizing: border-box;
+    backdrop-filter: blur(8px);
+}
+
+.ag-module-side-left {
+    left: 10px;
+}
+
+.ag-module-side-right {
+    right: 10px;
+}
+
+.ag-panel-note {
+    margin-top: var(--s-1);
+    padding: var(--s-1) var(--s-2);
+    font-size: 12px;
+    line-height: 1.5;
+    border: 1px solid var(--c-border);
+    background: var(--c-surface-2);
+    color: var(--c-text-dim);
+    border-radius: var(--radius);
+}
+
+.ag-shell-header {
+    font-family: var(--ag-font-display);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--c-text-dim);
+    margin: 0 0 var(--s-2) 0;
+}
+
+.ag-map-list-item {
+    padding: var(--s-1);
+    border-bottom: 1px solid var(--c-border);
+    color: var(--c-text-dim);
+    cursor: pointer;
+    font-size: 12px;
+    transition: background .1s, color .1s;
+}
+
+.ag-map-list-item:hover {
+    background: var(--c-surface-2);
+    color: var(--c-text);
+}
+
+.ag-map-list-item.selected {
+    background: color-mix(in srgb, var(--c-accent) 12%, transparent);
+    color: var(--c-text);
+    border-left: 2px solid var(--c-accent);
+    padding-left: calc(var(--s-1) - 2px);
+}
+
+.ag-list-subhead {
+    font-family: var(--ag-font-display);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    color: var(--c-text-dim);
+    margin: var(--s-2) 0 var(--s-1) 0;
+    text-transform: uppercase;
+}
+
+/* Map editor containers */
+#map-left-panel,
+#map-right-panel {
+    backdrop-filter: blur(6px);
+}
+
+#play-left-panel,
+#play-right-panel,
+#customs-left-panel,
+#customs-right-panel {
+    z-index: 900;
+}
+
+#play-left-panel,
+#play-right-panel,
+#customs-left-panel,
+#customs-right-panel {
+    backdrop-filter: blur(6px);
+}
+
+#map-grid-editor {
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--ag-border);
+}
+
+@media (max-width: 900px) {
+    #studio-sidebar-left,
+    #studio-inspector {
+        width: 210px;
+    }
+}
+
+/* --- Responsive: shrink PLAY side panels on phones/tablets so the 3D view
+       stays usable and the touch controls have room. --- */
+@media (max-width: 760px) {
+    #play-left-panel,
+    #play-right-panel {
+        width: 154px;
+        bottom: auto;
+        max-height: 42vh;
+        font-size: 11px;
+        padding: 8px;
+        overflow-y: auto;
+    }
+    #play-left-panel .ag-panel-note { font-size: 10px; padding: 6px; }
+    #ag-map-selector .ms-desc { display: none; }
+    .ag-mode-toggle .ag-mode-btn { padding: 7px 4px; font-size: 11px; }
+}
+
+/* On phones the PLAY panels start closed, so the scene has the screen. */
+#play-panels-toggle { display: none; }
+@media (max-width: 760px) {
+    #play-panels-toggle {
+        display: block; position: absolute; top: 52px; left: 10px; z-index: 1001;
+        min-height: 40px; padding: 0 14px;
+        font: 700 12px var(--ag-font); color: var(--c-text);
+        background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius);
+    }
+    #play-left-panel, #play-right-panel {
+        display: none !important; top: 100px; z-index: 1001;
+        width: calc(50% - 14px); max-height: 58vh;
+    }
+    body.play-panels-open #play-left-panel { display: block !important; }
+    body.play-panels-open #play-right-panel { display: flex !important; }
+}
+
+.std-btn:hover {
+    background: var(--c-surface-2);
+    border-color: var(--c-text-dim);
+}
+
+.std-btn-primary {
+    background: var(--c-accent);
+    color: #fff;
+    border: none;
+}
+
+.std-btn-primary:hover {
+    filter: brightness(1.12);
+}
+
+/* --- CUSTOMS (lil-gui bridge) --- */
+.ag-customs-gui {
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.ag-customs-gui.lil-gui {
+    --width: 100%;
+    --background-color: var(--c-surface);
+    --title-background-color: var(--c-surface-2);
+    --widget-color: var(--c-bg);
+    --widget-border-color: var(--c-border);
+    --focus-color: var(--c-accent);
+    --text-color: var(--c-text);
+    --number-color: #9fd2ff;
+    --font-family: var(--ag-font);
+    --font-size: 12px;
+}

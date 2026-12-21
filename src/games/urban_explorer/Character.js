@@ -1,0 +1,84 @@
+// src/entities/Character.js
+// Orchestrator: Connects Logic with Visuals
+
+class Character {
+    constructor(config) {
+        this.config = config;
+
+        // Systems
+        this.physics = new PhysicsEngine(config); // Minimal
+        this.animator = new AnimationController(config);
+        this.renderer = new Renderer(config); // Visuals
+
+        // Setup Clips
+        this.animator.addClip('WALK', new WalkClip(config));
+        this.animator.addClip('RUN', new RunClip(config));
+        this.animator.addClip('JUMP', new JumpClip(config));
+        this.animator.addClip('WAVE', new WaveClip(config));
+        // Use IdleClip
+        this.animator.addClip('IDLE', new IdleClip(config));
+
+        // Action clips (guarded: not every page loads them)
+        if (typeof CelebrateClip !== 'undefined') this.animator.addClip('CELEBRATE', new CelebrateClip(config));
+        if (typeof PickupClip !== 'undefined') this.animator.addClip('PICKUP', new PickupClip(config));
+        if (typeof DanceClip !== 'undefined') this.animator.addClip('DANCE', new DanceClip(config));
+
+        // Set Active
+        this.animator.activeClip = this.animator.clips['IDLE'];
+    }
+
+    /**
+     * Refresh renderer and physics when CONFIG changes (anatomy, colors, etc.).
+     * Far cheaper than creating a new Character — re-uses existing clip state.
+     */
+    refresh() {
+        this.physics = new PhysicsEngine(this.config);
+        this.renderer = new Renderer(this.config);
+        // Re-apply active clip so the new renderer gets the current pose on next update
+        if (this.animator.activeClip) {
+            const name = this.animator.activeClip.name;
+            if (name) this.animator.play(name);
+        }
+    }
+
+    setState(newState) {
+        this.physics.state = newState;
+
+        // Map State to Clip
+        let clipName = 'IDLE';
+        if (newState === 'WALK') clipName = 'WALK';
+        if (newState === 'RUN') clipName = 'RUN';
+        if (newState.startsWith('JUMP')) clipName = 'JUMP';
+        if (newState === 'WAVE') clipName = 'WAVE';
+        if (newState === 'CELEBRATE' && this.animator.clips['CELEBRATE']) clipName = 'CELEBRATE';
+        if (newState === 'PICKUP' && this.animator.clips['PICKUP']) clipName = 'PICKUP';
+        if (newState === 'DANCE' && this.animator.clips['DANCE']) clipName = 'DANCE';
+
+        // Crossfade?
+        this.animator.play(clipName);
+    }
+
+    // Proxy for Editor compatibility
+    get state() {
+        return this.physics.state;
+    }
+
+    update(dt, velocity, groundHeight, rotationY = 0) {
+        // 1. Update Physics (if actual physics simulation needed)
+        // this.physics.step(...) 
+
+        // 2. Update Animation
+        // velocity is passed from Game.js or Physics
+        this.animator.update(dt, velocity, groundHeight, rotationY);
+    }
+
+    display() {
+        // 3. Render
+        let pose = this.animator.pose;
+        this.renderer.display(pose);
+    }
+}
+
+if (typeof window !== 'undefined') {
+    window.Character = Character;
+}

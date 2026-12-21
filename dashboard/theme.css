@@ -1,0 +1,128 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap");
+
+:root {
+  color-scheme: dark;
+
+  --bg-primary: #0a0a0b;
+  --bg-secondary: #101217;
+  --bg-tertiary: #141823;
+  --bg-overlay: #07080a;
+
+  --surface-panel: rgba(20, 24, 34, 0.72);
+  --surface-panel-strong: rgba(24, 28, 40, 0.82);
+  --surface-muted: rgba(255, 255, 255, 0.035);
+  --surface-input: rgba(10, 12, 18, 0.86);
+  --surface-chip: rgba(109, 169, 255, 0.12);
+
+  --text-primary: #edf2ff;
+  --text-secondary: #a6afc5;
+  --text-tertiary: #7f879b;
+  --text-accent: #9fd6ff;
+
+  --accent-primary: #78beff;
+  --accent-secondary: #7ef7d1;
+  --accent-success: #65e7b2;
+  --accent-warning: #ffd089;
+  --accent-danger: #ff8f9f;
+
+  --border-subtle: 1px solid rgba(255, 255, 255, 0.1);
+  --border-strong: 1px solid rgba(159, 214, 255, 0.28);
+
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  --glass-blur: 10px;
+  --shadow-soft: 0 12px 36px rgba(0, 0, 0, 0.28);
+  --shadow-panel: 0 22px 64px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  --font-display: "Space Grotesk", "Inter", "Segoe UI", sans-serif;
+  --font-body: "Inter", "Space Grotesk", "Segoe UI", sans-serif;
+
+  --transition-fast: 180ms ease;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--text-primary);
+  line-height: 1.45;
+  background:
+    radial-gradient(circle at 15% -12%, rgba(120, 190, 255, 0.17), transparent 40%),
+    radial-gradient(circle at 88% -18%, rgba(126, 247, 209, 0.1), transparent 34%),
+    radial-gradient(circle at 82% 100%, rgba(143, 157, 255, 0.11), transparent 42%),
+    var(--bg-primary);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  color: var(--text-primary);
+}
+
+:where(p, label, small, .muted, .subtitle, .meta, .eyebrow, .overline) {
+  color: var(--text-secondary);
+}
+
+:where(input, select, textarea, button) {
+  font: inherit;
+  border-radius: var(--radius-sm);
+  border: var(--border-subtle);
+  background: var(--surface-input);
+  color: var(--text-primary);
+}
+
+:where(input, select, textarea) {
+  padding: 8px 10px;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background var(--transition-fast);
+}
+
+:where(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: rgba(159, 214, 255, 0.45);
+  box-shadow: 0 0 0 3px rgba(120, 190, 255, 0.18);
+}
+
+:where(button) {
+  padding: 8px 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform var(--transition-fast),
+    filter var(--transition-fast),
+    box-shadow var(--transition-fast);
+  background: linear-gradient(120deg, var(--accent-secondary), var(--accent-primary));
+  color: var(--bg-overlay);
+  box-shadow: 0 10px 22px rgba(120, 190, 255, 0.22);
+}
+
+:where(button:hover) {
+  filter: brightness(1.05);
+}
+
+:where(button:active) {
+  transform: translateY(1px);
+}
+
+:where(button:focus-visible) {
+  outline: none;
+  box-shadow:
+    0 0 0 3px rgba(120, 190, 255, 0.2),
+    0 10px 22px rgba(120, 190, 255, 0.22);
+}

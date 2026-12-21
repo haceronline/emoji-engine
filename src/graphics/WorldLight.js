@@ -1,0 +1,469 @@
+// src/graphics/WorldLight.js
+// Lighting pipeline for PLAY: soft sun shadows, hemisphere ambient, a sky that
+// matches the distance fog, and filmic tone mapping.
+//
+// How it stays cheap: nothing is drawn twice through p5. While p5 draws the
+// frame we note every lit solid (geometry id + matrix); at the end of the frame
+// that list is replayed with raw WebGL into a depth map, which the NEXT frame
+// samples. One frame of shadow latency, no extra p5 work, no changes to games.
+//
+// Games keep calling ambientLight() / directionalLight() as usual. The first
+// directional light is the sun and casts the shadows.
+//
+// Needs WebGL2. Without it, install() returns false and p5's own lighting runs.
+
+const AGWorld = (function () {
+    'use strict';
+
+    const SHADOW_UNIT = 7;
+    const SHADOW_RADIUS = 1100;   // world units covered around the camera target
+    const SHADOW_DEPTH = 3000;
+
+    // Shared by the sky and the fog, so geometry dissolves into the horizon.
+    const SKY_GLSL = `
+uniform vec3 uSkyTop;
+uniform vec3 uSkyBottom;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+vec3 skyColor(vec3 dir) {
+    float up = -dir.y;                       // p5: +Y is down
+    vec3 c = mix(uSkyBottom, uSkyTop, smoothstep(-0.02, 0.5, up));
+    float s = max(dot(dir, -uSunDir), 0.0);
+    return c + uSunColor * (0.16 * pow(s, 6.0) + 0.30 * pow(s, 90.0));
+}`;
+
+    const VERT = `#version 300 es
+precision highp float;
+precision highp int;
+in vec3 aPosition;
+in vec3 aNormal;
+in vec2 aTexCoord;
+in vec4 aVertexColor;
+uniform mat4 uModelViewMatrix;
+uniform mat4 uProjectionMatrix;
+uniform mat3 uNormalMatrix;
+uniform bool uUseVertexColor;
+uniform vec4 uMaterialColor;
+out vec3 vView;
+out vec3 vNormal;
+out vec2 vUV;
+out vec4 vColor;
+void main() {
+    vec4 p = uModelViewMatrix * vec4(aPosition, 1.0);
+    vView = p.xyz;
+    vNormal = uNormalMatrix * aNormal;
+    vUV = aTexCoord;
+    vColor = uUseVertexColor ? aVertexColor : uMaterialColor;
+    gl_Position = uProjectionMatrix * p;
+}`;
+
+    const FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2DShadow;
+in vec3 vView;
+in vec3 vNormal;
+in vec2 vUV;
+in vec4 vColor;
+out vec4 outColor;
+
+uniform bool uUseLighting;
+uniform bool isTexture;
+uniform sampler2D uSampler;
+uniform vec4 uTint;
+uniform bool uSpecular;
+uniform int uAmbientLightCount;
+uniform vec3 uAmbientColor[5];
+uniform int uDirectionalLightCount;
+uniform vec3 uLightingDirection[5];
+uniform vec3 uDirectionalDiffuseColors[5];
+uniform int uPointLightCount;
+uniform vec3 uPointLightLocation[5];
+uniform vec3 uPointLightDiffuseColors[5];
+
+uniform mat4 uInvView;
+uniform mat4 uShadowMatrix;
+uniform sampler2DShadow uShadowMap;
+uniform float uShadowOn;
+uniform float uFogDistance;
+${SKY_GLSL}
+
+float sunVisibility(vec3 world, vec3 n) {
+    if (uShadowOn < 0.5) return 1.0;
+    vec3 s = (uShadowMatrix * vec4(world + n * 3.0, 1.0)).xyz * 0.5 + 0.5;
+    vec2 edge = min(s.xy, 1.0 - s.xy);
+    float inside = smoothstep(0.0, 0.06, min(edge.x, edge.y));
+    if (inside <= 0.0 || s.z >= 1.0) return 1.0;
+    vec2 px = 1.3 / vec2(textureSize(uShadowMap, 0));
+    float lit = 0.0;
+    for (int x = -1; x <= 1; x++)
+        for (int y = -1; y <= 1; y++)
+            lit += texture(uShadowMap, vec3(s.xy + vec2(x, y) * px, s.z - 0.0008));
+    return mix(1.0, lit / 9.0, inside);
+}
+
+vec3 toneMap(vec3 x) {   // ACES fit (Narkowicz)
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+    vec4 base = isTexture
+        ? texture(uSampler, vUV) * vec4(uTint.rgb / 255.0, 1.0) * (uTint.a / 255.0)
+        : vec4(vColor.rgb * vColor.a, vColor.a);
+    if (base.a <= 0.003) discard;
+    if (!uUseLighting) { outColor = base; return; }
+
+    vec3 eye = uInvView[3].xyz;
+    vec3 world = (uInvView * vec4(vView, 1.0)).xyz;
+    vec3 dir = normalize(world - eye);
+
+    // Immediate-mode shapes carry no usable normal: rebuild it from the surface.
+    vec3 n = dot(vNormal, vNormal) > 1e-6 ? vNormal : cross(dFdx(vView), dFdy(vView));
+    n = normalize(mat3(uInvView) * n);
+    if (dot(n, dir) > 0.0) n = -n;
+
+    vec3 albedo = pow(base.rgb / base.a, vec3(2.2));
+    float up = -n.y * 0.5 + 0.5;
+
+    vec3 light = vec3(0.0);
+    for (int i = 0; i < 5; i++)
+        if (i < uAmbientLightCount) light += uAmbientColor[i];
+    light *= mix(vec3(0.62, 0.58, 0.56), vec3(1.05, 1.10, 1.20), up);
+
+    float shine = 0.0;
+    for (int i = 0; i < 5; i++) {
+        if (i < uDirectionalLightCount) {
+            vec3 l = -normalize(uLightingDirection[i]);
+            float d = max(dot(n, l), 0.0);
+            if (i == 0) {
+                float vis = d > 0.0 ? sunVisibility(world, n) : 0.0;
+                light += uDirectionalDiffuseColors[0] * d * vis * 1.9;
+                shine = pow(max(dot(n, normalize(l - dir)), 0.0), 48.0) * vis;
+            } else {
+                light += uDirectionalDiffuseColors[i] * d * 0.45;
+            }
+        }
+        if (i < uPointLightCount) {
+            vec3 l = uPointLightLocation[i] - world;
+            float dist2 = dot(l, l);
+            light += uPointLightDiffuseColors[i] * max(dot(n, normalize(l)), 0.0) * 0.9 / (1.0 + dist2 / 160000.0);
+        }
+    }
+
+    float rim = pow(1.0 - max(dot(n, -dir), 0.0), 4.0);
+    vec3 lit = albedo * light * 1.15
+             + uSunColor * shine * (uSpecular ? 0.35 : 0.10)
+             + pow(uSkyBottom, vec3(2.2)) * rim * (uSpecular ? 0.45 : 0.10);
+    vec3 color = pow(toneMap(lit), vec3(1.0 / 2.2));
+
+    float d = distance(world, eye) / uFogDistance;
+    color = mix(color, skyColor(dir), 1.0 - exp(-d * d));
+    outColor = vec4(color * base.a, base.a);
+}`;
+
+    const SCREEN_VERT = `#version 300 es
+out vec2 vNdc;
+void main() {
+    vNdc = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0;
+    gl_Position = vec4(vNdc, 0.0, 1.0);
+}`;
+
+    const SKY_FRAG = `#version 300 es
+precision highp float;
+in vec2 vNdc;
+out vec4 outColor;
+uniform mat4 uInvView;
+uniform vec2 uTanFov;
+${SKY_GLSL}
+void main() {
+    vec3 dir = normalize(mat3(uInvView) * vec3(vNdc * uTanFov, -1.0));
+    float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) / 255.0;
+    outColor = vec4(skyColor(dir) + dither, 1.0);
+}`;
+
+    const FLASH_FRAG = `#version 300 es
+precision mediump float;
+in vec2 vNdc;
+out vec4 outColor;
+uniform vec4 uColor;
+void main() {   // stronger at the edges, so the action stays readable
+    float a = uColor.a * mix(0.35, 1.0, smoothstep(0.2, 1.3, length(vNdc)));
+    outColor = vec4(uColor.rgb * a, a);
+}`;
+
+    const DEPTH_VERT = `#version 300 es
+layout(location = 0) in vec3 aPosition;
+uniform mat4 uMatrix;
+void main() { gl_Position = uMatrix * vec4(aPosition, 1.0); }`;
+
+    const DEPTH_FRAG = `#version 300 es
+precision mediump float;
+void main() {}`;
+
+    let R = null, gl = null, shader = null;
+    let sky, flash, depth, vaoScreen, vaoDepth, shadowTex, shadowFbo;
+    const shadowSize = 2048;
+    let recording = false, uploaded = false, shadowReady = false, shadowsOn = true, enabled = true;
+    let casterCount = 0;
+    const casters = [];               // pooled { id, m: Float32Array(16) }
+    const invView = new Float32Array(16);
+    const shadowMatrix = new Float32Array(16);
+    const tmpA = new Float32Array(16), tmpB = new Float32Array(16);
+    const skyTop = [0.1, 0.13, 0.2], skyBottom = [0.3, 0.27, 0.32];
+    const sunDir = [-0.48, 0.81, -0.33], sunColor = [1, 0.95, 0.85];
+
+    function multiply(out, a, b) {    // column-major a * b
+        for (let c = 0; c < 16; c += 4) {
+            const x = b[c], y = b[c + 1], z = b[c + 2], w = b[c + 3];
+            for (let r = 0; r < 4; r++) out[c + r] = a[r] * x + a[4 + r] * y + a[8 + r] * z + a[12 + r] * w;
+        }
+        return out;
+    }
+
+    function readCamera() {           // inverse of a rigid view matrix
+        const v = R._curCamera.cameraMatrix.mat4;
+        for (let c = 0; c < 3; c++) {
+            for (let r = 0; r < 3; r++) invView[c * 4 + r] = v[r * 4 + c];
+            invView[c * 4 + 3] = 0;
+            invView[12 + c] = -(v[c * 4] * v[12] + v[c * 4 + 1] * v[13] + v[c * 4 + 2] * v[14]);
+        }
+        invView[15] = 1;
+    }
+
+    function program(vs, fs, names) {
+        const p = gl.createProgram();
+        [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(([type, src]) => {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+            gl.attachShader(p, s);
+        });
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        const u = {};
+        names.forEach((n) => { u[n] = gl.getUniformLocation(p, n); });
+        return { p, u };
+    }
+
+    const SKY_NAMES = ['uSkyTop', 'uSkyBottom', 'uSunDir', 'uSunColor', 'uInvView'];
+
+    function setSky(u) {
+        gl.uniform3fv(u.uSkyTop, skyTop);
+        gl.uniform3fv(u.uSkyBottom, skyBottom);
+        gl.uniform3fv(u.uSunDir, sunDir);
+        gl.uniform3fv(u.uSunColor, sunColor);
+        gl.uniformMatrix4fv(u.uInvView, false, invView);
+    }
+
+    function createShadowMap() {
+        const size = shadowSize;
+        shadowTex = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0 + SHADOW_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+        shadowFbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+        gl.drawBuffers([gl.NONE]);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.activeTexture(gl.TEXTURE0);
+        shadowReady = false;
+    }
+
+    function drawScreen(prog) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(false);
+        gl.bindVertexArray(vaoScreen);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindVertexArray(null);
+        gl.depthMask(true);
+        gl.enable(gl.DEPTH_TEST);
+        R._curShader = null;          // make p5 rebind its own program
+    }
+
+    function updateShadowMatrix() {
+        const cam = R._curCamera;
+        const d = sunDir;
+        // Light basis: r ⟂ d, u = d × r
+        const ref = Math.abs(d[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0];
+        let r = [ref[1] * d[2] - ref[2] * d[1], ref[2] * d[0] - ref[0] * d[2], ref[0] * d[1] - ref[1] * d[0]];
+        const len = Math.hypot(r[0], r[1], r[2]);
+        r = r.map((x) => x / len);
+        const u = [d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]];
+        // Look a little ahead of the target, along the ground.
+        const c = [cam.centerX - invView[8] * 350, 0, cam.centerZ - invView[10] * 350];
+        const dot = (a) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+        // Snap to whole texels so shadow edges don't shimmer as the camera moves.
+        const texel = (2 * SHADOW_RADIUS) / shadowSize;
+        const cx = Math.round(dot(r) / texel) * texel;
+        const cy = Math.round(dot(u) / texel) * texel;
+        const cz = dot(d);
+        for (let i = 0; i < 3; i++) {
+            shadowMatrix[i * 4] = r[i] / SHADOW_RADIUS;
+            shadowMatrix[i * 4 + 1] = u[i] / SHADOW_RADIUS;
+            shadowMatrix[i * 4 + 2] = d[i] / SHADOW_DEPTH;
+            shadowMatrix[i * 4 + 3] = 0;
+        }
+        shadowMatrix[12] = -cx / SHADOW_RADIUS;
+        shadowMatrix[13] = -cy / SHADOW_RADIUS;
+        shadowMatrix[14] = -cz / SHADOW_DEPTH;
+        shadowMatrix[15] = 1;
+    }
+
+    function renderShadowMap() {
+        updateShadowMatrix();
+        multiply(tmpA, shadowMatrix, invView);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
+        gl.viewport(0, 0, shadowSize, shadowSize);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(1.5, 2);
+        gl.useProgram(depth.p);
+        gl.bindVertexArray(vaoDepth);
+        let bound = null, geo = null;
+        for (let i = 0; i < casterCount; i++) {
+            const c = casters[i];
+            if (c.id !== bound) {
+                geo = R.retainedMode.geometry[c.id];
+                bound = c.id;
+                if (!geo || !geo.vertexBuffer) { geo = null; continue; }
+                gl.bindBuffer(gl.ARRAY_BUFFER, geo.vertexBuffer);
+                gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.indexBuffer || null);
+            }
+            if (!geo) continue;
+            gl.uniformMatrix4fv(depth.u.uMatrix, false, multiply(tmpB, tmpA, c.m));
+            if (geo.indexBuffer) gl.drawElements(gl.TRIANGLES, geo.vertexCount, geo.indexBufferType || gl.UNSIGNED_SHORT, 0);
+            else gl.drawArrays(gl.TRIANGLES, 0, geo.vertexCount);
+        }
+        gl.bindVertexArray(null);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, R.canvas.width, R.canvas.height);
+        R._curShader = null;
+        shadowReady = true;
+    }
+
+    // Per-frame uniforms, sent the first time a lit object is drawn (by then the
+    // game has positioned its camera).
+    function uploadFrame() {
+        uploaded = true;
+        readCamera();
+        shader.useProgram();
+        const u = shader.agUniforms;
+        setSky(u);
+        gl.uniformMatrix4fv(u.uShadowMatrix, false, shadowMatrix);
+        gl.uniform1f(u.uShadowOn, shadowsOn && shadowReady ? 1 : 0);
+        gl.uniform1f(u.uFogDistance, 3000);
+        gl.activeTexture(gl.TEXTURE0 + SHADOW_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+        gl.activeTexture(gl.TEXTURE0);
+    }
+
+    return {
+        ready: false,
+
+        install(renderer) {
+            if (!renderer || typeof WebGL2RenderingContext === 'undefined' || !(renderer.GL instanceof WebGL2RenderingContext)) return false;
+            R = renderer;
+            gl = R.GL;
+            try {
+                sky = program(SCREEN_VERT, SKY_FRAG, SKY_NAMES.concat('uTanFov'));
+                flash = program(SCREEN_VERT, FLASH_FRAG, ['uColor']);
+                depth = program(DEPTH_VERT, DEPTH_FRAG, ['uMatrix']);
+                vaoScreen = gl.createVertexArray();
+                vaoDepth = gl.createVertexArray();
+                gl.bindVertexArray(vaoDepth);
+                gl.enableVertexAttribArray(0);
+                gl.bindVertexArray(null);
+                createShadowMap();
+
+                shader = new p5.Shader(R, VERT, FRAG);
+                shader.init();
+                shader.agUniforms = {};
+                SKY_NAMES.concat('uShadowMatrix', 'uShadowMap', 'uShadowOn', 'uFogDistance').forEach((n) => {
+                    shader.agUniforms[n] = gl.getUniformLocation(shader._glProgram, n);
+                });
+                R._curShader = null;
+                shader.useProgram();
+                gl.uniform1i(shader.agUniforms.uShadowMap, SHADOW_UNIT);
+            } catch (e) {
+                console.warn('[WorldLight] disabled, using p5 lighting:', e.message);
+                R._curShader = null;
+                return false;
+            }
+
+            const p5LightShader = R._getLightShader;
+            R._getLightShader = function () {
+                if (!recording) return p5LightShader.call(this);
+                if (!uploaded) uploadFrame();
+                return shader;
+            };
+            const p5DrawBuffers = R.drawBuffers;
+            R.drawBuffers = function (id) {
+                if (recording && shadowsOn && this._enableLighting && this._doFill && !this._tex && this.curFillColor[3] > 0.9) {
+                    const c = casters[casterCount] || (casters[casterCount] = { id: '', m: new Float32Array(16) });
+                    c.id = id;
+                    c.m.set(this.uMVMatrix.mat4);
+                    casterCount++;
+                }
+                return p5DrawBuffers.call(this, id);
+            };
+            this.ready = true;
+            return true;
+        },
+
+        begin() {
+            if (!this.ready || !enabled) return;
+            recording = true;
+            uploaded = false;
+            casterCount = 0;
+        },
+
+        end() {
+            if (!recording) return;
+            recording = false;
+            const d = R.directionalLightDirections, c = R.directionalLightDiffuseColors;
+            if (d.length >= 3) {
+                const len = Math.hypot(d[0], d[1], d[2]) || 1;
+                for (let i = 0; i < 3; i++) { sunDir[i] = d[i] / len; sunColor[i] = c[i]; }
+            }
+            if (shadowsOn && casterCount) renderShadowMap();
+        },
+
+        /** Sky for this frame; also sets the fog colour. Colours are [r,g,b] 0-255. */
+        sky(top, bottom) {
+            for (let i = 0; i < 3; i++) { skyTop[i] = top[i] / 255; skyBottom[i] = bottom[i] / 255; }
+            readCamera();
+            const proj = R.uPMatrix.mat4;
+            gl.useProgram(sky.p);
+            setSky(sky.u);
+            // p5's projection flips Y, so keep the signs.
+            gl.uniform2f(sky.u.uTanFov, 1 / proj[0], 1 / proj[5]);
+            gl.disable(gl.BLEND);
+            drawScreen();
+            gl.enable(gl.BLEND);
+        },
+
+        flash(r, g, b, alpha) {
+            gl.useProgram(flash.p);
+            gl.uniform4f(flash.u.uColor, r / 255, g / 255, b / 255, Math.min(1, alpha / 255));
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            drawScreen();
+        },
+
+        setShadows(on) { shadowsOn = !!on; if (!on) shadowReady = false; },
+        /** false = hand lighting back to p5. The sky and fog colours stay in place. */
+        setEnabled(on) { enabled = !!on; },
+        stats() { return { ready: this.ready, casters: casterCount, enabled, shadowsOn }; }
+    };
+})();
+
+if (typeof window !== 'undefined') window.AGWorld = AGWorld;

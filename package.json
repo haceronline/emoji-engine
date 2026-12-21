@@ -1,0 +1,13 @@
+{
+  "name": "procedural-engine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "node scripts/smoke.mjs",
+    "perf": "node scripts/perf.mjs",
+    "release:check": "npm run smoke && npm run perf"
+  },
+  "devDependencies": {
+    "playwright": "^1.58.2"
+  }
+}
