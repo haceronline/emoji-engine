@@ -64,18 +64,18 @@ class PlayHUD {
 
             /* Objectives (top center) */
             #play-hud-objectives {
-                top: 58px; left: 50%; transform: translateX(-50%);
+                top: var(--ag-side-top); left: 50%; transform: translateX(-50%);
                 min-width: 200px; max-width: 300px; padding: var(--s-1, 8px) 12px;
             }
             #play-hud-objectives .hud-title {
                 font-family: var(--ag-font-display, monospace);
-                font-size: 9px; letter-spacing: .1em; font-weight: 700; text-transform: uppercase;
+                font-size: 13px; font-weight: 600;
                 color: var(--c-text-dim, #5a5f7a);
                 display: flex; justify-content: space-between; align-items: center;
                 margin-bottom: var(--s-1, 8px);
             }
             #play-hud-objectives .hud-count {
-                font-size: 10px; color: var(--c-text-dim, #5a5f7a);
+                font-size: 12px; color: var(--c-text-dim, #5a5f7a);
                 background: var(--c-surface-2, #1c1e27); border: 1px solid var(--c-border, #252830);
                 padding: 1px 7px; border-radius: 10px;
             }
@@ -87,33 +87,32 @@ class PlayHUD {
                 width: 14px; height: 14px; border-radius: 50%;
                 border: 1.5px solid var(--c-border, #252830); flex: 0 0 auto;
                 display: flex; align-items: center; justify-content: center;
-                font-size: 10px; line-height: 1; color: transparent;
+                font-size: 12px; line-height: 1; color: transparent;
             }
             #play-hud .obj-row.done .tick { border-color: #46c97f; background: rgba(70,201,127,.15); color: #6dffa6; }
             #play-hud .obj-row.done { color: var(--c-text-dim, #5a5f7a); text-decoration: line-through; }
             #play-hud-objectives .hud-alldone {
-                margin-top: var(--s-1, 8px); font-size: 11px; font-weight: 600;
+                margin-top: var(--s-1, 8px); font-size: 12px; font-weight: 600;
                 color: #6dffa6; text-align: center; display: none;
             }
             #play-hud-objectives.complete .hud-alldone { display: block; }
 
             /* Gems (top, fuera del panel izquierdo) */
             #play-hud-gems {
-                top: 58px; left: 300px;
-                padding: 5px 10px; display: none;
+                top: var(--ag-side-top); right: 16px; min-height: 36px; box-sizing: border-box;
+                padding: 0 14px; display: none;
                 align-items: center; gap: 6px;
-                font-size: 12px; font-weight: 700; color: #ffe08a;
+                font-size: 12px; font-weight: 600;
             }
-            @media (max-width: 900px) { #play-hud-gems { left: 220px; } }
-            @media (max-width: 760px) { #play-hud-gems { left: 10px; top: 100px; } #play-hud-controls { display: none; } /* touch buttons replace the key list */ }
+            @media (max-width: 760px) { #play-hud-objectives { top: calc(var(--ag-side-top) + 46px) !important; } #play-hud-controls { display: none !important; } /* touch buttons replace the key list */ }
             #play-hud-gems .gem-ico { font-size: 13px; }
             #play-hud-gems.flash { animation: gem-flash .35s ease; }
             @keyframes gem-flash { 0%,100% { transform: scale(1); } 45% { transform: scale(1.15); } }
 
             /* FPS */
             #play-hud-fps {
-                top: 58px; right: 300px; padding: 5px 10px;
-                font-size: 11px; font-variant-numeric: tabular-nums;
+                top: calc(var(--ag-side-top) + 44px); right: 16px; padding: 5px 10px;
+                font-size: 12px; font-variant-numeric: tabular-nums;
                 color: #6dffa6; display: none;
             }
             #play-hud-fps.warn { color: #ffd479; }
@@ -127,23 +126,23 @@ class PlayHUD {
             #play-hud-controls .ctrl-head {
                 display: flex; align-items: center; gap: 8px;
                 font-family: var(--ag-font-display, monospace);
-                font-size: 9px; letter-spacing: .1em; font-weight: 700; text-transform: uppercase;
+                font-size: 13px; font-weight: 600;
                 color: var(--c-text-dim, #5a5f7a); cursor: pointer; user-select: none;
             }
-            #play-hud-controls .ctrl-toggle { color: var(--c-text-dim, #5a5f7a); font-size: 10px; }
+            #play-hud-controls .ctrl-toggle { color: var(--c-text-dim, #5a5f7a); font-size: 12px; }
             #play-hud-controls .ctrl-body { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: var(--s-1, 8px); }
             #play-hud-controls.collapsed .ctrl-body { display: none; }
-            #play-hud .ctrl-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--c-text-dim, #5a5f7a); }
+            #play-hud .ctrl-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--c-text-dim); }
             #play-hud .kbd {
                 background: var(--c-surface-2, #1c1e27); border: 1px solid var(--c-border, #252830); border-bottom-width: 2px;
-                border-radius: 4px; padding: 1px 5px; font-size: 10px;
+                border-radius: 4px; padding: 2px 6px; font-size: 12px;
                 color: var(--c-text, #e2e4ed); font-family: var(--ag-font, monospace); white-space: nowrap;
             }
 
             /* Save toast */
             #play-hud-save {
-                bottom: var(--s-2, 16px); right: 300px;
-                padding: 5px 10px; font-size: 11px; font-weight: 600;
+                bottom: var(--s-2, 16px); right: 16px;
+                padding: 5px 10px; font-size: 12px; font-weight: 600;
                 color: #6dffa6; opacity: 0; transform: translateY(4px);
                 transition: opacity .2s, transform .2s;
             }
@@ -169,10 +168,10 @@ class PlayHUD {
             <div id="play-hud-gems" class="hud-card"><span class="gem-ico">💎</span><span class="gem-count">0 / 0</span></div>
             <div id="play-hud-fps" class="hud-card">60 FPS</div>
             <div id="play-hud-controls" class="hud-card">
-                <div class="ctrl-head"><span>Controls</span><span class="ctrl-toggle">[ hide ]</span></div>
+                <div class="ctrl-head"><span>Controls</span><span class="ctrl-toggle">Hide</span></div>
                 <div class="ctrl-body"></div>
             </div>
-            <div id="play-hud-save" class="hud-card">Progress saved ✓</div>
+            <div id="play-hud-save" class="hud-card">Saved</div>
         `;
         document.body.appendChild(root);
         this.root = root;
@@ -198,13 +197,13 @@ class PlayHUD {
 
     _toggleControls() {
         const collapsed = this.controlsEl.classList.toggle('collapsed');
-        this.controlsToggle.textContent = collapsed ? '[ show ]' : '[ hide ]';
+        this.controlsToggle.textContent = collapsed ? 'Show' : 'Hide';
     }
 
     _collapseControls() {
         if (!this.controlsEl) return;
         this.controlsEl.classList.add('collapsed');
-        if (this.controlsToggle) this.controlsToggle.textContent = '[ show ]';
+        if (this.controlsToggle) this.controlsToggle.textContent = 'Show';
     }
 
     _applySettings() {

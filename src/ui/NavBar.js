@@ -1,7 +1,5 @@
 // src/ui/NavBar.js
-// Semana 1 rediseño: 3 zonas, sin MODE ni RATIO.
-// Izquierda: logo · Centro: 5 studios · Derecha: ⚙
-// MODE vive en PLAY (toggle). RATIO vive en Settings.
+// Izquierda: logo · Centro: los módulos · Derecha: Info, ajustes, EN | ES
 
 class NavBar {
     constructor() {
@@ -15,70 +13,40 @@ class NavBar {
         s.id = 'navbar-css';
         s.textContent = `
             #engine-navbar {
-                position: absolute; top: 0; left: 0; width: 100%; height: 44px;
-                background: var(--c-surface, #161820);
-                border-bottom: 1px solid var(--c-border, #252830);
-                display: grid;
-                grid-template-columns: 1fr auto 1fr;
-                align-items: center;
-                padding: 0 var(--s-3, 24px);
-                box-sizing: border-box;
-                z-index: 1000;
+                position: absolute; inset: 0 0 auto 0; height: var(--ag-nav, 56px); z-index: 1000;
+                display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+                padding: 0 16px 0 20px; box-sizing: border-box; pointer-events: none;
             }
+            #engine-navbar > * { pointer-events: auto; }
             #nav-logo {
-                font-family: var(--ag-font-display, monospace);
-                font-size: 11px; font-weight: 700;
-                letter-spacing: .08em; text-transform: uppercase;
-                color: var(--c-text, #e2e4ed);
-                text-decoration: none; user-select: none;
-                display: flex; align-items: center; gap: 8px;
+                justify-self: start; display: flex; align-items: center; gap: 10px;
+                font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--c-text); text-decoration: none;
             }
-            #nav-logo .nav-hex {
-                font-size: 16px; opacity: .7;
-            }
+            #nav-logo svg { width: 22px; height: 22px; flex: none; }
             #nav-links {
-                display: flex; align-items: center; gap: 4px;
+                display: flex; gap: 2px; padding: 3px; border-radius: 99px;
+                background: var(--c-surface); border: 1px solid var(--c-border); backdrop-filter: blur(20px);
             }
             .nav-link {
-                font-family: var(--ag-font-display, monospace);
-                font-size: 10px; font-weight: 700;
-                letter-spacing: .1em; text-transform: uppercase;
-                color: var(--c-text-dim, #5a5f7a);
-                text-decoration: none;
-                padding: 6px 12px;
-                border-radius: var(--radius, 6px);
-                transition: color .15s, background .15s;
-                position: relative;
+                display: flex; align-items: center; min-height: 32px; padding: 0 16px; border-radius: 99px;
+                font-size: 13px; font-weight: 500; color: var(--c-text-dim); text-decoration: none; white-space: nowrap;
             }
-            .nav-link:hover { color: var(--c-text, #e2e4ed); background: var(--c-surface-2, #1c1e27); }
-            .nav-link.active {
-                color: var(--c-text, #e2e4ed);
-            }
-            .nav-link.active::after {
-                content: ''; position: absolute; bottom: -2px; left: 12px; right: 12px;
-                height: 2px; background: var(--c-accent, #5b7cfa); border-radius: 2px;
-            }
-            #nav-actions {
-                display: flex; align-items: center; justify-content: flex-end; gap: 6px;
-            }
+            .nav-link:hover { color: var(--c-text); }
+            .nav-link.active { background: #ffffff24; color: var(--c-text); }
+            #nav-actions { justify-self: end; display: flex; align-items: center; gap: 4px; }
+            #nav-actions .ag-lang { margin-left: 6px; }
             .nav-icon-btn {
-                background: none; border: none;
-                color: var(--c-text-dim, #5a5f7a);
-                width: 32px; height: 32px; border-radius: var(--radius, 6px);
-                cursor: pointer; font-size: 16px; line-height: 1;
-                display: flex; align-items: center; justify-content: center;
-                transition: color .15s, background .15s;
+                min-width: 36px; height: 36px; padding: 0 8px; border: 0; border-radius: 99px; background: none;
+                color: var(--c-text); font-size: 13px; font-weight: 500; cursor: pointer;
             }
-            .nav-icon-btn:hover { color: var(--c-text, #e2e4ed); background: var(--c-surface-2, #1c1e27); }
-            /* Phones: hexagon only, and the studio links scroll inside the bar
-               instead of making the whole page wider than the screen. */
+            .nav-glyph { font-size: 18px; }
+            .nav-icon-btn:hover { background: var(--c-surface); }
+            /* Phones: modules move to a second row, in reach and never cut off. */
             @media (max-width: 760px) {
-                #engine-navbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 0 10px; }
-                #nav-logo { font-size: 0; gap: 0; }
-                #nav-links { overflow-x: auto; scrollbar-width: none; gap: 0; }
-                .nav-link { padding: 14px 7px; font-size: 9px; letter-spacing: .04em; }
-                .nav-link.active::after { left: 7px; right: 7px; bottom: 8px; }
-                #nav-actions { gap: 0; }
+                #engine-navbar { height: 100px; grid-template-columns: auto 1fr; grid-template-rows: 52px 44px; padding: 0 10px; }
+                #nav-links { grid-row: 2; grid-column: 1 / -1; }
+                .nav-link { flex: 1; justify-content: center; padding: 0 2px; font-size: 12px; }
+                .nav-fs { display: none; }
             }
         `;
         document.head.appendChild(s);
@@ -93,7 +61,8 @@ class NavBar {
         const isModels  = p.endsWith('/modelling_studio');
         const isMoves   = p.endsWith('/animation_studio');
         const isMaps    = p.endsWith('/map_studio');
-        const isCustoms = p.endsWith('/customization');
+        const isScenes  = p.endsWith('/scene_studio');
+        const isMe = p.endsWith('/customization');
 
         const bar = document.createElement('nav');
         bar.id = 'engine-navbar';
@@ -102,19 +71,20 @@ class NavBar {
         const logo = document.createElement('a');
         logo.id = 'nav-logo';
         logo.href = 'index.html';
-        logo.innerHTML = `<span class="nav-hex">⬡</span> ProceduralEngine`;
+        logo.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9v14l-13 7L3 23V9z" fill="var(--c-accent)"/><path d="M16 16 29 9v14l-13 7z" fill="#0004"/><path d="M16 16 3 9l13-7 13 7z" fill="#fff7"/></svg><span>ProceduralEngine</span>`;
         logo.setAttribute('aria-label', 'ProceduralEngine');
         bar.appendChild(logo);
 
-        // ── Centro: 5 studios ────────────────────────────────────────────
+        // ── Centro: módulos ────────────────────────────────────────────
         const links = document.createElement('div');
         links.id = 'nav-links';
         const pages = [
             { label: 'PLAY',    href: 'index.html',            active: isPlay },
+            { label: 'SCENES',  href: 'scene_studio.html',     active: isScenes },
             { label: 'MAPS',    href: 'map_studio.html',       active: isMaps },
             { label: 'MODELS',  href: 'modelling_studio.html', active: isModels },
             { label: 'MOVES',   href: 'animation_studio.html', active: isMoves },
-            { label: 'CUSTOMS', href: 'customization.html',    active: isCustoms }
+            { label: 'ME',      href: 'customization.html',    active: isMe }
         ];
         pages.forEach(({ label, href, active }) => {
             const a = document.createElement('a');
@@ -129,8 +99,19 @@ class NavBar {
         const actions = document.createElement('div');
         actions.id = 'nav-actions';
 
+        // What this is, roadmap and license
+        if (typeof InfoPanel !== 'undefined') {
+            const info = this._iconBtn('Info', 'Info');
+            info.onclick = () => {
+                if (!window.__infoPanel) window.__infoPanel = new InfoPanel();
+                window.__infoPanel.open();
+            };
+            actions.appendChild(info);
+        }
+
         // Fullscreen
-        const fsBtn = this._iconBtn('⛶', 'Pantalla completa');
+        const fsBtn = this._iconBtn('⛶', 'Full screen');
+        fsBtn.classList.add('nav-fs', 'nav-glyph');
         const syncFs = () => { fsBtn.textContent = document.fullscreenElement ? '⤬' : '⛶'; };
         fsBtn.onclick = () => {
             if (document.fullscreenElement) { document.exitFullscreen && document.exitFullscreen(); }
@@ -141,7 +122,8 @@ class NavBar {
 
         // Settings
         if (typeof SettingsPanel !== 'undefined') {
-            const gear = this._iconBtn('⚙', 'Configuración');
+            const gear = this._iconBtn('⚙', 'Settings');
+        gear.classList.add('nav-glyph');
             gear.onclick = () => {
                 if (!window.__settingsPanel) window.__settingsPanel = new SettingsPanel();
                 window.__settingsPanel.toggle();
@@ -149,11 +131,11 @@ class NavBar {
             actions.appendChild(gear);
         }
 
+        if (typeof AGI18n !== 'undefined') actions.appendChild(AGI18n.createSwitch());
+
         bar.appendChild(actions);
         document.body.appendChild(bar);
 
-        // Recibir cambio de modo desde PLAY toggle (para sincronizar si otros studios necesitan)
-        window.addEventListener('antigravity-game-change', () => {});
     }
 
     _iconBtn(glyph, title) {

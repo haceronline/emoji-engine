@@ -345,14 +345,14 @@ class RunnerGame extends Game {
         if (document.getElementById('runner-hud')) return;
         const hud = document.createElement('div');
         hud.id = 'runner-hud';
-        hud.style.cssText = `position:absolute;top:58px;right:310px;
+        hud.style.cssText = `position:absolute;top:var(--ag-hud-top);right:16px;
             background:rgba(14,15,17,.88);border:1px solid var(--c-border,#252830);
             border-radius:var(--radius,6px);backdrop-filter:blur(10px);
             padding:8px 14px;pointer-events:none;z-index:860;text-align:right;
             font-family:var(--ag-font-display,monospace);`;
         hud.innerHTML = `
             <div id="runner-score" style="font-size:18px;font-weight:700;color:var(--c-text,#e2e4ed);font-variant-numeric:tabular-nums;">0</div>
-            <div id="runner-best" style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-text-dim,#5a5f7a);">Best: 0</div>
+            <div id="runner-best" style="font-size:12px;color:var(--c-text-dim,#5a5f7a);">Best: 0</div>
         `;
         document.body.appendChild(hud);
     }

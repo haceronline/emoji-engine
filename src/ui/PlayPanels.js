@@ -1,8 +1,6 @@
 // src/ui/PlayPanels.js
-// Shell de PLAY: panel izquierdo (Maps) y panel derecho (Session).
-// El panel derecho ahora muestra el selector visual de los 8 modos de juego
-// usando GameRegistry como fuente de verdad. Los modos sin factory aparecen
-// como "próximamente" para comunicar el roadmap al jugador.
+// Selector de PLAY: una píldora con el juego actual que abre un cajón con los
+// modos (GameRegistry es la fuente de verdad) y los mapas del modo.
 
 class PlayPanels {
     constructor(app) {
@@ -31,59 +29,19 @@ class PlayPanels {
         const s = document.createElement('style');
         s.id = 'mode-cards-css';
         s.textContent = `
-            /* ── Selector de modos ──────────────────────────────────────── */
-            .ag-mode-grid {
-                display: grid; grid-template-columns: 1fr 1fr;
-                gap: var(--s-1, 8px); margin-bottom: var(--s-2, 16px);
-            }
-            .ag-mode-card {
-                position: relative; padding: 10px 8px 8px;
-                border: 1px solid var(--c-border, #252830);
-                border-radius: var(--radius, 6px);
-                background: var(--c-surface-2, #1c1e27);
-                cursor: pointer; text-align: center;
-                transition: border-color .15s, transform .08s, box-shadow .15s;
-                user-select: none;
-            }
-            .ag-mode-card:hover:not(.ag-mode-card--soon) {
-                border-color: var(--card-accent, var(--c-accent, #5b7cfa));
-                transform: translateY(-1px);
-                box-shadow: 0 4px 14px rgba(0,0,0,.35);
-            }
-            .ag-mode-card.active {
-                border-color: var(--card-accent, var(--c-accent));
-                background: color-mix(in srgb, var(--card-accent, var(--c-accent)) 14%, var(--c-surface-2));
-                box-shadow: 0 0 0 1px color-mix(in srgb, var(--card-accent) 35%, transparent);
-            }
-            .ag-mode-card--soon {
-                cursor: default; opacity: .48;
-            }
-            .ag-mode-card--soon::after {
-                content: 'Pronto';
-                position: absolute; bottom: 4px; right: 6px;
-                font-family: var(--ag-font-display, monospace);
-                font-size: 7px; letter-spacing: .08em; text-transform: uppercase;
-                color: var(--c-text-dim, #5a5f7a);
-            }
-            .ag-mode-card__emoji { font-size: 22px; line-height: 1; margin-bottom: 4px; }
-            .ag-mode-card__label {
-                font-family: var(--ag-font-display, monospace);
-                font-size: 8px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-                color: var(--c-text, #e2e4ed); margin-bottom: 2px;
-            }
-            .ag-mode-card__desc {
-                font-size: 9px; color: var(--c-text-dim, #5a5f7a);
-                line-height: 1.35; display: none;
-            }
-            /* Show desc only on current active card */
-            .ag-mode-card.active .ag-mode-card__desc { display: block; }
-
-            /* ── Reset + utilidades ─────────────────────────────────────── */
-            .ag-session-actions {
-                display: flex; flex-direction: column; gap: var(--s-1, 8px);
-                margin-top: auto; padding-top: var(--s-2, 16px);
-                border-top: 1px solid var(--c-border, #252830);
-            }
+            .ag-mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+            .ag-mode-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 68px; box-sizing: border-box;
+                padding: 6px 2px; border: 1px solid transparent; border-radius: 10px; background: var(--c-surface-2); color: var(--c-text-dim);
+                font-size: 12px; cursor: pointer; }
+            .ag-mode-card:hover { background: var(--c-hover); color: var(--c-text); }
+            .ag-mode-card.active { border-color: var(--c-accent); color: var(--c-text); }
+            .ag-mode-card--wide { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 6px 14px; text-decoration: none; min-height: 56px; }
+            .ag-mode-card--wide b { display: block; color: var(--c-text); font-weight: 600; }
+            .ag-mode-card--soon { opacity: .45; cursor: default; }
+            .ag-mode-card__emoji { font-size: 22px; line-height: 1; }
+            #play-mode-desc { margin: 12px 0 20px; }
+            .ag-session-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+            .ag-session-actions a { display: flex; align-items: center; justify-content: center; text-decoration: none; }
         `;
         document.head.appendChild(s);
     }
@@ -91,55 +49,61 @@ class PlayPanels {
     _createDOM() {
         if (document.getElementById('play-left-panel') || document.getElementById('play-right-panel')) return;
 
-        // ── Panel izquierdo — lista de mapas ─────────────────────────────
-        this.leftPanel = document.createElement('div');
-        this.leftPanel.id = 'play-left-panel';
-        this.leftPanel.className = 'ag-shell-panel ag-module-side ag-module-side-left';
-        this.leftPanel.innerHTML = `<h3 class="ag-shell-header">Maps</h3>`;
-        document.body.appendChild(this.leftPanel);
+        // Un solo cajón: qué juego, en qué mapa. Cerrado, la escena es todo.
+        const drawer = document.createElement('div');
+        drawer.id = 'play-drawer';
+        drawer.className = 'ag-shell-panel';
+        document.body.appendChild(drawer);
 
-        // Only visible on phones (studio.css). Picking a mode or map closes the panels.
-        const toggle = document.createElement('button');
-        toggle.id = 'play-panels-toggle';
-        const setOpen = (open) => {
-            document.body.classList.toggle('play-panels-open', open);
-            toggle.textContent = open ? '✕' : '☰';
-            toggle.setAttribute('aria-label', open ? 'Cerrar paneles' : 'Mapas y modos');
-            toggle.setAttribute('aria-expanded', String(open));
-        };
-        setOpen(false);
-        toggle.addEventListener('click', () => setOpen(!document.body.classList.contains('play-panels-open')));
-        window.addEventListener('antigravity-game-change', () => setOpen(false));
-        document.body.appendChild(toggle);
-
-        // ── Panel derecho — selector de modo + acciones ───────────────────
         this.rightPanel = document.createElement('div');
         this.rightPanel.id = 'play-right-panel';
-        this.rightPanel.className = 'ag-shell-panel ag-module-side ag-module-side-right';
-        this.rightPanel.style.display = 'flex';
-        this.rightPanel.style.flexDirection = 'column';
-        this.rightPanel.innerHTML = `<h3 class="ag-shell-header">Modo de Juego</h3>`;
-
-        // Grid de tarjetas de modo
+        this.rightPanel.innerHTML = `<h3 class="ag-shell-header">Game</h3>`;
         this._modeGrid = document.createElement('div');
         this._modeGrid.className = 'ag-mode-grid';
         this._buildModeCards();
         this.rightPanel.appendChild(this._modeGrid);
+        this._modeDesc = document.createElement('div');
+        this._modeDesc.id = 'play-mode-desc';
+        this._modeDesc.className = 'ag-panel-note';
+        this.rightPanel.appendChild(this._modeDesc);
+        drawer.appendChild(this.rightPanel);
 
-        // Acciones de sesión
+        this.leftPanel = document.createElement('div');
+        this.leftPanel.id = 'play-left-panel';
+        this.leftPanel.innerHTML = `<h3 class="ag-shell-header">Maps</h3>`;
+        drawer.appendChild(this.leftPanel);
+
         const actions = document.createElement('div');
         actions.className = 'ag-session-actions';
-
         const resetBtn = document.createElement('button');
         resetBtn.className = 'std-btn';
-        resetBtn.textContent = '↺ Reiniciar';
-        resetBtn.onclick = () => this._resetObjectives();
+        resetBtn.textContent = 'Restart';
+        resetBtn.onclick = () => { this._resetObjectives(); this.setOpen(false); };
         actions.appendChild(resetBtn);
+        this._editLink = document.createElement('a');
+        this._editLink.className = 'std-btn';
+        this._editLink.href = 'map_studio.html';
+        this._editLink.textContent = 'Edit this map';
+        actions.appendChild(this._editLink);
+        drawer.appendChild(actions);
 
-        this.rightPanel.appendChild(actions);
-        document.body.appendChild(this.rightPanel);
+        this._toggle = document.createElement('button');
+        this._toggle.id = 'play-panels-toggle';
+        this._toggle.className = 'ag-pill';
+        this._toggle.title = 'Change game';
+        this._toggle.addEventListener('click', () => { this.setOpen(!document.body.classList.contains('play-panels-open')); this._toggle.blur(); });
+        document.body.appendChild(this._toggle);
+        this.setOpen(false);
 
+        this.leftPanel.addEventListener('click', (e) => { if (e.target.closest('.ms-item')) this.setOpen(false); });
+        document.addEventListener('pointerdown', (e) => { if (e.target.tagName === 'CANVAS') this.setOpen(false); });
+        window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.setOpen(false); });
         window.addEventListener('antigravity-game-change', () => this.update());
+    }
+
+    setOpen(open) {
+        document.body.classList.toggle('play-panels-open', open);
+        this._toggle.setAttribute('aria-expanded', String(open));
     }
 
     _buildModeCards() {
@@ -154,7 +118,7 @@ class PlayPanels {
         modes.forEach((def) => {
             const isAvailable = typeof def.factory === 'function';
             const isActive    = def.id === current;
-            const card = document.createElement('div');
+            const card = document.createElement('button');
             card.className = 'ag-mode-card' +
                 (isActive    ? ' active'          : '') +
                 (!isAvailable ? ' ag-mode-card--soon' : '');
@@ -163,17 +127,29 @@ class PlayPanels {
             card.innerHTML = `
                 <div class="ag-mode-card__emoji">${def.emoji || '🎮'}</div>
                 <div class="ag-mode-card__label">${def.label || def.id}</div>
-                <div class="ag-mode-card__desc">${def.description || ''}</div>
             `;
             if (isAvailable) {
                 card.onclick = () => this._switchMode(def.id);
             }
             this._modeGrid.appendChild(card);
         });
+        // The scene creator sits with the games, on a page of its own.
+        const scenes = document.createElement('a');
+        scenes.className = 'ag-mode-card ag-mode-card--wide';
+        scenes.href = 'scene_studio.html';
+        scenes.innerHTML = '<div class="ag-mode-card__emoji">🎬</div><div><b>Scene creator</b><span>Direct mannequins, shots and video</span></div>';
+        this._modeGrid.appendChild(scenes);
     }
 
     update() {
         const mode = (typeof CONFIG !== 'undefined' && CONFIG.gameMode) ? CONFIG.gameMode : 'WALKER';
+        const def = (typeof GameRegistry !== 'undefined') ? GameRegistry.getAll().find((d) => d.id === mode) : null;
+        if (def) {
+            this._toggle.innerHTML = `${def.emoji} <span>${def.label}</span> <span aria-hidden="true">▾</span>`;
+            this._modeDesc.textContent = def.description || '';
+        }
+        const hasMaps = mode === 'WALKER' || mode === 'DRIFT';
+        this.leftPanel.style.display = this._editLink.style.display = hasMaps ? '' : 'none';
         // Actualizar estado activo de las tarjetas
         if (this._modeGrid) {
             this._modeGrid.querySelectorAll('.ag-mode-card').forEach((card) => {

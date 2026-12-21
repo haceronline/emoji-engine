@@ -156,7 +156,8 @@ class WalkerGame extends Game {
                         this._actionTimer -= dt;
                         targetState = this._actionState;
                     } else if (this.input.getDance && this.input.getDance()) {
-                        targetState = 'DANCE';
+                        const emote = CONFIG.settings && CONFIG.settings.emote;
+                        targetState = this.character.animator.clips[emote] ? emote : 'DANCE';
                     }
                 }
 
@@ -397,13 +398,13 @@ class WalkerGame extends Game {
         fill('#c8f5ff');
         textAlign(LEFT, TOP);
         textSize(13);
-        text('Objectives', 10, 10);
+        text(AGI18n.t('Objectives'), 10, 10);
 
         const done = this.objectiveStatus.completed || 0;
         const line = `${done}/${total} reached`;
         fill(this.objectiveStatus.done ? '#77ff99' : '#ffffff');
         textSize(12);
-        text(line, 10, 34);
+        text(AGI18n.t(line), 10, 34);
         pop();
     }
 
@@ -416,7 +417,7 @@ class WalkerGame extends Game {
         textAlign(CENTER, TOP);
         textSize(12);
         const label = this._interiorState.active ? 'Press E to exit interior' : 'Press E to enter interior';
-        text(label, 0, -height / 2 + 18);
+        text(AGI18n.t(label), 0, -height / 2 + 18);
         pop();
     }
 

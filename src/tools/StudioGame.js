@@ -73,25 +73,19 @@ class StudioGame extends Game {
         // Simpler: methods in Game classes to drawOnlyCharacter?
 
         if (this.showEnvironment === false) {
-            background(30);
-
             // Character-focused studios (MOVES) draw the character at the ORIGIN,
-            // not at the inner game's playerPosition. The inner game's camera was
-            // already pointed at its faraway spawn point during update(), which
-            // would frame empty space. Re-aim our own orbit camera at the origin
-            // so the character is centered — and so the Studio gizmo/raycaster
-            // (which read game.camera) match the camera that's actually applied.
-            if (this.camera && typeof this.camera.update === 'function') {
-                this.camera.update(createVector(0, 0, 0), createVector(0, 0));
-            }
-
-            // Lighting needs to be here if we skip game.draw()
-            ambientLight(180);
-            directionalLight(255, 255, 255, 0.5, 0.8, -0.5);
+            // with our own camera: the inner game's one follows its spawn point.
+            const middle = OrbitCamera.characterRenderHeight(CONFIG) * 0.5;
+            const delta = this.sharedInput ? this.sharedInput.getMouseDelta() : createVector(0, 0);
+            this.camera.phi = Math.max(this.camera.phi, 1.6);
+            this.camera.update(createVector(0, 82 - middle, 0), delta);
+            AGStage.lens();
+            AGStage.begin();
 
             if (this.character && this.character.display) this.character.display();
             // For drift car
             if (this.character && this.character.draw) this.character.draw();
+            AGStage.end();
         } else {
             this.currentGame.draw();
         }

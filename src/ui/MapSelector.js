@@ -44,40 +44,15 @@ class MapSelector {
         const style = document.createElement('style');
         style.id = 'map-selector-css';
         style.textContent = `
-            #ag-map-selector { margin-top: var(--s-1, 8px); }
-            #ag-map-selector .ms-head {
-                font-family: var(--ag-font-display, monospace);
-                font-size: 9px; font-weight: 700; letter-spacing: .1em;
-                color: var(--c-text-dim, #5a5f7a); margin: 0 0 var(--s-1, 8px) 0; text-transform: uppercase;
-            }
-            #ag-map-selector .ms-item {
-                display: flex; align-items: center; gap: var(--s-1, 8px);
-                padding: 8px; margin-bottom: 4px; cursor: pointer;
-                background: var(--c-surface-2, #1c1e27);
-                border: 1px solid var(--c-border, #252830);
-                border-radius: var(--radius, 6px);
-                color: var(--c-text, #e2e4ed); font-size: 12px;
-                transition: border-color .12s, background .12s;
-            }
-            #ag-map-selector .ms-item:hover { border-color: var(--c-text-dim, #5a5f7a); }
-            #ag-map-selector .ms-item.active {
-                border-color: var(--c-accent, #5b7cfa);
-                background: color-mix(in srgb, var(--c-accent, #5b7cfa) 8%, transparent);
-            }
-            #ag-map-selector .ms-emoji { font-size: 16px; flex: 0 0 auto; }
+            #ag-map-selector .ms-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; margin: 0 -4px 2px; border-radius: 10px; cursor: pointer; }
+            #ag-map-selector .ms-item:hover { background: var(--c-surface-2); }
+            #ag-map-selector .ms-item.active { background: #ffffff1f; }
+            #ag-map-selector .ms-emoji { font-size: 20px; }
             #ag-map-selector .ms-body { flex: 1; min-width: 0; }
-            #ag-map-selector .ms-name {
-                font-size: 12px; font-weight: 600; color: var(--c-text, #e2e4ed);
-                display: flex; align-items: center; gap: 6px;
-            }
-            #ag-map-selector .ms-desc {
-                font-size: 10px; color: var(--c-text-dim, #5a5f7a); margin-top: 2px;
-                overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-            }
-            #ag-map-selector .ms-check { color: #6dffa6; font-size: 11px; }
-            #ag-map-selector .ms-empty {
-                font-size: 11px; color: var(--c-text-dim, #5a5f7a); font-style: italic;
-            }
+            #ag-map-selector .ms-name { font-size: 13px; font-weight: 500; }
+            #ag-map-selector .ms-desc { margin-top: 1px; font-size: 12px; line-height: 1.4; color: var(--c-text-dim); }
+            #ag-map-selector .ms-check { color: var(--c-ok); }
+            #ag-map-selector .ms-empty { font-size: 13px; color: var(--c-text-dim); }
         `;
         document.head.appendChild(style);
     }
@@ -112,27 +87,10 @@ class MapSelector {
         const assets = this._assetsMap();
         const opts = { OFFSET_X: -1280, OFFSET_Z: -1280, CELL_SIZE: 160, mode: preset.mode };
 
-        // Base-layer tiles (floor/wall) first so functional tiles override cleanly.
-        const baseLayer = new Set(['floor', 'wall']);
-        const ordered = [...preset.cells].sort((a, b) =>
-            (baseLayer.has(a.type) ? 0 : 1) - (baseLayer.has(b.type) ? 0 : 1));
-
-        const props = [];
-        let i = 0;
-        ordered.forEach((c) => {
-            const cell = {
-                id: `ms_${preset.id}_${i++}`,
-                type: c.type,
-                x: c.x, y: c.y,
-                w: c.w || 1, h: c.h || 1, rot: c.rot || 0,
-                collisionType: (typeof GridAuthoringCatalog !== 'undefined' && GridAuthoringCatalog.defaultCollisionType)
-                    ? GridAuthoringCatalog.defaultCollisionType(c.type)
-                    : undefined
-            };
-            const prop = GridTilePropFactory.build(cell, assets, opts);
-            if (prop) props.push(prop); // null → asset missing, skipped gracefully
-        });
-        return props;
+        const cells = MapPresets.toCells(preset).map((c, i) => ({
+            ...c, id: `ms_${preset.id}_${i}`, collisionType: GridAuthoringCatalog.defaultCollisionType(c.type)
+        }));
+        return GridTilePropFactory.buildAll(cells, assets, opts);
     }
 
     applyPreset(preset) {
@@ -148,7 +106,7 @@ class MapSelector {
             MapService.setActiveMapId(preset.mode, preset.id);
         }
         this.render();
-        this._toast(`${preset.emoji || '🗺️'} ${preset.name} loaded`);
+        this._toast(`${preset.name} loaded`);
     }
 
     _autoSeedIfEmpty() {
@@ -171,7 +129,7 @@ class MapSelector {
         if (!presets.length) {
             const e = document.createElement('div');
             e.className = 'ms-empty';
-            e.innerText = `No prebuilt maps for ${mode}.`;
+            e.innerText = 'This mode builds its own levels.';
             this.host.appendChild(e);
             return;
         }
@@ -184,7 +142,7 @@ class MapSelector {
             row.innerHTML = `
                 <span class="ms-emoji">${preset.emoji || '🗺️'}</span>
                 <div class="ms-body">
-                    <div class="ms-name">${preset.name} ${done ? '<span class="ms-check">✓</span>' : ''}</div>
+                    <div class="ms-name"><span>${preset.name}</span> ${done ? '<span class="ms-check">✓</span>' : ''}</div>
                     <div class="ms-desc">${preset.description || ''}</div>
                 </div>
             `;
@@ -194,22 +152,18 @@ class MapSelector {
     }
 
     _toast(msg) {
-        // Reuse the HUD save-toast styling for a quick confirmation.
-        let t = document.getElementById('ag-map-toast');
+        let t = document.getElementById('ag-toast');
         if (!t) {
             t = document.createElement('div');
-            t.id = 'ag-map-toast';
-            t.style.cssText = `position:fixed;left:50%;top:64px;transform:translateX(-50%);
-                z-index:1100;background:var(--c-surface,#161820);border:1px solid var(--c-border,#252830);
-                color:var(--c-text,#e2e4ed);padding:7px 16px;border-radius:var(--radius,6px);
-                font-size:11px;font-weight:600;font-family:var(--ag-font,sans-serif);
-                pointer-events:none;opacity:0;transition:opacity .2s;`;
+            t.id = 'ag-toast';
+            t.className = 'ag-toast';
+            t.setAttribute('role', 'status');
             document.body.appendChild(t);
         }
         t.textContent = msg;
-        t.style.opacity = '1';
+        t.classList.add('show');
         clearTimeout(this._toastTimer);
-        this._toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 1500);
+        this._toastTimer = setTimeout(() => t.classList.remove('show'), 1500);
     }
 
     dispose() {

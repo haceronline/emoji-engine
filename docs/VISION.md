@@ -13,7 +13,7 @@ ProceduralEngine is a **browser-native, p5.js-rooted 3D engine** designed around
 | **MODELS** | Build assets from primitives & procedural prefabs | A registry of reusable 3D models |
 | **MOVES**  | Author animation clips on a rigged skeleton          | Reusable motion clips |
 | **MAPS**   | Paint 2D grids that become 3D worlds with collision  | Playable level data |
-| **CUSTOMS**| Tune procedural variation (DNA) & global style       | Per-asset variant ranges |
+| **ME**     | Tune procedural variation (DNA) & global style       | Per-asset variant ranges |
 | **PLAY**   | Run the experience in WALKER or DRIFT context        | The actual game loop |
 
 Every studio writes into the same data spine (`AssetRegistry`, `MapService`, `Contracts`). That spine is the engine.
@@ -92,7 +92,7 @@ A returning creator can:
 
 - Build a 10-asset library + a playable map in one sitting
 - Switch between WALKER and DRIFT contexts with the same assets
-- Tune asset DNA ranges in CUSTOMS and see crowds of variant instances
+- Tune asset DNA ranges in ME and see crowds of variant instances
 
 A contributor can:
 

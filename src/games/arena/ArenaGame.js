@@ -30,7 +30,7 @@ class ArenaGame extends Game {
         this._hitFlash     = 0;
         this._won          = false;
 
-        // ── Oleadas ────────────────────────────────────────────────────
+        // ── Waves ────────────────────────────────────────────────────
         this._wave         = 0;
         this._waveInterval = 12;  // seg entre oleadas (la dificultad escala con el tiempo)
         this._waveClock    = 0;   // tiempo acumulado desde la última oleada
@@ -84,7 +84,7 @@ class ArenaGame extends Game {
         this._spawnNextWave();
     }
 
-    // ── Oleadas ──────────────────────────────────────────────────────────
+    // ── Waves ──────────────────────────────────────────────────────────
     _spawnNextWave() {
         this._wave++;
         const count = 2 + this._wave * 2;
@@ -317,17 +317,17 @@ class ArenaGame extends Game {
         if (document.getElementById('arena-hud')) return;
         const hud = document.createElement('div');
         hud.id = 'arena-hud';
-        hud.style.cssText = `position:absolute;top:58px;right:310px;
+        hud.style.cssText = `position:absolute;top:var(--ag-hud-top);right:16px;
             background:rgba(14,15,17,.88);border:1px solid var(--c-border,#252830);
             border-radius:var(--radius,6px);backdrop-filter:blur(10px);
             padding:8px 14px;pointer-events:none;z-index:860;
             font-family:var(--ag-font-display,monospace);min-width:110px;`;
         hud.innerHTML = `
-            <div style="font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#e05555;margin-bottom:4px;">VIDAS</div>
+            <div style="font-size:12px;color:#e05555;margin-bottom:4px;">Lives</div>
             <div id="arena-lives" style="font-size:18px;font-weight:700;color:var(--c-text);">❤️❤️❤️</div>
-            <div id="arena-wave" style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-text-dim);margin-top:6px;">Oleada 0</div>
-            <div id="arena-timer" style="font-size:9px;letter-spacing:.08em;color:var(--c-text-dim);margin-top:2px;">00:00</div>
-            <div id="arena-boost" style="font-size:9px;color:#6dffa6;margin-top:4px;display:none;"></div>
+            <div id="arena-wave" style="font-size:12px;color:var(--c-text-dim);margin-top:6px;">Wave 0</div>
+            <div id="arena-timer" style="font-size:12px;color:var(--c-text-dim);margin-top:2px;">00:00</div>
+            <div id="arena-boost" style="font-size:12px;color:#6dffa6;margin-top:4px;display:none;"></div>
         `;
         document.body.appendChild(hud);
     }
@@ -338,14 +338,14 @@ class ArenaGame extends Game {
         const tel = document.getElementById('arena-timer');
         const bel = document.getElementById('arena-boost');
         if (lel) lel.textContent = '❤️'.repeat(Math.max(0,this.lives)) + '🖤'.repeat(Math.max(0,this._maxLives-this.lives));
-        if (wel) wel.textContent = `Oleada ${this._wave}`;
+        if (wel) wel.textContent = `Wave ${this._wave}`;
         if (tel) {
             const remain = Math.max(0, this._surviveTimer - this._elapsed);
             const m = Math.floor(remain/60), s = Math.floor(remain%60);
             tel.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
         }
         if (bel) {
-            const b = this._speedBoost > 0 ? '⚡ Velocidad' : (this._repelActive > 0 ? '🔴 Repel' : '');
+            const b = this._speedBoost > 0 ? '⚡ Speed boost' : (this._repelActive > 0 ? '🔴 Repel' : '');
             bel.textContent = b; bel.style.display = b ? 'block' : 'none';
         }
     }

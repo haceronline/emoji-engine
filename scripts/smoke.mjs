@@ -494,6 +494,30 @@ async function main() {
   );
 
   results.push(
+    await runPage(context, 'scenes', `${base}/scene_studio.html`, [
+      async (page) => ({
+        name: 'scene-init',
+        ok: await page.evaluate(() => sceneStudio.scene.people.length > 0 && sceneStudio.scene.shots.length > 0)
+      }),
+      async (page) => ({
+        name: 'scene-templates-use-known-models',
+        ok: await page.evaluate(() => SceneTemplates.list.every((t) =>
+          t.objects.every((o) => sceneStudio.models[o.model]) &&
+          t.people.every((p) => Object.values(p.takes).every((k) => Mannequin.MOVES[k.move]))))
+      }),
+      async (page) => ({
+        name: 'scene-add-person-and-shot',
+        ok: await page.evaluate(() => {
+          const s = sceneStudio.scene, people = s.people.length, shots = s.shots.length;
+          sceneStudio.addPerson('mannequin');
+          sceneStudio.addShot();
+          return s.people.length === people + 1 && s.shots.length === shots + 1;
+        })
+      })
+    ])
+  );
+
+  results.push(
     await runPage(context, 'maps', `${base}/map_studio.html`, [
       async (page) => ({
         name: 'map-init',
@@ -597,7 +621,7 @@ async function main() {
         ok: await page.evaluate(() => {
           // Full authoring kit: collectible + npc joined the minimal set when
           // presets/games started using them (gems, guards, plaza NPCs).
-          const expected = ['select', 'floor', 'wall', 'spawn', 'objective', 'collectible', 'npc', 'interior_door', 'erase'];
+          const expected = ['select', 'floor', 'grass', 'sand', 'wood', 'road', 'water', 'wall', 'spawn', 'objective', 'collectible', 'npc', 'interior_door', 'erase'];
           const list = (window.gridEditor && window.gridEditor.authoringCatalog) || [];
           const ids = list.map((x) => x.id);
           if (ids.length !== expected.length) return false;

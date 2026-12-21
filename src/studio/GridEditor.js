@@ -87,139 +87,51 @@ class GridEditor {
     }
 
     initUI() {
-        // Create centered work area (between side columns), not a popup.
         this.container = document.createElement('div');
         this.container.id = 'map-grid-editor';
         this.container.className = 'ag-shell-panel';
-        Object.assign(this.container.style, {
-            position: 'absolute',
-            top: '50px',
-            left: '300px',
-            right: '300px',
-            bottom: '10px',
-            display: 'none',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            alignItems: 'center',
-            background: 'rgba(10, 15, 20, 0.92)',
-            zIndex: '1000',
-            borderRadius: '6px',
-            overflow: 'hidden',
-            padding: '12px'
-        });
+        this.container.style.display = 'none';
         document.body.appendChild(this.container);
 
-        const title = document.createElement('h3');
-        title.className = 'ag-shell-header';
-        title.innerText = 'TILE GRID';
-        title.style.marginBottom = '10px';
-        this.container.appendChild(title);
-
-        const quickBar = document.createElement('div');
-        Object.assign(quickBar.style, {
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '10px',
-            gap: '8px',
-            flexWrap: 'wrap'
+        const seg = (attribute, options, pick) => {
+            const el = document.createElement('div');
+            el.className = 'ag-seg';
+            options.forEach(([id, label]) => {
+                const btn = document.createElement('button');
+                btn.innerText = label;
+                btn.dataset[attribute] = String(id);
+                btn.onclick = () => pick(id);
+                el.appendChild(btn);
+            });
+            return el;
+        };
+        const bar = document.createElement('div');
+        bar.className = 'map-bar';
+        this._brushModeButtons = seg('brushMode', [['PAINT', 'Paint'], ['RECT', 'Rectangle'], ['LINE', 'Line']], (id) => {
+            this.brushMode = id;
+            this._updateBrushModeButtons();
         });
-
-        const hint = document.createElement('div');
-        hint.innerText = 'Click/drag to paint. Right-click drag to erase.';
-        hint.style.fontSize = '11px';
-        hint.style.color = '#9fb2c8';
-        quickBar.appendChild(hint);
-
-        const brushWrap = document.createElement('div');
-        brushWrap.style.display = 'flex';
-        brushWrap.style.gap = '4px';
-        [1, 2, 4].forEach((size) => {
-            const btn = document.createElement('button');
-            btn.innerText = `${size}x${size}`;
-            btn.className = 'std-btn';
-            btn.onclick = () => {
-                this.brushSize = size;
-                this._updateBrushButtons();
-            };
-            btn.dataset.brushSize = String(size);
-            brushWrap.appendChild(btn);
+        this._brushButtons = seg('brushSize', [[1, '1'], [2, '2'], [4, '4']], (size) => {
+            this.brushSize = size;
+            this._updateBrushButtons();
         });
-        this._brushButtons = brushWrap;
-        quickBar.appendChild(brushWrap);
-
-        const modeWrap = document.createElement('div');
-        modeWrap.style.display = 'flex';
-        modeWrap.style.gap = '4px';
-        [
-            { id: 'PAINT', label: 'Paint' },
-            { id: 'RECT', label: 'Rect' },
-            { id: 'LINE', label: 'Line' }
-        ].forEach((mode) => {
-            const btn = document.createElement('button');
-            btn.innerText = mode.label;
-            btn.className = 'std-btn';
-            btn.dataset.brushMode = mode.id;
-            btn.onclick = () => {
-                this.brushMode = mode.id;
-                this._updateBrushModeButtons();
-            };
-            modeWrap.appendChild(btn);
-        });
-        this._brushModeButtons = modeWrap;
-        quickBar.appendChild(modeWrap);
-        this.container.appendChild(quickBar);
+        bar.append(this._brushModeButtons, this._brushButtons);
+        this.container.appendChild(bar);
         this._updateBrushButtons();
         this._updateBrushModeButtons();
 
-        // Grid Container — wrapped so we can frame it with cardinal labels.
-        // Orientation matches GridTilePropFactory: row 0 → −Z (North, top),
-        // col 0 → −X (West, left). This gives the user a stable spatial
-        // reference, which the engine is acutely sensitive to (wall facing).
-        let size = Math.max(420, Math.min(window.innerWidth - 740, window.innerHeight - 160));
-
+        // Row 0 is −Z (far side of the 3D view), column 0 is −X (left).
         const gridWrap = document.createElement('div');
-        Object.assign(gridWrap.style, {
-            position: 'relative',
-            width: `${size}px`, height: `${size}px`,
-            margin: '22px auto'   // room for N/S labels above & below
-        });
+        gridWrap.style.cssText = 'width:100%;aspect-ratio:1;flex:none;';
 
         this.gridEl = document.createElement('div');
         Object.assign(this.gridEl.style, {
             display: 'grid',
             gridTemplateColumns: `repeat(${this.gridSize}, 1fr)`,
             gridTemplateRows: `repeat(${this.gridSize}, 1fr)`,
-            gap: '1px',
-            width: '100%', height: '100%',
-            background: '#111',
-            border: '2px solid #333',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.5)'
+            gap: '3px', width: '100%', height: '100%'
         });
         gridWrap.appendChild(this.gridEl);
-
-        // ── Cardinal labels (N/E/S/W) framing the grid ───────────────────
-        const mkLabel = (text, sub, pos) => {
-            const el = document.createElement('div');
-            el.innerHTML = `<span style="font-weight:700">${text}</span>` +
-                           `<span style="opacity:.5;margin-left:4px;font-size:9px">${sub}</span>`;
-            Object.assign(el.style, {
-                position: 'absolute',
-                color: '#6f7891',
-                font: '600 11px/1 var(--ag-font-display, monospace)',
-                letterSpacing: '.14em',
-                pointerEvents: 'none',
-                userSelect: 'none',
-                whiteSpace: 'nowrap'
-            }, pos);
-            gridWrap.appendChild(el);
-        };
-        mkLabel('N', '−Z', { top: '-18px',  left: '50%', transform: 'translateX(-50%)' });
-        mkLabel('S', '+Z', { bottom: '-18px', left: '50%', transform: 'translateX(-50%)' });
-        mkLabel('W', '−X', { left: '-16px',  top: '50%', transform: 'translate(-100%,-50%)' });
-        mkLabel('E', '+X', { right: '-16px', top: '50%', transform: 'translate(100%,-50%)' });
-
         this.container.appendChild(gridWrap);
 
         this.renderGrid();
@@ -234,82 +146,59 @@ class GridEditor {
     createPalette(parent) {
         parent.innerHTML = '';
         this.toolList = document.createElement('div');
-        this.toolList.style.width = '100%';
-        this.toolList.style.display = 'flex';
-        this.toolList.style.flexDirection = 'column';
-        this.toolList.style.gap = '6px';
         parent.appendChild(this.toolList);
         this.rebuildPalette();
     }
 
     createActions(parent) {
         parent.innerHTML = '';
-        const wrap = document.createElement('div');
-        wrap.style.display = 'flex';
-        wrap.style.flexDirection = 'column';
-        wrap.style.gap = '4px';
-
-        const sectionLabel = (text) => {
-            const el = document.createElement('div');
-            el.innerText = text;
-            Object.assign(el.style, {
-                fontSize: '10px', color: '#556', letterSpacing: '0.08em',
-                padding: '8px 2px 2px', textTransform: 'uppercase', userSelect: 'none'
-            });
-            wrap.appendChild(el);
-        };
-
-        const btn = (label, hint, onClick, danger = false) => {
+        const btn = (host, label, hint, onClick) => {
             const b = document.createElement('button');
-            b.className = 'std-btn';
-            b.innerHTML = hint
-                ? `${label} <span style="color:#445;font-size:10px;float:right">${hint}</span>`
-                : label;
-            Object.assign(b.style, {
-                width: '100%', padding: '7px 8px', textAlign: 'left',
-                ...(danger ? { color: '#f77', borderColor: '#633' } : {})
-            });
+            b.className = 'std-btn std-btn-quiet';
+            b.innerText = label;
+            if (hint) b.title = hint;
             b.onclick = onClick;
-            wrap.appendChild(b);
+            host.appendChild(b);
             return b;
         };
+        const row = document.createElement('div');
+        row.className = 'map-bar';
+        btn(row, 'Undo', 'Ctrl+Z', () => this.undo());
+        btn(row, 'Redo', 'Shift+Ctrl+Z', () => this.redo());
+        parent.appendChild(row);
 
-        // History
-        sectionLabel('History');
-        btn('Undo', 'Ctrl+Z', () => this.undo());
-        btn('Redo', 'Shift+Z', () => this.redo());
+        // Only useful with a tile selected
+        this.selectionBar = document.createElement('div');
+        this.selectionBar.className = 'map-bar';
+        btn(this.selectionBar, 'Rotate', 'R', () => this.rotateSelectedObject());
+        btn(this.selectionBar, 'Delete', '', () => this.deleteSelectedObject());
+        this.collisionSelect = document.createElement('select');
+        this.collisionSelect.className = 'ag-select';
+        this.collisionSelect.innerHTML = '<option value="none">Pass through</option><option value="block">Solid</option><option value="trigger">Trigger</option>';
+        this.collisionSelect.onchange = (e) => this.setSelectedCollisionType(e.target.value);
+        this.selectionBar.appendChild(this.collisionSelect);
+        parent.appendChild(this.selectionBar);
 
-        // Selection
-        sectionLabel('Selection');
-        btn('Rotate', 'R', () => this.rotateSelectedObject());
-        btn('Delete', 'Del', () => this.deleteSelectedObject(), true);
+        this.gridHint = document.createElement('div');
+        this.gridHint.className = 'ag-panel-note';
+        parent.appendChild(this.gridHint);
+        this._updateSelectionUI();
+    }
 
-        // Collision
-        sectionLabel('Collision (selected)');
-        btn('None', '', () => this.setSelectedCollisionType('none'));
-        btn('Block', '', () => this.setSelectedCollisionType('block'));
-        btn('Trigger', '', () => this.setSelectedCollisionType('trigger'));
-
-        // Generate
-        sectionLabel('Generate');
-        btn('Create City', '', () => this.generateCity());
-        btn('Clear All', '', () => this.clearGrid(), true);
-
-        parent.appendChild(wrap);
+    _updateSelectionUI() {
+        if (!this.selectionBar) return;
+        const cell = this.selectedObjectId === null ? null : this.grid.flat().find((c) => c && c.id === this.selectedObjectId);
+        this.selectionBar.style.display = cell ? '' : 'none';
+        this.gridHint.style.display = cell ? 'none' : '';
+        this.gridHint.innerText = this.selectedTool === 'select'
+            ? 'Choose a tile to rotate it, delete it or change its collision.'
+            : 'Click or drag to paint. Right-click erases.';
+        if (cell) this.collisionSelect.value = cell.collisionType || 'none';
     }
 
     updatePaletteUI(palette) {
-        Array.from(palette.children).forEach(btn => {
-            if (btn.dataset.id === this.selectedTool) {
-                btn.style.background = '#00f3ff';
-                btn.style.color = '#000';
-                btn.style.boxShadow = '0 0 10px #00f3ff';
-            } else if (btn.dataset.id) {
-                btn.style.background = '#333';
-                btn.style.color = '#fff';
-                btn.style.boxShadow = 'none';
-            }
-        });
+        palette.querySelectorAll('.map-tool').forEach((btn) => btn.classList.toggle('active', btn.dataset.id === this.selectedTool));
+        this._updateSelectionUI();
     }
 
     rebuildPalette() {
@@ -317,7 +206,7 @@ class GridEditor {
         this.toolList.innerHTML = '';
 
         // --- STRUCTURE: hardcoded primitives ---
-        this._addPaletteSection('STRUCTURE');
+        this._addPaletteSection('Basics');
         this.authoringCatalog.forEach((tool) => {
             this._addPaletteBtn(tool.id, tool.icon, tool.name);
         });
@@ -342,7 +231,7 @@ class GridEditor {
                 PrefabLibrary.categories().forEach((c) => {
                     const items = buckets[c.id];
                     if (!items || !items.length) return;
-                    this._addPaletteSection(`${c.emoji}  ${c.label}`);
+                    this._addPaletteSection(c.label);
                     items.forEach((asset) => this._addPaletteBtn(asset.id, asset.emoji || '📦', asset.name || asset.id));
                     delete buckets[c.id];
                 });
@@ -350,19 +239,19 @@ class GridEditor {
                 Object.keys(buckets).forEach((catId) => {
                     const items = buckets[catId];
                     if (!items || !items.length) return;
-                    this._addPaletteSection('🧩  Personalizados');
+                    this._addPaletteSection('Your own');
                     items.forEach((asset) => this._addPaletteBtn(asset.id, asset.emoji || '📦', asset.name || asset.id));
                 });
             } else {
-                this._addPaletteSection('ASSETS');
+                this._addPaletteSection('Models');
                 this.assetCatalog.forEach((asset) => {
                     this._addPaletteBtn(asset.id, asset.emoji || '📦', asset.name || asset.id);
                 });
             }
         } else {
             const hint = document.createElement('div');
-            hint.innerHTML = `<small style="color:#556">No assets yet — build models in <strong style="color:#9ecbff">MODELS</strong>.</small>`;
-            Object.assign(hint.style, { padding: '8px 4px', fontSize: '11px', marginTop: '4px', display: 'block' });
+            hint.className = 'ag-panel-note';
+            hint.innerText = 'No models yet. Build some in MODELS.';
             this.toolList.appendChild(hint);
         }
 
@@ -376,29 +265,25 @@ class GridEditor {
 
     _addPaletteSection(label) {
         const header = document.createElement('div');
+        header.className = 'map-section';
         header.innerText = label;
-        Object.assign(header.style, {
-            fontSize: '10px', color: '#556', letterSpacing: '0.08em',
-            padding: '8px 4px 2px', textTransform: 'uppercase', userSelect: 'none'
-        });
-        this.toolList.appendChild(header);
+        this._paletteGroup = document.createElement('div');
+        this._paletteGroup.className = 'map-tools';
+        this.toolList.append(header, this._paletteGroup);
     }
 
     _addPaletteBtn(id, icon, name) {
-        const btn = document.createElement('div');
-        btn.innerHTML = `<span style="margin-right:10px">${icon}</span>${name}`;
-        Object.assign(btn.style, {
-            padding: '10px 12px', background: '#2a2a35', color: '#ccc',
-            cursor: 'pointer', border: '1px solid #333', borderRadius: '4px',
-            fontSize: '13px', fontFamily: 'sans-serif', transition: '0.15s',
-            display: 'flex', alignItems: 'center'
-        });
+        const btn = document.createElement('button');
+        btn.className = 'map-tool';
+        btn.innerHTML = `<span>${icon}</span>`;
+        btn.append(String(name).replace(/_1$/, ''));
         btn.dataset.id = id;
         btn.onclick = () => {
             this.selectedTool = id;
+            if (id !== 'select' && this.selectedObjectId !== null) { this.selectedObjectId = null; this.renderGrid(); }
             this.updatePaletteUI(this.toolList);
         };
-        this.toolList.appendChild(btn);
+        this._paletteGroup.appendChild(btn);
     }
 
     toggle(show) {
@@ -432,6 +317,19 @@ class GridEditor {
         let w = size, h = size;
 
         if (x + w > this.gridSize || y + h > this.gridSize) return;
+        // Painting ground goes under what is there; a thing goes on top of ground.
+        if (GridAuthoringCatalog.GROUNDS[tool]) {
+            for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+                const old = this.grid[yy][xx];
+                if (old && !GridAuthoringCatalog.GROUNDS[old.type]) {
+                    if (old.ground !== tool) { old.ground = tool; changed = true; }
+                } else if (!old || old.type !== tool) {
+                    this.placeObject(xx, yy, tool, 1, 1, 0, false);
+                    changed = true;
+                }
+            }
+            return changed;
+        }
         if (this.isColliding(x, y, w, h)) return false; // Occupied
 
         this.placeObject(x, y, tool, w, h, this.currentRotation, false);
@@ -441,22 +339,26 @@ class GridEditor {
     isColliding(tx, ty, w, h) {
         for (let y = ty; y < ty + h; y++) {
             for (let x = tx; x < tx + w; x++) {
-                if (this.grid[y][x] !== null) return true;
+                const cell = this.grid[y][x];
+                if (cell && !GridAuthoringCatalog.GROUNDS[cell.type]) return true;
             }
         }
         return false;
     }
 
-    placeObject(x, y, type, w, h, rot = 0, sync = true) {
+    placeObject(x, y, type, w, h, rot = 0, sync = true, ground = null) {
         const id = `obj_${Date.now()}_${Math.floor(Math.random() * 1000000)}`;
         if (type === 'spawn') {
             this._deleteByType('spawn');
         }
+        const under = this.grid[y][x];
+        if (!GridAuthoringCatalog.GROUNDS[type] && under) ground = ground || (GridAuthoringCatalog.GROUNDS[under.type] ? under.type : under.ground);
         // Store Ref in all cells
         const obj = {
             type, id, x, y, w, h, rot,
             collisionType: GridAuthoringCatalog.defaultCollisionType(type)
         };
+        if (ground) obj.ground = ground;
         for (let iy = y; iy < y + h; iy++) {
             for (let ix = x; ix < x + w; ix++) {
                 this.grid[iy][ix] = obj;
@@ -485,6 +387,7 @@ class GridEditor {
             for (let ix = 0; ix < this.gridSize; ix++) {
                 if (this.grid[iy][ix] && this.grid[iy][ix].id === obj.id) {
                     this.grid[iy][ix] = null;
+                    if (obj.ground) this.placeObject(ix, iy, obj.ground, 1, 1, 0, false);
                 }
             }
         }
@@ -503,39 +406,55 @@ class GridEditor {
         this._pushHistory();
     }
 
+    // Streets every few squares, buildings and life in between. Always playable.
     generateCity() {
-        // Procedural City Generation
-        this.clearGrid();
-        if (this.assetCatalog.length === 0) return;
-        for (let y = 0; y < this.gridSize; y++) {
-            for (let x = 0; x < this.gridSize; x++) {
-                if (this.grid[y][x]) continue;
-                if (Math.random() < 0.08) {
-                    const asset = this.assetCatalog[Math.floor(Math.random() * this.assetCatalog.length)];
-                    this.placeObject(x, y, asset.id, 1, 1);
-                }
-            }
+        const pick = (list) => list[Math.floor(Math.random() * list.length)];
+        const streets = pick([[2, 5], [1, 4], [1, 5], [2, 6], [3, 6]]), avenues = pick([[2, 5], [1, 4], [1, 6], [3, 6]]);
+        const cells = [];
+        const road = [];
+        for (let y = 0; y < this.gridSize; y++) for (let x = 0; x < this.gridSize; x++) {
+            if (streets.includes(y) || avenues.includes(x)) { road.push([x, y]); cells.push({ type: 'road', x, y }); continue; }
+            const green = Math.random() < 0.35;
+            const model = pick(green ? ['Tree', 'Tree', 'Bush', 'Birch', 'Bench', 'Flower', null] : ['Bldg', 'Bldg', 'Bldg', 'Kiosk', 'StreetLamp', 'Vending', 'Mailbox', null]);
+            cells.push({ type: green ? 'grass' : 'floor', x, y });
+            if (model) cells.push({ type: `${model}_1`, x, y, rot: avenues.includes(x + 1) ? 1 : avenues.includes(x - 1) ? 3 : streets.includes(y - 1) ? 2 : 0 });
         }
+        const first = road.slice().sort((a, b) => (b[0] + b[1]) - (a[0] + a[1]))[0];
+        // Nothing tall right behind the start, where the camera sits.
+        cells.forEach((c) => { if (c.type === 'Bldg_1' && Math.abs(c.x - first[0]) <= 1 && c.y > first[1]) c.type = 'Bush_1'; });
+        cells.push({ type: 'spawn', x: first[0], y: first[1] }, { type: 'objective', x: road[0][0], y: road[0][1] });
+        [0.3, 0.5, 0.7].forEach((t) => { const [x, y] = road[Math.floor(road.length * t)]; cells.push({ type: 'collectible', x, y }); });
+        this.applyPreset({ cells });
+    }
 
+    /** Replace the grid with a preset (or any { cells }). */
+    applyPreset(preset) {
+        this.grid = this._createEmptyGrid();
+        this.selectedObjectId = null;
+        MapPresets.toCells(preset).forEach((c) => {
+            if (c.x + c.w <= this.gridSize && c.y + c.h <= this.gridSize) this.placeObject(c.x, c.y, c.type, c.w, c.h, c.rot, false, c.ground);
+        });
         this.renderGrid();
         this.syncToGame();
+        this._pushHistory();
     }
 
     renderGrid() {
         this.gridEl.innerHTML = '';
-        const cellSizePx = this.gridEl.clientWidth / this.gridSize;
+        this._selectedCell = null;
+        this._updateSelectionUI();
 
         for (let y = 0; y < this.gridSize; y++) {
             for (let x = 0; x < this.gridSize; x++) {
                 const cell = document.createElement('div');
                 Object.assign(cell.style, {
-                    background: '#222', border: '1px solid #333', cursor: 'pointer',
-                    display: 'flex', justifyContent: 'center', alignItems: 'center', fontSize: '10px'
+                    background: 'var(--c-surface-2)', borderRadius: '6px', cursor: 'pointer', userSelect: 'none',
+                    display: 'flex', justifyContent: 'center', alignItems: 'center', fontSize: '24px'
                 });
 
                 // Interaction
-                cell.onmouseover = () => cell.style.background = '#333';
-                cell.onmouseout = () => cell.style.background = '#222';
+                cell.onmouseover = () => { cell.style.boxShadow = 'inset 0 0 0 2px var(--c-text-dim)'; };
+                cell.onmouseout = () => { cell.style.boxShadow = this._selectedCell === cell ? 'inset 0 0 0 2px var(--c-accent)' : ''; };
                 cell.oncontextmenu = (e) => e.preventDefault();
                 cell.onmousedown = (e) => {
                     e.preventDefault();
@@ -553,35 +472,23 @@ class GridEditor {
                     this.handleCellClick(x, y, forcedTool);
                 };
 
-                // Player Marker (Center: 8,8)
-                const center = Math.floor(this.gridSize / 2);
-                if (x === center && y === center) {
-                    let player = document.createElement('div');
-                    player.innerText = '👤';
-                    Object.assign(player.style, {
-                        position: 'absolute', pointerEvents: 'none', fontSize: '12px',
-                        filter: 'drop-shadow(0 0 5px white)', zIndex: '100'
-                    });
-                    cell.appendChild(player);
-                }
-
                 const obj = this.grid[y][x];
                 if (obj) {
-                    cell.style.background = '#333';
+                    cell.style.background = this._cellColor(GridAuthoringCatalog.GROUNDS[obj.type] || obj.type === 'wall' ? obj.type : obj.ground);
                     if (obj.x === x && obj.y === y) {
-                        cell.innerText = GridAuthoringCatalog.getEmoji(obj.type, this.assets);
+                        // Floor and wall read as colour; everything else as its icon.
+                        if (obj.type !== 'wall' && !GridAuthoringCatalog.GROUNDS[obj.type]) cell.innerText = GridAuthoringCatalog.getEmoji(obj.type, this.assets);
                         cell.style.transform = `rotate(${(obj.rot || 0) * 90}deg)`;
                         if (this.selectedObjectId !== null && obj.id === this.selectedObjectId) {
-                            cell.style.border = '2px solid #ffd966';
-                            cell.style.boxShadow = '0 0 0 2px rgba(255, 217, 102, 0.35) inset';
+                            this._selectedCell = cell;
+                            cell.style.boxShadow = 'inset 0 0 0 2px var(--c-accent)';
                         }
 
                         // Span Logic via CSS Grid
                         if (obj.w > 1 || obj.h > 1) {
                             cell.style.gridColumn = `${x + 1} / span ${obj.w}`;
                             cell.style.gridRow = `${y + 1} / span ${obj.h}`;
-                            cell.style.border = '2px solid #00f3ff';
-                            cell.style.fontSize = '20px'; // Larger emoji for Car
+                            cell.style.fontSize = '40px';
                             cell.style.zIndex = '10';
                         }
                     } else if (obj.w === 1 && obj.h === 1) {
@@ -596,12 +503,17 @@ class GridEditor {
         }
     }
 
+    _cellColor(type) {
+        if (type === 'wall') return '#dccfb6';
+        return GridAuthoringCatalog.GROUNDS[type] || '#46536a';
+    }
+
     // --- Sync & Persistence ---
 
     syncToGame() {
         if (!this.game) return;
 
-        const props        = [];
+        const cells        = [];
         const processedIds = new Set();
         const factoryOpts  = {
             OFFSET_X:  this.OFFSET_X,
@@ -615,18 +527,17 @@ class GridEditor {
                 const cell = this.grid[y][x];
                 if (!cell || processedIds.has(cell.id)) continue;
                 processedIds.add(cell.id);
-                const prop = GridTilePropFactory.build(cell, this.assets, factoryOpts);
-                if (prop) props.push(prop);
+                cells.push(cell);
             }
         }
+        const props = GridTilePropFactory.buildAll(cells, this.assets, factoryOpts);
 
         if (this.game.updateMap) this.game.updateMap(props);
         else if (this.game.updateMapData) this.game.updateMapData(props);
-        if (typeof MapService !== 'undefined') {
-            MapService.save(factoryOpts.mode, props);
+        if (!this._borrowed) {
+            if (typeof MapService !== 'undefined') MapService.save(factoryOpts.mode, props);
+            this.saveState();
         }
-
-        this.saveState();
         if (typeof this.onGridChanged === 'function') this.onGridChanged(props);
     }
 
@@ -661,6 +572,13 @@ class GridEditor {
             } catch (e) {
                 console.error("Grid load failed", e);
             }
+        } else if (typeof MapPresets !== 'undefined') {
+            // First visit: open the map being played, never an empty square.
+            const mode = (this.game && this.game.activeContext) || 'WALKER';
+            const id = typeof MapService !== 'undefined' ? MapService.activeMapId(mode) : null;
+            this._borrowed = true;   // not the user's until they change something
+            this.applyPreset(MapPresets.getById(id) || MapPresets.getByMode(mode)[0]);
+            this._borrowed = false;
         }
     }
 
@@ -740,25 +658,12 @@ class GridEditor {
 
     _updateBrushButtons() {
         if (!this._brushButtons) return;
-        const children = this._brushButtons.querySelectorAll('button[data-brush-size]');
-        children.forEach((btn) => {
-            const size = Number(btn.dataset.brushSize || '1');
-            const active = size === this.brushSize;
-            btn.style.background = active ? '#00f3ff' : '#333';
-            btn.style.color = active ? '#000' : '#ddd';
-            btn.style.borderColor = active ? '#00f3ff' : '#444';
-        });
+        this._brushButtons.querySelectorAll('button').forEach((b) => b.classList.toggle('active', Number(b.dataset.brushSize) === this.brushSize));
     }
 
     _updateBrushModeButtons() {
         if (!this._brushModeButtons) return;
-        const children = this._brushModeButtons.querySelectorAll('button[data-brush-mode]');
-        children.forEach((btn) => {
-            const active = btn.dataset.brushMode === this.brushMode;
-            btn.style.background = active ? '#8bffb5' : '#333';
-            btn.style.color = active ? '#03150a' : '#ddd';
-            btn.style.borderColor = active ? '#8bffb5' : '#444';
-        });
+        this._brushModeButtons.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.brushMode === this.brushMode));
     }
 
     rotateSelectedObject() {
@@ -779,21 +684,10 @@ class GridEditor {
 
     deleteSelectedObject() {
         if (this.selectedObjectId === null) return;
-        let removed = false;
-        for (let y = 0; y < this.gridSize; y++) {
-            for (let x = 0; x < this.gridSize; x++) {
-                const obj = this.grid[y][x];
-                if (obj && obj.id === this.selectedObjectId) {
-                    this.grid[y][x] = null;
-                    removed = true;
-                }
-            }
-        }
-        if (!removed) return;
+        const obj = this.grid.flat().find((c) => c && c.id === this.selectedObjectId);
+        if (!obj) return;
         this.selectedObjectId = null;
-        this.renderGrid();
-        this.syncToGame();
-        this._pushHistory();
+        this.deleteObject(obj.x, obj.y);
     }
 
     setSelectedCollisionType(type) {

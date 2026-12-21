@@ -36,7 +36,7 @@ class TimeAttack {
         this._startMs = performance.now();
         this._running = true;
         this.root.classList.add('show');
-        this._btn.textContent = '⏹ Parar';
+        this._btn.textContent = '⏹ Stop';
         this._tick();
     }
 
@@ -92,7 +92,7 @@ class TimeAttack {
 
         // Mostrar resultado breve (3.5 seg)
         this._resultEl.innerHTML = isNew
-            ? `⭐ Nuevo récord: <b>${this._fmt(t)}</b>`
+            ? `⭐ New record: <b>${this._fmt(t)}</b>`
             : `⏱ ${this._fmt(t)} &nbsp;·&nbsp; Récord: ${this._fmt(prev)}`;
         this._resultEl.style.opacity = '1';
         clearTimeout(this._hideTimer);

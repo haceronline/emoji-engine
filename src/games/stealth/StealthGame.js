@@ -292,7 +292,7 @@ class StealthGame extends Game {
             font-family:var(--ag-font-display,monospace);
         `;
         hud.innerHTML = `
-            <div id="stealth-state" style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+            <div id="stealth-state" style="font-size:12px;
                 color:#6dffa6;transition:color .2s;">SAFE</div>
             <div style="width:120px;height:4px;background:rgba(255,255,255,.12);border-radius:2px;">
                 <div id="stealth-bar" style="height:100%;width:0%;border-radius:2px;

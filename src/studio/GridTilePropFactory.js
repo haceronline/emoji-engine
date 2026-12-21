@@ -47,74 +47,63 @@ const GridTilePropFactory = (() => {
             AGContracts.assertMapInstance(mapInstance, 'GridTilePropFactory.build');
         }
 
-        // ── FLOOR ──────────────────────────────────────────────────────────────
-        if (cell.type === 'floor') {
-            // Cool slate floor with an inset top tile → reads as a paved plaza.
-            const FLOOR_BASE = '#36435e';
-            const FLOOR_TOP  = '#3f5074';
+        // ── GROUND ─────────────────────────────────────────────────────────────
+        if (GridAuthoringCatalog.GROUNDS[cell.type]) {
+            const W = cell.w * CELL_SIZE, D = cell.h * CELL_SIZE;
+            const top = GridAuthoringCatalog.GROUNDS[cell.type];
+            const water = cell.type === 'water';
+            const slab = (color, w, d, h, y, x = 0, z = 0) => ({
+                id: `${cell.id}_${prop.children.length}`, type: 'Shape', params: { shape: 'round', w, h, d, r: 0.5 },
+                pos: { x, y, z }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, color
+            });
             prop.type        = 'Group';
             prop.assetId     = '__floor__';
             prop.emoji       = '🟦';
             prop.displayName = 'Floor';
-            prop.color       = FLOOR_BASE;
+            prop.color       = top;
             prop.rot         = { x: 0, y: 0, z: 0 };
-            prop.scale       = { x: cell.w * 3.2, y: 0.16, z: cell.h * 3.2 };
+            prop.scale       = { x: 1, y: 1, z: 1 };
             prop.metadata    = { noDNA: true };
-            prop.children    = [
-                {
-                    id: `${cell.id}_mesh`, type: 'Cube',
-                    pos: { x: 0, y: 0, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 },
-                    color: FLOOR_BASE
-                },
-                // Inset paver — a slightly smaller, lighter slab on top for a
-                // tiled, beveled look without extra geometry cost.
-                {
-                    id: `${cell.id}_top`, type: 'Cube',
-                    pos: { x: 0, y: -6, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.94, y: 0.55, z: 0.94 },
-                    color: FLOOR_TOP
-                }
-            ];
+            prop.children    = [];
+            prop.children.push(slab(top, W, D, 5, water ? 1 : -0.5));
+            // Joints between slabs, or boards
+            if (cell.type === 'floor') {
+                for (let i = 1; i < cell.w * 2; i++) prop.children.push(slab('#6a7282', 2.5, D, 1, -3, i * CELL_SIZE / 2 - W / 2));
+                for (let i = 1; i < cell.h * 2; i++) prop.children.push(slab('#6a7282', W, 2.5, 1, -3, 0, i * CELL_SIZE / 2 - D / 2));
+            } else if (cell.type === 'wood') {
+                for (let i = 0; i < cell.h * 4; i++) prop.children.push(slab('#916741', W, 2, 1, -3, 0, i * CELL_SIZE / 4 - D / 2 + 20));
+            }
+            (cell.dashes || []).forEach(([x, z, along]) => prop.children.push(slab('#d9d3bd', along ? 50 : 5, along ? 5 : 50, 1, -3, x * CELL_SIZE - W / 2 + 80, z * CELL_SIZE - D / 2 + 80)));
             prop.collision = {
-                type: 'none',
-                aabb: { offset: { x: 0, y: 0, z: 0 }, halfExtents: { x: (CELL_SIZE * cell.w) / 2, y: 5, z: (CELL_SIZE * cell.h) / 2 } }
+                type: water ? 'block' : 'none',
+                aabb: { offset: { x: 0, y: 0, z: 0 }, halfExtents: { x: W / 2, y: 3, z: D / 2 } }
             };
 
         // ── WALL ───────────────────────────────────────────────────────────────
         } else if (cell.type === 'wall') {
-            const wallRotated    = ((cell.rot || 0) % 2 === 1);
-            const WALL_THICK_SCALE = 0.22;
-            const WALL_THICK_HALF  = 11;
-            // Warm sandstone wall + a darker capstone band along the top, so the
-            // golden key light makes walls glow against the cool floor.
-            const WALL_BASE = '#b9a17e';
-            const WALL_CAP  = '#7d6b50';
+            // `from`/`to` are set by buildAll() so that corners and ends meet.
+            const upright = (cell.rot || 0) % 2 === 1;
+            const from = cell.from !== undefined ? cell.from : -80, to = cell.to !== undefined ? cell.to : 80;
+            const long = (to - from) + (cell.w - 1) * CELL_SIZE, mid = (from + to) / 2;
+            const block = (n, color, w, h, d, y) => ({
+                id: `${cell.id}_${n}`, type: 'Shape', params: { shape: 'round', w, h, d, r: 2 },
+                pos: { x: 0, y: -y - h / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, color
+            });
             prop.type        = 'Group';
             prop.assetId     = '__wall__';
             prop.emoji       = '🧱';
             prop.displayName = 'Wall';
-            prop.color       = WALL_BASE;
-            prop.scale       = { x: cell.w * 3.2, y: 5.5, z: WALL_THICK_SCALE };
+            prop.color       = '#dccfb6';
+            prop.rot         = { x: 0, y: upright ? Math.PI / 2 : 0, z: 0 };
+            prop.scale       = { x: 1, y: 1, z: 1 };
+            if (upright) prop.pos.z += mid; else prop.pos.x += mid;
             prop.metadata    = { noDNA: true };
-            prop.children    = [
-                {
-                    id: `${cell.id}_mesh`, type: 'Cube',
-                    pos: { x: 0, y: 0, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 },
-                    color: WALL_BASE
-                },
-                // Capstone — thin darker band at the top edge of the wall.
-                {
-                    id: `${cell.id}_cap`, type: 'Cube',
-                    pos: { x: 0, y: -27, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1.04, y: 0.12, z: 1.5 },
-                    color: WALL_CAP
-                }
-            ];
+            prop.children    = [block('mesh', '#dccfb6', long, 132, 22, 0), block('cap', '#a08c6d', long + 6, 9, 30, 130), block('foot', '#b7a786', long + 2, 12, 26, 0)];
             prop.collision = {
                 type: cell.collisionType || 'block',
                 aabb: {
                     offset: { x: 0, y: 0, z: 0 },
-                    halfExtents: wallRotated
-                        ? { x: WALL_THICK_HALF, y: CELL_SIZE / 1.6, z: (CELL_SIZE * cell.w) / 2 }
-                        : { x: (CELL_SIZE * cell.w) / 2, y: CELL_SIZE / 1.6, z: WALL_THICK_HALF }
+                    halfExtents: upright ? { x: 13, y: 100, z: long / 2 } : { x: long / 2, y: 100, z: 13 }
                 }
             };
 
@@ -225,19 +214,28 @@ const GridTilePropFactory = (() => {
             prop.assetId     = asset.id;
             if (asset.model.color) prop.color = asset.model.color;
 
+            // Bigger footprint, bigger model; never wider than its squares.
+            const size = AGShapes.size(asset.model);
+            const turned = (cell.rot || 0) % 2 === 1;
+            const wide = turned ? size.d : size.w, deep = turned ? size.w : size.d;
+            const k = Math.min(Math.min(cell.w, cell.h) * 1.15, (CELL_SIZE * cell.w + 6) / (wide || 1), (CELL_SIZE * cell.h + 6) / (deep || 1));
+            const fit = cell.w === 1 && cell.h === 1 ? Math.min(1, k) : k;
+            const base = asset.model.scale || { x: 1, y: 1, z: 1 };
             prop.rot.y = (cell.rot || 0) * (Math.PI / 2);
-            prop.scale = { x: cell.w * 1.0, y: 1.0, z: cell.h * 1.0 };
+            prop.scale = { x: fit * (base.x || 1), y: fit * (base.y || 1), z: fit * (base.z || 1) };
+            // Only plants and rocks vary in turn and size; a railing must line up.
+            const cat = (asset.tags || []).includes('cat:nature');
+            if (!cat) prop.metadata = { noDNA: true };
 
-            const colType = cell.collisionType || 'none';
+            // A tree stops you at its trunk, not at its leaves.
+            const name = String(asset.id).split('_')[0];
+            const slim = { Tree: 18, Pine: 26, Birch: 14, Palm: 16, StreetLamp: 14, Sign: 10, TrafficLight: 14, FloorLamp: 16, Cactus: 26 }[name];
             prop.collision = {
-                type: colType,
+                type: cell.collisionType || 'none',
+                thin: !!slim || size.h * fit < 130 || Math.min(wide, deep) * fit < 60,   // the camera ignores it
                 aabb: {
                     offset: { x: 0, y: 0, z: 0 },
-                    halfExtents: {
-                        x: (CELL_SIZE * cell.w) / 2,
-                        y: CELL_SIZE / 2,
-                        z: (CELL_SIZE * cell.h) / 2
-                    }
+                    halfExtents: { x: slim || Math.max(8, wide * fit / 2 - 4), y: size.h * fit, z: slim || Math.max(8, deep * fit / 2 - 4) }
                 }
             };
         }
@@ -245,7 +243,60 @@ const GridTilePropFactory = (() => {
         return prop;
     }
 
-    return { build };
+    /**
+     * Convert every cell of a map. Knows the neighbours, so walls join at the
+     * corners, roads get their dashes and equal ground becomes one big slab.
+     */
+    function buildAll(cells, assets, opts = {}) {
+        const GROUNDS = GridAuthoringCatalog.GROUNDS;
+        const at = {}, ground = {}, props = [];
+        cells.forEach((c) => {
+            for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) {
+                at[`${x}_${y}`] = c.type;
+                const g = GROUNDS[c.type] ? c.type : c.ground;
+                if (g) ground[`${x}_${y}`] = g;
+            }
+        });
+        const push = (cell) => { const p = build(cell, assets, opts); if (p) props.push(p); };
+
+        // Ground: grow each rectangle right, then down.
+        const taken = new Set();
+        const keys = Object.keys(ground).map((k) => k.split('_').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+        keys.forEach(([x, y]) => {
+            if (taken.has(`${x}_${y}`)) return;
+            const type = ground[`${x}_${y}`];
+            const same = (i, j) => ground[`${i}_${j}`] === type && !taken.has(`${i}_${j}`) && (type !== 'water' || solidWater(i, j) === solidWater(x, y));
+            let w = 1, h = 1;
+            while (same(x + w, y)) w++;
+            while (Array.from({ length: w }, (_, i) => same(x + i, y + h)).every(Boolean)) h++;
+            const dashes = [];
+            for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+                taken.add(`${x + i}_${y + j}`);
+                if (type !== 'road') continue;
+                const r = (dx, dy) => ground[`${x + i + dx}_${y + j + dy}`] === 'road';
+                const across = r(-1, 0) || r(1, 0), along = r(0, -1) || r(0, 1);
+                if (across !== along) dashes.push([i, j, across]);
+            }
+            const p = build({ id: `ground_${x}_${y}`, type, x, y, w, h, rot: 0, dashes }, assets, opts);
+            if (type === 'water' && !solidWater(x, y)) p.collision.type = 'none';   // under a bridge
+            props.push(p);
+        });
+        function solidWater(x, y) { return at[`${x}_${y}`] === 'water'; }
+
+        cells.forEach((c) => {
+            if (GROUNDS[c.type]) return;
+            if (c.type !== 'wall' || c.w > 1 || c.h > 1) { push(c); return; }
+            const wall = (dx, dy) => ['wall', 'interior_door'].includes(at[`${c.x + dx}_${c.y + dy}`]);
+            const W = wall(-1, 0), E = wall(1, 0), N = wall(0, -1), S = wall(0, 1);
+            const flat = W || E || (!N && !S && (c.rot || 0) % 2 === 0), up = N || S || (!W && !E && (c.rot || 0) % 2 === 1);
+            const both = flat && up;
+            if (flat) push({ ...c, rot: 0, from: both && !W ? -11 : -80, to: both && !E ? 11 : 80 });
+            if (up) push({ ...c, id: both ? `${c.id}_v` : c.id, rot: 1, from: both && !N ? -11 : -80, to: both && !S ? 11 : 80 });
+        });
+        return props;
+    }
+
+    return { build, buildAll };
 })();
 
 if (typeof window !== 'undefined') window.GridTilePropFactory = GridTilePropFactory;

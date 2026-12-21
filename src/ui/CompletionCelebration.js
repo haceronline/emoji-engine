@@ -51,7 +51,7 @@ class CompletionCelebration {
             #ag-celebrate .cc-emoji { font-size: 44px; line-height: 1; }
             #ag-celebrate .cc-title {
                 font-family: var(--ag-font-display, monospace);
-                font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+                font-size: 13px; font-weight: 700; 
                 margin: var(--s-2, 16px) 0 var(--s-1, 8px);
                 color: var(--c-text, #e2e4ed);
             }
@@ -66,7 +66,7 @@ class CompletionCelebration {
             #ag-celebrate .cc-stat b { font-size: 24px; font-weight: 700; color: var(--c-text, #e2e4ed); font-variant-numeric: tabular-nums; }
             #ag-celebrate .cc-stat span {
                 font-family: var(--ag-font-display, monospace);
-                font-size: 9px; letter-spacing: .1em; color: var(--c-text-dim, #5a5f7a); text-transform: uppercase;
+                font-size: 12px; color: var(--c-text-dim);
             }
             #ag-celebrate .cc-actions { display: flex; gap: var(--s-1, 8px); }
             #ag-celebrate .cc-btn {

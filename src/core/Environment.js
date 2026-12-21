@@ -33,7 +33,7 @@ class Environment {
                 this.obstacles = data.map((obj) => this._normalizeObstacle(obj));
                 this._rebuildBuckets();
                 console.log("Environment: Loaded User Map.");
-            } else if (this.mode === 'DRIFT') {
+            } else if (this.mode === 'DRIFT' && typeof MapPresets === 'undefined') {
                 // First-run: seed a default drift circuit so the player has
                 // something to drive around immediately.
                 const defaults = this._buildDefaultDriftTrack();
@@ -468,6 +468,9 @@ class Environment {
         ellipse(0, 0, 3200, 3200, 48);
         pop();
 
+        // The guide grid is for empty worlds; a map brings its own ground.
+        if (this._propObstacles.some((o) => o.assetId === '__floor__')) { pop(); return; }
+
         // ── Grid lines that fade toward the edge (drawn as discrete strokes
         //    whose alpha drops with distance from centre). ──
         rotateX(PI / 2);
@@ -535,8 +538,8 @@ class Environment {
             noStroke();
             fill(gem.color || '#ffd24a');
             // Octahedron-ish gem: two cones base-to-base.
-            push(); rotateX(0); cone(22, 26, 6, 1); pop();
-            push(); rotateX(PI); cone(22, 26, 6, 1); pop();
+            push(); translate(0, 13, 0); cone(22, 26, 6, 1); pop();
+            push(); translate(0, -7, 0); rotateX(PI); cone(22, 14, 6, 1); pop();
             // Soft glow ring under it.
             pop();
             push();

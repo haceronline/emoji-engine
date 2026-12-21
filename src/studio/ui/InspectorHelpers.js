@@ -7,8 +7,8 @@ const InspectorHelpers = (() => {
 
     function sectionHeader(container, text) {
         const h = document.createElement('div');
-        h.innerText = text.toUpperCase();
-        h.style.cssText = 'color:#777;font-size:10px;margin-top:14px;margin-bottom:4px;font-weight:bold;letter-spacing:.5px;';
+        h.innerText = text;
+        h.style.cssText = 'color:var(--c-text-dim);font-size:12px;margin-top:16px;margin-bottom:6px;';
         container.appendChild(h);
         return h;
     }
@@ -19,7 +19,7 @@ const InspectorHelpers = (() => {
 
         const lbl = document.createElement('label');
         lbl.innerText = label;
-        lbl.style.cssText = 'font-size:11px;color:#aaa;';
+        lbl.style.cssText = 'font-size:11px;color:var(--c-text-dim);';
         row.appendChild(lbl);
 
         const inp = document.createElement('input');
@@ -44,7 +44,7 @@ const InspectorHelpers = (() => {
 
         const lbl = document.createElement('label');
         lbl.innerText = label;
-        lbl.style.cssText = 'font-size:11px;color:#aaa;';
+        lbl.style.cssText = 'font-size:11px;color:var(--c-text-dim);';
         row.appendChild(lbl);
 
         container.appendChild(row);
@@ -60,12 +60,12 @@ const InspectorHelpers = (() => {
 
         const lbl = document.createElement('span');
         lbl.innerText = label;
-        lbl.style.cssText = 'font-size:11px;color:#aaa;';
+        lbl.style.cssText = 'font-size:11px;color:var(--c-text-dim);';
         top.appendChild(lbl);
 
         const valDisp = document.createElement('span');
         valDisp.innerText = value;
-        valDisp.style.cssText = 'font-size:11px;color:#ddd;';
+        valDisp.style.cssText = 'font-size:11px;color:var(--c-text);';
         top.appendChild(valDisp);
         row.appendChild(top);
 

@@ -1,5 +1,5 @@
 // src/graphics/WorldLight.js
-// Lighting pipeline for PLAY: soft sun shadows, hemisphere ambient, a sky that
+// Lighting pipeline shared by PLAY and the studios (see Stage.js): soft sun shadows, hemisphere ambient, a sky that
 // matches the distance fog, and filmic tone mapping.
 //
 // How it stays cheap: nothing is drawn twice through p5. While p5 draws the
@@ -204,7 +204,7 @@ void main() {}`;
     let sky, flash, depth, vaoScreen, vaoDepth, shadowTex, shadowFbo;
     const shadowSize = 2048;
     let recording = false, uploaded = false, shadowReady = false, shadowsOn = true, enabled = true;
-    let casterCount = 0;
+    let casterCount = 0, fogDistance = 3000;
     const casters = [];               // pooled { id, m: Float32Array(16) }
     const invView = new Float32Array(16);
     const shadowMatrix = new Float32Array(16);
@@ -360,7 +360,7 @@ void main() {}`;
         setSky(u);
         gl.uniformMatrix4fv(u.uShadowMatrix, false, shadowMatrix);
         gl.uniform1f(u.uShadowOn, shadowsOn && shadowReady ? 1 : 0);
-        gl.uniform1f(u.uFogDistance, 3000);
+        gl.uniform1f(u.uFogDistance, fogDistance);
         gl.activeTexture(gl.TEXTURE0 + SHADOW_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, shadowTex);
         gl.activeTexture(gl.TEXTURE0);
@@ -459,6 +459,8 @@ void main() {}`;
             drawScreen();
         },
 
+        /** Distance at which things start melting into the sky. */
+        setFog(distance) { fogDistance = distance; },
         setShadows(on) { shadowsOn = !!on; if (!on) shadowReady = false; },
         /** false = hand lighting back to p5. The sky and fog colours stay in place. */
         setEnabled(on) { enabled = !!on; },

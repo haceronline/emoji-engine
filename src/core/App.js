@@ -134,7 +134,7 @@ class App {
             background(20);
             fill(255);
             textAlign(CENTER, CENTER);
-            text("Loading...", 0, 0);
+            text(AGI18n.t("Loading..."), 0, 0);
         }
     }
 }

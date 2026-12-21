@@ -47,7 +47,7 @@ class OrbitCamera {
         let nearest = 1;
         for (const o of occluders) {
             const c = o.collision;
-            if (!o.pos || !c || !c.aabb || (c.type !== 'block' && o.assetId !== '__floor__')) continue;
+            if (!o.pos || !c || !c.aabb || c.thin || (c.type !== 'block' && o.assetId !== '__floor__')) continue;
             const he = c.aabb.halfExtents;
             const off = c.aabb.offset || { x: 0, y: 0, z: 0 };
             let enter = 0, exit = nearest;
@@ -77,7 +77,8 @@ class OrbitCamera {
 
         let sensitivity = 0.005;
 
-        if (mouseIsPressed || document.pointerLockElement) {
+        const locked = typeof AGStage !== 'undefined' && AGStage.locked;   // dragging an object
+        if (!locked && (mouseIsPressed || document.pointerLockElement)) {
             this.theta -= mouseDelta.x * sensitivity;
             this.phi += mouseDelta.y * sensitivity;
         }

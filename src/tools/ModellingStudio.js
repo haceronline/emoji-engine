@@ -27,6 +27,9 @@ function setup() {
     try {
         // Initial Canvas
         createCanvas(windowWidth, windowHeight, WEBGL);
+        AGStage.setup(() => game && game.walker && game.walker.camera, {
+            panels: ['#studio-sidebar-left', '#studio-inspector', '#studio-topbar'], zoom: { min: 120, max: 1800 }
+        });
 
         // Config Setup (if needed)
         // updateAnatomyFromMeta(); 
@@ -68,6 +71,7 @@ function setup() {
 
         // Resizing logic
         updateCanvasSize();
+        AGStage.phoneSheets([['#studio-sidebar-left', 'Your models'], ['#studio-inspector', 'Properties']]);
     } catch (e) {
         showError(e);
     }
@@ -77,36 +81,16 @@ function draw() {
     try {
         if (!game || !modeller) return;
 
-        // Clear background
-        background(30);
+        const cam = game.walker.camera;
+        game.sharedInput.update();
+        cam.phi = Math.max(cam.phi, 1.6);
+        cam.update(createVector(0, 0, 0), game.sharedInput.getMouseDelta());
 
-        // Lighting (Required for 3D materials to show)
-        ambientLight(180);
-        directionalLight(255, 255, 255, 0.5, 0.8, -0.5);
-
-        // Game Update (mostly for Camera/Input)
-        // Game Update (mostly for Camera/Input)
-
-        // Shielding: Only allow camera movement if mouse is over Canvas AND not dragging a UI element
-        // We use document.elementFromPoint to be sure what is under the cursor
-        // IMPORTANT: elementFromPoint requires client coordinates (Viewport), so we use winMouseX/winMouseY
-        let elem = document.elementFromPoint(winMouseX, winMouseY);
-        let isCanvas = elem && (elem.tagName === 'CANVAS' || elem.id === 'defaultCanvas0');
-
-        // Check if we are dragging the canvas (started click on it)
-        if (!isCanvas && !window.isDraggingCanvas) {
-            // Hovering UI -> No camera drift
-            movedX = 0;
-            movedY = 0;
-        }
-
-        game.update();
-
-        // Modeller Update (Selection, Gizmo interactions if any)
+        AGStage.lens();
+        AGStage.begin();
         modeller.update();
-
-        // Draw Scene (Objects)
         modeller.draw();
+        AGStage.end();
 
     } catch (e) {
         showError(e);
@@ -114,33 +98,22 @@ function draw() {
     }
 }
 
-// Input Hooks (P5)
-function mousePressed() {
-    // Check if clicking on Canvas using Viewport coordinates
-    let elem = document.elementFromPoint(winMouseX, winMouseY);
-    if (elem && (elem.tagName === 'CANVAS' || elem.id === 'defaultCanvas0')) {
-        window.isDraggingCanvas = true;
-        if (modeller && typeof modeller.handleMousePressed === 'function') {
-            modeller.handleMousePressed(winMouseX, winMouseY);
-        }
-    } else {
-        window.isDraggingCanvas = false;
-    }
+// Input Hooks (P5). Moving an object, or using a panel, holds the camera still.
+function mousePressed(e) {
+    const onScene = e && e.target && e.target.tagName === 'CANVAS';
+    AGStage.locked = !onScene;
+    if (!onScene || !modeller) return;
+    modeller.handleMousePressed(mouseX, mouseY);
+    AGStage.locked = !!modeller.dragState.active;
 }
 
 function mouseDragged() {
-    if (window.isDraggingCanvas && modeller && typeof modeller.handleMouseDragged === 'function') {
-        modeller.handleMouseDragged(winMouseX, winMouseY, movedX, movedY);
-    }
-    // prevent default browser dragging of canvas image
-    return false;
+    if (modeller && AGStage.locked) modeller.handleMouseDragged(mouseX, mouseY, movedX, movedY);
 }
 
 function mouseReleased() {
-    window.isDraggingCanvas = false;
-    if (modeller && typeof modeller.handleMouseReleased === 'function') {
-        modeller.handleMouseReleased();
-    }
+    AGStage.locked = false;
+    if (modeller) modeller.handleMouseReleased();
 }
 
 function windowResized() {
@@ -148,23 +121,5 @@ function windowResized() {
 }
 
 function updateCanvasSize() {
-    if (typeof CONFIG !== 'undefined' && CONFIG.view && CONFIG.view.aspect) {
-        let mode = CONFIG.view.aspect;
-        if (mode === 'Square') {
-            resizeCanvas(600, 600);
-            if (game) game.camera.radius = 600;
-        } else if (mode === 'Vertical') {
-            resizeCanvas(400, 711);
-            if (game) game.camera.radius = 500;
-        } else if (mode === 'Horizontal') {
-            resizeCanvas(800, 450);
-            if (game) game.camera.radius = 800;
-        } else {
-            resizeCanvas(windowWidth, windowHeight);
-            if (game) game.camera.radius = 600;
-        }
-    } else {
-        resizeCanvas(windowWidth, windowHeight);
-        if (game) game.camera.radius = 600;
-    }
+    AGStage.resize();
 }

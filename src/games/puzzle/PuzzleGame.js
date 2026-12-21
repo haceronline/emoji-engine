@@ -277,15 +277,15 @@ class PuzzleGame extends Game {
         if (document.getElementById('puzzle-hud')) return;
         const hud = document.createElement('div');
         hud.id = 'puzzle-hud';
-        hud.style.cssText = `position:absolute;top:58px;right:310px;
+        hud.style.cssText = `position:absolute;top:var(--ag-hud-top);right:16px;
             background:rgba(14,15,17,.88);border:1px solid var(--c-border,#252830);
             border-radius:var(--radius,6px);backdrop-filter:blur(10px);
             padding:8px 14px;pointer-events:none;z-index:860;
             font-family:var(--ag-font-display,monospace);`;
         hud.innerHTML = `
-            <div style="font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--c-text-dim);">NIVEL <span id="puzzle-level">1</span> · CAJAS</div>
+            <div style="font-size:12px;color:var(--c-text-dim);">Level <span id="puzzle-level">1</span> · Boxes</div>
             <div id="puzzle-boxes" style="font-size:18px;font-weight:700;color:var(--c-text);font-variant-numeric:tabular-nums;">0/0</div>
-            <div style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-text-dim);margin-top:4px;">Pasos: <span id="puzzle-moves">0</span> · R = Reiniciar</div>
+            <div style="font-size:12px;color:var(--c-text-dim);margin-top:4px;">Steps: <span id="puzzle-moves">0</span> · R = Restart</div>
         `;
         document.body.appendChild(hud);
     }

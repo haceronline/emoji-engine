@@ -1,866 +1,187 @@
 // src/studio/PrefabLibrary.js
-// ─────────────────────────────────────────────────────────────────────────────
-//  All procedural prefab recipes for the Modeller.
+// The models every world starts with. One recipe per type, made of a few parts:
 //
-//  Each recipe(u) receives the human-scale factor and returns:
-//    { color: String, children: Array, pos?: {x,y,z} }
+//   B  bevelled box      C  cylinder / cone     L  turned profile
+//   S  ellipsoid         P  extruded outline    T  ring
+//   R  rock              F  foliage
 //
-//  Usage:
-//    PrefabLibrary.spawn('Tree', modeller);   // creates + selects in scene
-//    PrefabLibrary.types();                   // → list of type names
+// Units: a person is 160 tall; a map cell is 160 wide. y is the height of the
+// part's base above the ground (of its centre for S, T, R and F). Angles are in
+// degrees. Fronts look towards +z. Keep a model near 15 parts: maps draw dozens.
 //
-//  Separation from Modeller.js keeps generators out of the core editor loop
-//  and lets Modeller stay under the 800-LOC style budget.
-// ─────────────────────────────────────────────────────────────────────────────
+//   PrefabLibrary.spawn('Tree', modeller);   // creates + selects in scene
+//   PrefabLibrary.types();                   // list of type names
 
 const PrefabLibrary = (() => {
 
-    // ─────────────────────────────────────────────────────────────────
-    //  Shared scale factor (mirrors Modeller._getHumanScale)
-    // ─────────────────────────────────────────────────────────────────
-    const humanScale = () => {
-        if (typeof CONFIG !== 'undefined' && CONFIG.anatomy) {
-            const a = CONFIG.anatomy;
-            const h = (a.thighLength || 80) + (a.shinLength || 90) +
-                      (a.bellyHeight || 50) + (a.chestHeight || 50) +
-                      (a.neckHeight || 30) + ((a.headRadius || 30) * 2);
-            return Math.max(0.7, Math.min(1.6, h / 340));
-        }
-        return 1;
-    };
+    const INK = '#2f3138', STEEL = '#8d949e', WHITE = '#f2eee6', CREAM = '#e8dcc3', WOOD = '#b07c4f', BARK = '#7b5639',
+        RED = '#d24b41', ORANGE = '#e9863c', YELLOW = '#f2bd42', GREEN = '#6fa75f', PINE = '#3f7d58', TEAL = '#3f918d',
+        BLUE = '#4b7bc6', NAVY = '#34466c', PINK = '#e893a4', STONE = '#b3b0a7', SLATE = '#83827d', GLASS = '#a5d3e2', GLOW = '#ffedb8';
 
-    // ─────────────────────────────────────────────────────────────────
-    //  ARCHITECTURE / STRUCTURAL
-    // ─────────────────────────────────────────────────────────────────
-
-    const recipeRamp = (u) => ({
-        color: '#777777',
-        children: [
-            { type: 'Cube', id: 'Base',
-              pos: { x: 0, y: -32 * u, z: 0 },
-              rot: { x: -0.42, y: 0, z: 0 },
-              scale: { x: 3.2 * u, y: 0.45 * u, z: 6.2 * u },
-              color: '#666666' }
-        ]
+    const DEG = Math.PI / 180;
+    const part = (color, params, x, y, z, rot, scale) => ({
+        type: 'Shape', params, color,
+        pos: { x, y: -y, z },
+        rot: { x: (rot ? rot[0] : 0) * DEG, y: (rot ? rot[1] : 0) * DEG, z: (rot ? rot[2] : 0) * DEG },
+        scale: { x: scale ? scale[0] : 1, y: scale ? scale[1] : 1, z: scale ? scale[2] : 1 }
     });
+    const B = (c, w, h, d, x = 0, y = 0, z = 0, r = 3, rot) => part(c, { shape: 'round', w, h, d, r }, x, y + h / 2, z, rot);
+    const L = (c, p, x = 0, y = 0, z = 0, n = 20, smooth = false, rot) => part(c, { shape: 'lathe', p, n, smooth }, x, y + (p[0][1] + p[p.length - 1][1]) / 2, z, rot);
+    const C = (c, r0, r1, h, x = 0, y = 0, z = 0, n = 18, rot) => L(c, [[0, 0], [r0, 0], [r1, h], [0, h]], x, y, z, n, false, rot);
+    const P = (c, p, d, x = 0, y = 0, z = 0, rot) => part(c, { shape: 'prism', p, d }, x, y + Math.max(...p.map((q) => q[1])) / 2, z, rot);
+    const T = (c, r, t, x = 0, y = 0, z = 0, rot) => part(c, { shape: 'torus', r, t }, x, y, z, rot);
+    const S = (c, rx, ry, rz, x = 0, y = 0, z = 0, rot) => ({ ...part(c, { detailX: 20, detailY: 14 }, x, y, z, rot, [rx / 30, ry / 30, rz / 30]), type: 'Sphere' });
+    const R = (c, rx, ry, rz, x = 0, y = 0, z = 0, seed = 1, rot) => part(c, { shape: 'rock', seed }, x, y, z, rot, [rx, ry, rz]);
+    const F = (c, rx, ry, rz, x = 0, y = 0, z = 0, seed = 1) => part(c, { shape: 'leaf', seed }, x, y, z, null, [rx, ry, rz]);
 
-    const recipeCone = (u) => ({
-        color: '#ff8800',
-        children: [
-            { type: 'Cylinder', id: 'Base',
-              pos: { x: 0, y: -12 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 1.35 * u, y: 0.5 * u, z: 1.35 * u }, color: '#ff7700' },
-            { type: 'Cylinder', id: 'Top',
-              pos: { x: 0, y: -36 * u, z: 0 }, rot: { x: Math.PI, y: 0, z: 0 },
-              scale: { x: 0.7 * u, y: 1.2 * u, z: 0.7 * u }, color: '#ffb000',
-              params: { detailX: 12, detailY: 1 } }
-        ]
-    });
+    const each = (list, fn) => list.map(fn);
+    const legs = (c, w, d, h, t = 5) => each([[-1, -1], [1, -1], [-1, 1], [1, 1]], ([x, z]) => B(c, t, h, t, x * w / 2, 0, z * d / 2, 1.5));
+    const wheel = (r, t, x, z, y = r) => [C(INK, r, r, t, x, y - t / 2, z, 20, [0, 0, 90]), C(STEEL, r * 0.5, r * 0.5, t + 2, x, y - t / 2 - 1, z, 12, [0, 0, 90])];
+    // Emoji heads: a ball with a face that reads from across the map.
+    const head = (c, face) => [S(c, 46, 46, 46, 0, 46, 0), ...face];
+    const eyes = (c = INK, y = 56, r = 6) => [S(c, r, r * 1.4, 4, -16, y, 42), S(c, r, r * 1.4, 4, 16, y, 42)];
 
-    const recipeHouse = (u) => {
-        const w = 180 * u, h = 125 * u, d = 180 * u;
-        const sx = w / 50, sy = h / 50, sz = d / 50;
-        return {
-            color: '#eec',
-            children: [
-                { type: 'Cube',     id: 'Base', pos: { x: 0, y: -h / 2, z: 0 },      rot: { x: 0, y: 0, z: 0 },                scale: { x: sx, y: sy, z: sz },               color: '#eec' },
-                { type: 'Cylinder', id: 'Roof', pos: { x: 0, y: -(h + 24 * u), z: 0 }, rot: { x: Math.PI, y: Math.PI / 4, z: 0 }, scale: { x: sx * 1.05, y: 0.62, z: sz * 1.05 }, color: '#a52',
-                  params: { detailX: 4, detailY: 1 } },
-                { type: 'Cube', id: 'Door', pos: { x: 0, y: -(h * 0.34), z: d / 2 + 2 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.8 * u, y: 1.1 * u, z: 0.12 * u }, color: '#642' }
-            ]
-        };
-    };
-
-    const recipeTemple = (u) => {
-        const colH = 150 * u, dist = 92 * u;
-        const addCol = (x, z) => ({ type: 'Cylinder', id: `Col_${x}_${z}`,
-            pos: { x, y: -20 - colH / 2, z }, rot: { x: 0, y: 0, z: 0 },
-            scale: { x: 0.2, y: colH / 50, z: 0.2 }, color: '#eee' });
-        return {
-            color: '#ccc',
-            children: [
-                { type: 'Cube', id: 'Step1',   pos: { x: 0, y: -10 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 4.2 * u, y: 0.28 * u, z: 4.2 * u }, color: '#ccc' },
-                { type: 'Cube', id: 'Step2',   pos: { x: 0, y: -28 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 3.5 * u, y: 0.24 * u, z: 3.5 * u }, color: '#ddd' },
-                addCol( dist,  dist), addCol(-dist,  dist),
-                addCol( dist, -dist), addCol(-dist, -dist),
-                { type: 'Cube', id: 'Ceiling', pos: { x: 0, y: -20 - colH, z: 0 },        rot: { x: 0, y: 0, z: 0 }, scale: { x: 3.6 * u, y: 0.24 * u, z: 3.6 * u }, color: '#ddd' },
-                { type: 'Cube', id: 'Pediment',pos: { x: 0, y: -20 - colH - 18 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 3.2 * u, y: 0.5 * u, z: 3.2 * u },  color: '#ccc' }
-            ]
-        };
-    };
-
-    // ─────────────────────────────────────────────────────────────────
-    //  NATURE
-    // ─────────────────────────────────────────────────────────────────
-
-    const recipeTree = (u) => {
-        const height = (220 + Math.random() * 140) * u;
-        const trunkColor = '#5C4033';
-        const leafColor = Math.random() > 0.5 ? '#228B22' : '#006400';
-        return {
-            color: leafColor,
-            pos: { x: (Math.random() - 0.5) * 200, y: 0, z: (Math.random() - 0.5) * 200 },
-            children: [
-                { type: 'Cylinder', id: 'Trunk', pos: { x: 0, y: -height / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.55 * u, y: height / 50, z: 0.55 * u }, color: trunkColor },
-                { type: 'Sphere', id: 'Leaves',  pos: { x: 0, y: -(height + 28 * u), z: 0 }, rot: { x: 0, y: 0, z: 0 },
-                  scale: { x: (2.1 + Math.random() * 0.8) * u, y: (2.0 + Math.random() * 0.8) * u, z: (2.1 + Math.random() * 0.8) * u }, color: leafColor }
-            ]
-        };
-    };
-
-    const recipePine = (u) => {
-        const trunkH = 60 * u, tierH = 90 * u, tiers = 3;
-        const greens = ['#0d3d1f', '#1a4d2a', '#0a3318'];
-        const leafColor = greens[Math.floor(Math.random() * greens.length)];
-        const children = [
-            { type: 'Cylinder', id: 'Trunk', pos: { x: 0, y: -trunkH / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.3, y: trunkH / 50, z: 0.3 }, color: '#3e2415' }
-        ];
-        for (let i = 0; i < tiers; i++) {
-            const yBase = -(trunkH + i * tierH * 0.55);
-            const scl = (1 - i * 0.25);
-            children.push({
-                type: 'Cylinder', id: `Tier_${i}`,
-                pos: { x: 0, y: yBase - tierH / 2, z: 0 }, rot: { x: Math.PI, y: 0, z: 0 },
-                scale: { x: 1.4 * scl, y: tierH / 50, z: 1.4 * scl }, color: leafColor,
-                params: { detailX: 12, detailY: 1 }
-            });
-        }
-        return { color: leafColor, children };
-    };
-
-    const recipePalm = (u) => {
-        const trunkH = 280 * u, segments = 6, segH = trunkH / segments;
-        const children = [];
-        for (let i = 0; i < segments; i++) {
-            const lean = i * 4 * u;
-            children.push({
-                type: 'Cylinder', id: `Trunk_${i}`,
-                pos: { x: lean, y: -segH / 2 - i * segH, z: 0 }, rot: { x: 0, y: 0, z: -0.04 },
-                scale: { x: 0.34 - i * 0.015, y: segH / 50, z: 0.34 - i * 0.015 },
-                color: i % 2 === 0 ? '#7a5a2e' : '#6e5128', params: { detailX: 10, detailY: 1 }
-            });
-        }
-        const crownX = segments * 4 * u, crownY = -trunkH;
-        const frondCount = 6;
-        for (let i = 0; i < frondCount; i++) {
-            const ang = (i / frondCount) * Math.PI * 2;
-            children.push({
-                type: 'Cube', id: `Frond_${i}`,
-                pos: { x: crownX + Math.cos(ang) * 50 * u, y: crownY + 4 * u, z: Math.sin(ang) * 50 * u },
-                rot: { x: 0, y: -ang, z: -0.4 }, scale: { x: 2.4, y: 0.08, z: 0.4 }, color: '#2d6b2d'
-            });
-        }
-        for (let i = 0; i < 3; i++) {
-            const a = i * 1.7;
-            children.push({
-                type: 'Sphere', id: `Coco_${i}`,
-                pos: { x: crownX + Math.cos(a) * 14 * u, y: crownY + 14 * u, z: Math.sin(a) * 14 * u },
-                rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.4, y: 0.4, z: 0.4 }, color: '#3e2415',
-                params: { detailX: 8, detailY: 6 }
-            });
-        }
-        return { color: '#2d6b2d', children };
-    };
-
-    // ─────────────────────────────────────────────────────────────────
-    //  URBAN
-    // ─────────────────────────────────────────────────────────────────
-
-    const recipeBuilding = (u) => {
-        const floors = 3 + Math.floor(Math.random() * 4);
-        const width = (130 + Math.random() * 80) * u;
-        const floorHeight = 70 * u;
-        const color = ['#333', '#444', '#555', '#223'][Math.floor(Math.random() * 4)];
-        const children = [];
-        for (let i = 0; i < floors; i++) {
-            const yPos = -((i * floorHeight) + (floorHeight / 2));
-            children.push({ type: 'Cube', id: `Floor_${i}`, pos: { x: 0, y: yPos, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: width / 50, y: floorHeight / 50, z: width / 50 }, color });
-            const wx = width * 0.23, wz = width / 2 + 2 * u, wy = yPos;
-            const wsc = { x: 0.26 * u, y: 0.45 * u, z: 0.08 * u };
-            const win = (name, x, z) => children.push({ type: 'Cube', id: name, pos: { x, y: wy, z }, rot: { x: 0, y: 0, z: 0 }, scale: wsc, color: '#66f6ff' });
-            win(`WinF_L_${i}`, -wx, wz); win(`WinF_R_${i}`, wx, wz);
-            win(`WinB_L_${i}`, -wx, -wz); win(`WinB_R_${i}`, wx, -wz);
-        }
-        return {
-            color,
-            pos: { x: (Math.random() - 0.5) * 200, y: 0, z: (Math.random() - 0.5) * 200 },
-            children
-        };
-    };
-
-    const recipeRock = (u) => {
-        const count = 3 + Math.floor(Math.random() * 3);
-        const children = [];
-        for (let i = 0; i < count; i++) {
-            const s = (1.0 + Math.random() * 1.2) * u;
-            children.push({
-                type: 'Sphere', id: `Part_${i}`,
-                pos: { x: (Math.random() - 0.5) * 38 * u, y: (Math.random() - 0.5) * 10 * u, z: (Math.random() - 0.5) * 38 * u },
-                rot: { x: 0, y: 0, z: 0 }, scale: { x: s, y: s, z: s }, color: '#777',
-                params: { detailX: 4, detailY: 3 }
-            });
-        }
-        return {
-            color: '#777',
-            pos: { x: (Math.random() - 0.5) * 200, y: 0, z: (Math.random() - 0.5) * 200 },
-            children
-        };
-    };
-
-    const recipeChair = (u) => {
-        const seatH = 20 * u, legH = 44 * u, lo = 20 * u;
-        const legScale = { x: 0.12 * u, y: legH / 50, z: 0.12 * u };
-        return {
-            color: '#8B4513',
-            children: [
-                { type: 'Cube',     id: 'Seat', pos: { x: 0, y: -(legH + seatH * 0.25), z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1.1 * u, y: 0.2 * u, z: 1.1 * u }, color: '#8B4513' },
-                { type: 'Cylinder', id: 'LegFR', pos: { x:  lo, y: -legH / 2, z:  lo }, rot: { x: 0, y: 0, z: 0 }, scale: legScale, color: '#5C4033' },
-                { type: 'Cylinder', id: 'LegFL', pos: { x: -lo, y: -legH / 2, z:  lo }, rot: { x: 0, y: 0, z: 0 }, scale: legScale, color: '#5C4033' },
-                { type: 'Cylinder', id: 'LegBR', pos: { x:  lo, y: -legH / 2, z: -lo }, rot: { x: 0, y: 0, z: 0 }, scale: legScale, color: '#5C4033' },
-                { type: 'Cylinder', id: 'LegBL', pos: { x: -lo, y: -legH / 2, z: -lo }, rot: { x: 0, y: 0, z: 0 }, scale: legScale, color: '#5C4033' },
-                { type: 'Cube',     id: 'Back',  pos: { x: 0, y: -(legH + 32 * u), z: -22 * u }, rot: { x: -0.05, y: 0, z: 0 }, scale: { x: 1.1 * u, y: 1.0 * u, z: 0.12 * u }, color: '#8B4513' }
-            ]
-        };
-    };
-
-    const recipeTrafficLight = (u) => {
-        const poleH = 220 * u;
-        return {
-            color: '#333',
-            children: [
-                { type: 'Cylinder', id: 'Pole',   pos: { x: 0, y: -poleH / 2, z: 0 },       rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.24 * u, y: poleH / 50, z: 0.24 * u }, color: '#333' },
-                { type: 'Cube',     id: 'Box',    pos: { x: 0, y: -(poleH + 18 * u), z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.62 * u, y: 1.65 * u, z: 0.62 * u }, color: '#222' },
-                { type: 'Sphere',   id: 'Red',    pos: { x: 0, y: -(poleH + 34 * u), z: 12 * u }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.36 * u, y: 0.36 * u, z: 0.36 * u }, color: '#ff0000' },
-                { type: 'Sphere',   id: 'Yellow', pos: { x: 0, y: -(poleH + 14 * u), z: 12 * u }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.36 * u, y: 0.36 * u, z: 0.36 * u }, color: '#ffff00' },
-                { type: 'Sphere',   id: 'Green',  pos: { x: 0, y: -(poleH -  6 * u), z: 12 * u }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.36 * u, y: 0.36 * u, z: 0.36 * u }, color: '#00ff00' }
-            ]
-        };
-    };
-
-    const recipeBicycle = (u) => {
-        const wheelR = 28 * u, wheelZ = 48 * u, wsc = 1.9 * u;
-        return {
-            color: '#ff0000',
-            children: [
-                { type: 'Cylinder', id: 'WheelF',   pos: { x: 0, y: -wheelR, z:  wheelZ }, rot: { x: 0, y: 0, z: Math.PI / 2 }, scale: { x: wsc, y: 0.08, z: wsc }, color: '#111' },
-                { type: 'Cylinder', id: 'WheelB',   pos: { x: 0, y: -wheelR, z: -wheelZ }, rot: { x: 0, y: 0, z: Math.PI / 2 }, scale: { x: wsc, y: 0.08, z: wsc }, color: '#111' },
-                { type: 'Cube', id: 'TopTube',    pos: { x: 0, y: -52 * u, z:  -4 * u }, rot: { x: -0.2,  y: 0, z: 0 }, scale: { x: 0.16 * u, y: 0.16 * u, z: 1.9 * u }, color: '#ff0000' },
-                { type: 'Cube', id: 'DownTube',   pos: { x: 0, y: -42 * u, z:  19 * u }, rot: { x:  0.45, y: 0, z: 0 }, scale: { x: 0.14 * u, y: 0.14 * u, z: 1.35 * u }, color: '#ff0000' },
-                { type: 'Cube', id: 'ChainStay',  pos: { x: 0, y: -30 * u, z: -26 * u }, rot: { x: -0.3,  y: 0, z: 0 }, scale: { x: 0.1 * u, y: 0.1 * u, z: 1.7 * u }, color: '#cc2222' },
-                { type: 'Cylinder', id: 'SeatPost', pos: { x: 0, y: -62 * u, z: -22 * u }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.1 * u, y: 0.65 * u, z: 0.1 * u }, color: '#888' },
-                { type: 'Cube', id: 'Seat',       pos: { x: 0, y: -76 * u, z: -24 * u }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.45 * u, y: 0.08 * u, z: 0.3 * u }, color: '#333' },
-                { type: 'Cylinder', id: 'Fork',    pos: { x: 0, y: -46 * u, z:  40 * u }, rot: { x: 0.25, y: 0, z: 0 }, scale: { x: 0.09 * u, y: 0.9 * u, z: 0.09 * u }, color: '#999' },
-                { type: 'Cylinder', id: 'Handlebar',pos: { x: 0, y: -66 * u, z: 34 * u }, rot: { x: 0, y: 0, z: Math.PI / 2 }, scale: { x: 0.1 * u, y: 0.65 * u, z: 0.1 * u }, color: '#888' }
-            ]
-        };
-    };
-
-    const recipeDoor = (u) => {
-        const h = 110 * u, w = 60 * u;
-        return {
-            color: '#6b4a2b',
-            children: [
-                { type: 'Cube',   id: 'Frame', pos: { x: 0,        y: -h / 2,    z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: (w + 6) / 50, y: (h + 6) / 50, z: 0.18 }, color: '#3a2a1a' },
-                { type: 'Cube',   id: 'Panel', pos: { x: 0,        y: -h / 2,    z: 2 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: w / 50, y: h / 50, z: 0.12 }, color: '#6b4a2b' },
-                { type: 'Sphere', id: 'Knob',  pos: { x: w * 0.35, y: -h * 0.45, z: 5 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.16, y: 0.16, z: 0.16 }, color: '#d4af37', params: { detailX: 10, detailY: 8 } }
-            ]
-        };
-    };
-
-    const recipeFlag = (u) => {
-        const poleH = 180 * u;
-        const children = [
-            { type: 'Cylinder', id: 'Pole', pos: { x: 0, y: -poleH / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.1, y: poleH / 50, z: 0.1 }, color: '#222' }
-        ];
-        const cols = 5, rows = 3, cellW = 14 * u, cellH = 14 * u;
-        const flagX0 = 12 * u, flagY = -(poleH - cellH);
-        for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-                children.push({
-                    type: 'Cube', id: `Check_${r}_${c}`,
-                    pos: { x: flagX0 + c * cellW + cellW / 2, y: flagY + r * cellH, z: 0 },
-                    rot: { x: 0, y: 0, z: 0 }, scale: { x: cellW / 50, y: cellH / 50, z: 0.04 },
-                    color: (r + c) % 2 === 0 ? '#111' : '#fff'
-                });
-            }
-        }
-        return { color: '#fff', children };
-    };
-
-    const recipeBarrier = (u) => {
-        const w = 160 * u, h = 60 * u;
-        const children = [
-            { type: 'Cube', id: 'Bottom', pos: { x: 0, y:  -8 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: w / 50, y: 0.16, z: 0.4 }, color: '#777' },
-            { type: 'Cube', id: 'Top',    pos: { x: 0, y: -h + 8 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: w / 50, y: 0.16, z: 0.4 }, color: '#777' },
-            { type: 'Cube', id: 'FootL',  pos: { x: -w * 0.4, y: -4 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.2, y: 0.1, z: 0.6 }, color: '#444' },
-            { type: 'Cube', id: 'FootR',  pos: { x:  w * 0.4, y: -4 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.2, y: 0.1, z: 0.6 }, color: '#444' }
-        ];
-        const stripes = 7, stripeW = (w * 0.85) / stripes;
-        for (let i = 0; i < stripes; i++) {
-            children.push({
-                type: 'Cube', id: `Stripe_${i}`,
-                pos: { x: -w * 0.42 + i * stripeW + stripeW / 2, y: -h / 2, z: 0 },
-                rot: { x: 0, y: 0, z: 0.5 },
-                scale: { x: stripeW / 50 * 0.9, y: (h - 16 * u) / 50, z: 0.2 },
-                color: i % 2 === 0 ? '#ff7700' : '#fff'
-            });
-        }
-        return { color: '#ff7700', children };
-    };
-
-    const recipeBarrel = (u) => {
-        const r = 28 * u, h = 80 * u;
-        const bodyColor = ['#a63232', '#3e62a6', '#2e7d32', '#444'][Math.floor(Math.random() * 4)];
-        const band = (id, y) => ({
-            type: 'Cylinder', id,
-            pos: { x: 0, y, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-            scale: { x: (r + 1) / 25, y: 0.1, z: (r + 1) / 25 }, color: '#9a9a9a',
-            params: { detailX: 16, detailY: 1 }
-        });
-        return {
-            color: bodyColor,
-            children: [
-                { type: 'Cylinder', id: 'Body', pos: { x: 0, y: -h / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: r / 25, y: h / 50, z: r / 25 }, color: bodyColor, params: { detailX: 16, detailY: 1 } },
-                band('BandTop', -h + 6 * u),
-                band('BandMid', -h / 2),
-                band('BandBot', -6 * u)
-            ]
-        };
-    };
-
-    const recipeGasPump = (u) => {
-        const baseH = 12 * u, bodyH = 130 * u;
-        return {
-            color: '#c63131',
-            children: [
-                { type: 'Cube',     id: 'Base',    pos: { x: 0, y: -baseH / 2, z: 0 },               rot: { x: 0, y: 0, z: 0 }, scale: { x: 1.2, y: baseH / 50, z: 0.9 }, color: '#555' },
-                { type: 'Cube',     id: 'Body',    pos: { x: 0, y: -baseH - bodyH / 2, z: 0 },         rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.9, y: bodyH / 50, z: 0.7 }, color: '#c63131' },
-                { type: 'Cube',     id: 'Display', pos: { x: 0, y: -baseH - bodyH * 0.7, z: 18 * u },  rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.6, y: 0.5, z: 0.04 }, color: '#0d2a1d' },
-                { type: 'Cube',     id: 'Brand',   pos: { x: 0, y: -baseH - bodyH + 8 * u, z: 0 },     rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.95, y: 0.18, z: 0.75 }, color: '#fff' },
-                { type: 'Cylinder', id: 'Hose',    pos: { x: 30 * u, y: -baseH - bodyH * 0.35, z: 0 }, rot: { x: 0, y: 0, z: 0.4 }, scale: { x: 0.1, y: 0.6, z: 0.1 }, color: '#222', params: { detailX: 8, detailY: 1 } },
-                { type: 'Cube',     id: 'Nozzle',  pos: { x: 40 * u, y: -baseH - bodyH * 0.5, z: 0 },  rot: { x: 0, y: 0, z: 0.4 }, scale: { x: 0.18, y: 0.5, z: 0.18 }, color: '#3a3a3a' }
-            ]
-        };
-    };
-
-    const recipeSign = (u) => {
-        const poleH = 140 * u;
-        return {
-            color: '#f5d142',
-            children: [
-                { type: 'Cylinder', id: 'Pole',  pos: { x: 0, y: -poleH / 2,      z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.12, y: poleH / 50, z: 0.12 }, color: '#555' },
-                { type: 'Cube',     id: 'Board', pos: { x: 0, y: -poleH + 4 * u,  z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1.6, y: 0.9, z: 0.08 }, color: '#f5d142' },
-                { type: 'Cube',     id: 'Trim',  pos: { x: 0, y: -poleH + 4 * u,  z: 4 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1.45, y: 0.75, z: 0.04 }, color: '#222' }
-            ]
-        };
-    };
-
-    const recipeTrashCan = (u) => {
-        const h = 90 * u, r = 32 * u;
-        const color = ['#2e6b3e', '#1f4a8a', '#666', '#7d2e2e'][Math.floor(Math.random() * 4)];
-        return {
-            color,
-            children: [
-                { type: 'Cylinder', id: 'Body',   pos: { x: 0, y: -h / 2,      z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: r / 25, y: h / 50, z: r / 25 }, color, params: { detailX: 14, detailY: 1 } },
-                { type: 'Cylinder', id: 'Lid',    pos: { x: 0, y: -h + 4 * u,  z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: (r + 3) / 25, y: 0.16, z: (r + 3) / 25 }, color: '#2a2a2a', params: { detailX: 14, detailY: 1 } },
-                { type: 'Torus',    id: 'Handle', pos: { x: 0, y: -h + 12 * u, z: 0 }, rot: { x: Math.PI / 2, y: 0, z: 0 }, scale: { x: 0.45, y: 0.45, z: 0.45 }, color: '#888' }
-            ]
-        };
-    };
-
-    const recipeBusStop = (u) => {
-        const poleH = 230 * u;
-        return {
-            color: '#1565c0',
-            children: [
-                { type: 'Cylinder', id: 'Pole',   pos: { x: 0, y: -poleH / 2,      z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.14, y: poleH / 50, z: 0.14 }, color: '#444' },
-                { type: 'Cube',     id: 'Sign',   pos: { x: 0, y: -poleH + 30 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1.0, y: 1.0, z: 0.1 }, color: '#1565c0' },
-                { type: 'Cube',     id: 'Stripe', pos: { x: 0, y: -poleH + 30 * u, z: 5 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.95, y: 0.18, z: 0.04 }, color: '#fff' },
-                { type: 'Cube',     id: 'Roof',   pos: { x: 0, y: -poleH - 6 * u,  z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1.4, y: 0.08, z: 0.6 }, color: '#222' }
-            ]
-        };
-    };
-
-    // ═════════════════════════════════════════════════════════════════
-    //  NUEVOS MODELOS — agrupados por categoría (estilo teclado emoji)
-    // ═════════════════════════════════════════════════════════════════
-
-    // ── NATURE ────────────────────────────────────────────────────────
-    const recipeBush = (u) => {
-        const greens = ['#2e7d32', '#388e3c', '#43a047'];
-        const c = greens[Math.floor(Math.random() * greens.length)];
-        const children = [];
-        const blobs = 5;
-        for (let i = 0; i < blobs; i++) {
-            const ang = (i / blobs) * Math.PI * 2;
-            const s = (0.7 + Math.random() * 0.4) * u;
-            children.push({ type: 'Sphere', id: `Blob_${i}`,
-                pos: { x: Math.cos(ang) * 24 * u, y: -22 * u, z: Math.sin(ang) * 24 * u }, rot: { x: 0, y: 0, z: 0 },
-                scale: { x: s, y: s * 0.85, z: s }, color: c, params: { detailX: 8, detailY: 6 } });
-        }
-        children.push({ type: 'Sphere', id: 'Top', pos: { x: 0, y: -34 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-            scale: { x: 1.0 * u, y: 0.9 * u, z: 1.0 * u }, color: c, params: { detailX: 8, detailY: 6 } });
-        return { color: c, children };
-    };
-
-    const recipeFlower = (u) => {
-        const stemH = 70 * u;
-        const petalColors = ['#e91e63', '#ff9800', '#ffeb3b', '#9c27b0', '#f44336'];
-        const pc = petalColors[Math.floor(Math.random() * petalColors.length)];
-        const children = [
-            { type: 'Cylinder', id: 'Stem', pos: { x: 0, y: -stemH / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.06 * u, y: stemH / 50, z: 0.06 * u }, color: '#2e7d32' },
-            { type: 'Sphere', id: 'Center', pos: { x: 0, y: -stemH - 4 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.32 * u, y: 0.32 * u, z: 0.32 * u }, color: '#ffd54f', params: { detailX: 8, detailY: 6 } }
-        ];
-        const petals = 6;
-        for (let i = 0; i < petals; i++) {
-            const a = (i / petals) * Math.PI * 2;
-            children.push({ type: 'Sphere', id: `Petal_${i}`,
-                pos: { x: Math.cos(a) * 14 * u, y: -stemH - 4 * u, z: Math.sin(a) * 14 * u }, rot: { x: 0, y: 0, z: 0 },
-                scale: { x: 0.34 * u, y: 0.12 * u, z: 0.20 * u }, color: pc, params: { detailX: 6, detailY: 4 } });
-        }
-        children.push({ type: 'Sphere', id: 'Leaf', pos: { x: 8 * u, y: -stemH * 0.5, z: 0 }, rot: { x: 0, y: 0, z: 0.6 },
-            scale: { x: 0.3 * u, y: 0.06 * u, z: 0.14 * u }, color: '#43a047', params: { detailX: 6, detailY: 4 } });
-        return { color: pc, children };
-    };
-
-    const recipeMushroom = (u) => {
-        const stemH = 46 * u;
-        const children = [
-            { type: 'Cylinder', id: 'Stem', pos: { x: 0, y: -stemH / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.26 * u, y: stemH / 50, z: 0.26 * u }, color: '#f3ead9' },
-            { type: 'Sphere', id: 'Cap', pos: { x: 0, y: -stemH - 6 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 1.0 * u, y: 0.6 * u, z: 1.0 * u }, color: '#c62828', params: { detailX: 12, detailY: 8 } }
-        ];
-        for (let i = 0; i < 5; i++) {
-            const a = i * 1.3;
-            children.push({ type: 'Sphere', id: `Dot_${i}`,
-                pos: { x: Math.cos(a) * 18 * u, y: -stemH - 12 * u, z: Math.sin(a) * 18 * u }, rot: { x: 0, y: 0, z: 0 },
-                scale: { x: 0.14 * u, y: 0.08 * u, z: 0.14 * u }, color: '#fff5e1', params: { detailX: 6, detailY: 4 } });
-        }
-        return { color: '#c62828', children };
-    };
-
-    const recipeCactus = (u) => {
-        const bodyH = 150 * u, c = '#3a7d44';
-        return { color: c, children: [
-            { type: 'Cylinder', id: 'Body', pos: { x: 0, y: -bodyH / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.5 * u, y: bodyH / 50, z: 0.5 * u }, color: c, params: { detailX: 10, detailY: 1 } },
-            { type: 'Sphere', id: 'Top', pos: { x: 0, y: -bodyH, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.5 * u, y: 0.5 * u, z: 0.5 * u }, color: c, params: { detailX: 10, detailY: 6 } },
-            { type: 'Cylinder', id: 'ArmLh', pos: { x: -26 * u, y: -bodyH * 0.55, z: 0 }, rot: { x: 0, y: 0, z: Math.PI / 2 },
-              scale: { x: 0.28 * u, y: 0.5 * u, z: 0.28 * u }, color: c, params: { detailX: 8, detailY: 1 } },
-            { type: 'Cylinder', id: 'ArmLv', pos: { x: -38 * u, y: -bodyH * 0.72, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.28 * u, y: 0.7 * u, z: 0.28 * u }, color: c, params: { detailX: 8, detailY: 1 } },
-            { type: 'Cylinder', id: 'ArmRh', pos: { x: 26 * u, y: -bodyH * 0.45, z: 0 }, rot: { x: 0, y: 0, z: Math.PI / 2 },
-              scale: { x: 0.26 * u, y: 0.45 * u, z: 0.26 * u }, color: c, params: { detailX: 8, detailY: 1 } },
-            { type: 'Cylinder', id: 'ArmRv', pos: { x: 36 * u, y: -bodyH * 0.6, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.26 * u, y: 0.6 * u, z: 0.26 * u }, color: c, params: { detailX: 8, detailY: 1 } }
-        ] };
-    };
-
-    const recipeBoulder = (u) => {
-        const grays = ['#6b6b72', '#5f5f66', '#777'];
-        const children = [];
-        for (let i = 0; i < 4; i++) {
-            const s = (1.4 + Math.random() * 1.4) * u;
-            children.push({ type: 'Sphere', id: `Mass_${i}`,
-                pos: { x: (Math.random() - 0.5) * 60 * u, y: -20 * u + (Math.random() - 0.5) * 20 * u, z: (Math.random() - 0.5) * 60 * u },
-                rot: { x: 0, y: 0, z: 0 }, scale: { x: s, y: s * 0.8, z: s }, color: grays[i % grays.length], params: { detailX: 5, detailY: 4 } });
-        }
-        return { color: '#6b6b72', children };
-    };
-
-    // ── URBAN ─────────────────────────────────────────────────────────
-    const recipeFountain = (u) => {
-        const stone = '#9a958c';
-        return { color: stone, children: [
-            { type: 'Cylinder', id: 'Basin', pos: { x: 0, y: -12 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 2.6 * u, y: 0.5 * u, z: 2.6 * u }, color: stone, params: { detailX: 20, detailY: 1 } },
-            { type: 'Cylinder', id: 'Water', pos: { x: 0, y: -18 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 2.3 * u, y: 0.12 * u, z: 2.3 * u }, color: '#3fa9e8', params: { detailX: 20, detailY: 1 } },
-            { type: 'Cylinder', id: 'Pillar', pos: { x: 0, y: -40 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.5 * u, y: 1.2 * u, z: 0.5 * u }, color: stone, params: { detailX: 12, detailY: 1 } },
-            { type: 'Cylinder', id: 'Bowl', pos: { x: 0, y: -66 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 1.2 * u, y: 0.3 * u, z: 1.2 * u }, color: stone, params: { detailX: 16, detailY: 1 } },
-            { type: 'Sphere', id: 'Jet', pos: { x: 0, y: -86 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.3 * u, y: 0.6 * u, z: 0.3 * u }, color: '#7fd0f5', params: { detailX: 8, detailY: 6 } }
-        ] };
-    };
-
-    const recipeStreetLamp = (u) => {
-        const poleH = 230 * u;
-        return { color: '#33363b', children: [
-            { type: 'Cylinder', id: 'Pole', pos: { x: 0, y: -poleH / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.14 * u, y: poleH / 50, z: 0.14 * u }, color: '#33363b' },
-            { type: 'Cylinder', id: 'Arm', pos: { x: 18 * u, y: -poleH - 2 * u, z: 0 }, rot: { x: 0, y: 0, z: Math.PI / 2.4 },
-              scale: { x: 0.1 * u, y: 0.7 * u, z: 0.1 * u }, color: '#33363b' },
-            { type: 'Sphere', id: 'Lamp', pos: { x: 34 * u, y: -poleH - 6 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.4 * u, y: 0.34 * u, z: 0.4 * u }, color: '#ffe9a8', params: { detailX: 8, detailY: 6 } },
-            { type: 'Cylinder', id: 'Base', pos: { x: 0, y: -6 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-              scale: { x: 0.3 * u, y: 0.12 * u, z: 0.3 * u }, color: '#2a2a2a', params: { detailX: 10, detailY: 1 } }
-        ] };
-    };
-
-    const recipeBench = (u) => {
-        const seatY = -40 * u, legH = 40 * u, wood = '#8a5a2b';
-        return { color: wood, children: [
-            { type: 'Cube', id: 'Seat', pos: { x: 0, y: seatY, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 2.4 * u, y: 0.12 * u, z: 0.8 * u }, color: wood },
-            { type: 'Cube', id: 'Back', pos: { x: 0, y: seatY - 26 * u, z: -16 * u }, rot: { x: -0.15, y: 0, z: 0 }, scale: { x: 2.4 * u, y: 0.5 * u, z: 0.1 * u }, color: wood },
-            { type: 'Cube', id: 'LegL', pos: { x: -44 * u, y: -legH / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.1 * u, y: legH / 50, z: 0.7 * u }, color: '#444' },
-            { type: 'Cube', id: 'LegR', pos: { x: 44 * u, y: -legH / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.1 * u, y: legH / 50, z: 0.7 * u }, color: '#444' }
-        ] };
-    };
-
-    // ── TRANSIT ───────────────────────────────────────────────────────
-    const recipeHydrant = (u) => {
-        const c = '#cf2f2f';
-        return { color: c, children: [
-            { type: 'Cylinder', id: 'Base', pos: { x: 0, y: -6 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.5 * u, y: 0.16 * u, z: 0.5 * u }, color: '#8a1f1f', params: { detailX: 10, detailY: 1 } },
-            { type: 'Cylinder', id: 'Body', pos: { x: 0, y: -40 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.4 * u, y: 0.9 * u, z: 0.4 * u }, color: c, params: { detailX: 12, detailY: 1 } },
-            { type: 'Sphere', id: 'Top', pos: { x: 0, y: -66 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.42 * u, y: 0.4 * u, z: 0.42 * u }, color: c, params: { detailX: 10, detailY: 8 } },
-            { type: 'Cylinder', id: 'CapL', pos: { x: -16 * u, y: -42 * u, z: 0 }, rot: { x: 0, y: 0, z: Math.PI / 2 }, scale: { x: 0.18 * u, y: 0.16 * u, z: 0.18 * u }, color: '#e8b22e', params: { detailX: 8, detailY: 1 } },
-            { type: 'Cylinder', id: 'CapR', pos: { x: 16 * u, y: -42 * u, z: 0 }, rot: { x: 0, y: 0, z: Math.PI / 2 }, scale: { x: 0.18 * u, y: 0.16 * u, z: 0.18 * u }, color: '#e8b22e', params: { detailX: 8, detailY: 1 } },
-            { type: 'Cylinder', id: 'CapF', pos: { x: 0, y: -42 * u, z: 16 * u }, rot: { x: Math.PI / 2, y: 0, z: 0 }, scale: { x: 0.18 * u, y: 0.16 * u, z: 0.18 * u }, color: '#e8b22e', params: { detailX: 8, detailY: 1 } }
-        ] };
-    };
-
-    // ── PROPS ─────────────────────────────────────────────────────────
-    const recipeCrate = (u) => {
-        const s = 60 * u, wood = '#a9763b', edge = '#7a5328';
-        return { color: wood, children: [
-            { type: 'Cube', id: 'Box', pos: { x: 0, y: -s / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: s / 50, y: s / 50, z: s / 50 }, color: wood },
-            { type: 'Cube', id: 'D1', pos: { x: 0, y: -s / 2, z: s / 2 + 1 }, rot: { x: 0, y: 0, z: 0.6 }, scale: { x: s / 35, y: 0.1, z: 0.04 }, color: edge },
-            { type: 'Cube', id: 'D2', pos: { x: 0, y: -s / 2, z: s / 2 + 1 }, rot: { x: 0, y: 0, z: -0.6 }, scale: { x: s / 35, y: 0.1, z: 0.04 }, color: edge },
-            { type: 'Cube', id: 'FT', pos: { x: 0, y: -s + 2, z: s / 2 + 1 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: s / 45, y: 0.12, z: 0.04 }, color: edge },
-            { type: 'Cube', id: 'FB', pos: { x: 0, y: -2, z: s / 2 + 1 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: s / 45, y: 0.12, z: 0.04 }, color: edge }
-        ] };
-    };
-
-    const recipeLantern = (u) => {
-        const c = '#e8483f';
-        return { color: c, children: [
-            { type: 'Cylinder', id: 'Post', pos: { x: 0, y: -40 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.08 * u, y: 0.8 * u, z: 0.08 * u }, color: '#33261a' },
-            { type: 'Sphere', id: 'Globe', pos: { x: 0, y: -92 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.5 * u, y: 0.6 * u, z: 0.5 * u }, color: c, params: { detailX: 12, detailY: 8 } },
-            { type: 'Cylinder', id: 'CapT', pos: { x: 0, y: -118 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.2 * u, y: 0.06 * u, z: 0.2 * u }, color: '#222', params: { detailX: 8, detailY: 1 } },
-            { type: 'Cylinder', id: 'CapB', pos: { x: 0, y: -66 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.2 * u, y: 0.06 * u, z: 0.2 * u }, color: '#222', params: { detailX: 8, detailY: 1 } }
-        ] };
-    };
-
-    // ── FUN ───────────────────────────────────────────────────────────
-    const recipeTent = (u) => {
-        const c = '#d9534f', w = 120 * u, h = 110 * u, d = 160 * u;
-        return { color: c, children: [
-            { type: 'Cube', id: 'RoofL', pos: { x: -w * 0.28, y: -h * 0.5, z: 0 }, rot: { x: 0, y: 0, z: 0.62 }, scale: { x: h / 40, y: 0.08, z: d / 50 }, color: c },
-            { type: 'Cube', id: 'RoofR', pos: { x: w * 0.28, y: -h * 0.5, z: 0 }, rot: { x: 0, y: 0, z: -0.62 }, scale: { x: h / 40, y: 0.08, z: d / 50 }, color: '#c1413d' },
-            { type: 'Cylinder', id: 'Ridge', pos: { x: 0, y: -h + 4 * u, z: 0 }, rot: { x: Math.PI / 2, y: 0, z: 0 }, scale: { x: 0.08 * u, y: d / 50, z: 0.08 * u }, color: '#5b3a1a' },
-            { type: 'Cube', id: 'Flap', pos: { x: 0, y: -h * 0.32, z: d / 2 + 1 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.5 * u, y: 1.4 * u, z: 0.04 }, color: '#3a2218' }
-        ] };
-    };
-
-    const recipeBalloon = (u) => {
-        const cols = ['#e53935', '#1e88e5', '#fdd835', '#43a047', '#8e24aa'];
-        const c = cols[Math.floor(Math.random() * cols.length)];
-        const h = 160 * u;
-        return { color: c, children: [
-            { type: 'Cylinder', id: 'String', pos: { x: 0, y: -h * 0.4, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.02 * u, y: h * 0.8 / 50, z: 0.02 * u }, color: '#ccc' },
-            { type: 'Sphere', id: 'Body', pos: { x: 0, y: -h - 10 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.8 * u, y: 0.95 * u, z: 0.8 * u }, color: c, params: { detailX: 12, detailY: 10 } },
-            { type: 'Sphere', id: 'Knot', pos: { x: 0, y: -h + 24 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.12 * u, y: 0.12 * u, z: 0.12 * u }, color: c, params: { detailX: 6, detailY: 4 } }
-        ] };
-    };
-
-    const recipeTorch = (u) => {
-        const poleH = 120 * u;
-        return { color: '#5b3a1a', children: [
-            { type: 'Cylinder', id: 'Pole', pos: { x: 0, y: -poleH / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.1 * u, y: poleH / 50, z: 0.1 * u }, color: '#5b3a1a' },
-            { type: 'Cylinder', id: 'Bowl', pos: { x: 0, y: -poleH - 4 * u, z: 0 }, rot: { x: Math.PI, y: 0, z: 0 }, scale: { x: 0.34 * u, y: 0.3 * u, z: 0.34 * u }, color: '#2a2a2a', params: { detailX: 10, detailY: 1 } },
-            { type: 'Sphere', id: 'Flame1', pos: { x: 0, y: -poleH - 22 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.34 * u, y: 0.5 * u, z: 0.34 * u }, color: '#ff7518', params: { detailX: 8, detailY: 6 } },
-            { type: 'Sphere', id: 'Flame2', pos: { x: 0, y: -poleH - 30 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.2 * u, y: 0.36 * u, z: 0.2 * u }, color: '#ffd54f', params: { detailX: 8, detailY: 6 } }
-        ] };
-    };
-
-    const recipeCrystal = (u) => {
-        const cols = ['#7e57c2', '#26c6da', '#ec407a'];
-        const c = cols[Math.floor(Math.random() * cols.length)];
-        const children = [];
-        const shards = 4;
-        for (let i = 0; i < shards; i++) {
-            const a = (i / shards) * Math.PI * 2;
-            const hh = (60 + Math.random() * 60) * u;
-            children.push({ type: 'Cylinder', id: `Shard_${i}`,
-                pos: { x: Math.cos(a) * 18 * u, y: -hh / 2, z: Math.sin(a) * 18 * u }, rot: { x: 0.15 * Math.cos(a), y: 0, z: 0.15 * Math.sin(a) },
-                scale: { x: 0.22 * u, y: hh / 50, z: 0.22 * u }, color: c, params: { detailX: 5, detailY: 1 } });
-        }
-        children.push({ type: 'Cylinder', id: 'Core', pos: { x: 0, y: -70 * u, z: 0 }, rot: { x: 0, y: 0, z: 0 },
-            scale: { x: 0.3 * u, y: 2.8 * u, z: 0.3 * u }, color: c, params: { detailX: 6, detailY: 1 } });
-        return { color: c, children };
-    };
-
-    // ═════════════════════════════════════════════════════════════════
-    //  CARAS / SMILEYS — esfera + rasgos, todo con primitivos WebGL
-    //  Helpers compartidos para no repetir geometría de cabeza/ojos/boca.
-    //  Convención: -Y = arriba (la cara descansa sobre el suelo), +Z = frente.
-    // ═════════════════════════════════════════════════════════════════
-
-    // Esfera de radio r (sphere base = 30, así que scale = r/30).
-    const _ball = (id, x, y, z, r, color, dx = 10, dy = 8) => ({
-        type: 'Sphere', id, pos: { x, y, z }, rot: { x: 0, y: 0, z: 0 },
-        scale: { x: r / 30, y: r / 30, z: r / 30 }, color, params: { detailX: dx, detailY: dy }
-    });
-
-    // Boca como arco de esferitas. curve>0 sonríe, <0 enoja, 0 recta.
-    const _mouth = (children, cy, fz, R, curve, color = '#5a2a2a') => {
-        const n = 5, span = 0.42 * R, my = cy + 0.30 * R, rr = 0.06 * R;
-        for (let i = 0; i < n; i++) {
-            const t = (i / (n - 1)) * 2 - 1;                 // -1..1
-            const x = t * span;
-            const y = my - curve * (1 - t * t) * 0.22 * R;
-            children.push(_ball(`M${i}`, x, y, fz * 0.99, rr, color, 6, 5));
-        }
-    };
-
-    // Cabeza esférica + ojos estándar. Devuelve { R, cy, fz, skin, children }.
-    const _head = (u, o = {}) => {
-        const R   = (o.r || 52) * u;
-        const cy  = -R;                       // centro de la cabeza (descansa en el suelo)
-        const fz  = R * 0.84;                 // profundidad frontal de los rasgos
-        const skin = o.skin || '#ffd83d';
-        const eyeC = o.eyeColor || '#2a2a2a';
-        const children = [ _ball('Head', 0, cy, 0, R, skin, 22, 18) ];
-        if (o.eyes !== false) {
-            const eo = (o.eyeSpread || 0.32) * R;
-            const ey = cy - (o.eyeRaise || 0.10) * R;
-            const es = (o.eyeSize  || 0.11) * R;
-            children.push(_ball('EyeL', -eo, ey, fz, es, eyeC, 8, 6));
-            children.push(_ball('EyeR',  eo, ey, fz, es, eyeC, 8, 6));
-        }
-        return { R, cy, fz, skin, children };
-    };
-
-    const recipeGrin = (u) => {
-        const f = _head(u);
-        _mouth(f.children, f.cy, f.fz, f.R, 1, '#5a2a2a');
-        return { color: f.skin, children: f.children };
-    };
-
-    const recipeNeutral = (u) => {
-        const f = _head(u);
-        _mouth(f.children, f.cy, f.fz, f.R, 0);
-        return { color: f.skin, children: f.children };
-    };
-
-    const recipeSad = (u) => {
-        const f = _head(u);
-        _mouth(f.children, f.cy, f.fz, f.R, -1, '#4a3a6a');
-        f.children.push(_ball('Tear', -0.30 * f.R, f.cy + 0.02 * f.R, f.fz * 0.96, 0.07 * f.R, '#4fc3f7', 8, 6));
-        return { color: f.skin, children: f.children };
-    };
-
-    const recipeCool = (u) => {
-        const f = _head(u, { eyes: false });
-        const gy = f.cy - 0.08 * f.R;
-        f.children.push({ type: 'Cube', id: 'Visor', pos: { x: 0, y: gy, z: f.fz * 0.98 }, rot: { x: 0, y: 0, z: 0 },
-            scale: { x: 0.9 * f.R / 50, y: 0.26 * f.R / 50, z: 0.08 * f.R / 50 }, color: '#15151c' });
-        f.children.push(_ball('LensL', -0.30 * f.R, gy, f.fz, 0.16 * f.R, '#0a0a12', 8, 6));
-        f.children.push(_ball('LensR',  0.30 * f.R, gy, f.fz, 0.16 * f.R, '#0a0a12', 8, 6));
-        _mouth(f.children, f.cy, f.fz, f.R, 0.6, '#5a2a2a');
-        return { color: f.skin, children: f.children };
-    };
-
-    const recipeLove = (u) => {
-        const f = _head(u, { eyes: false });
-        const heart = (id, cx) => {
-            f.children.push(_ball(id + 'a', cx - 0.06 * f.R, f.cy - 0.14 * f.R, f.fz, 0.09 * f.R, '#ff5277', 6, 5));
-            f.children.push(_ball(id + 'b', cx + 0.06 * f.R, f.cy - 0.14 * f.R, f.fz, 0.09 * f.R, '#ff5277', 6, 5));
-            f.children.push(_ball(id + 'c', cx,             f.cy - 0.02 * f.R, f.fz, 0.10 * f.R, '#ff5277', 6, 5));
-        };
-        heart('HL', -0.30 * f.R); heart('HR', 0.30 * f.R);
-        _mouth(f.children, f.cy, f.fz, f.R, 1, '#5a2a2a');
-        return { color: f.skin, children: f.children };
-    };
-
-    const recipeSurprised = (u) => {
-        const f = _head(u);
-        f.children.push({ type: 'Torus', id: 'Mouth', pos: { x: 0, y: f.cy + 0.30 * f.R, z: f.fz * 0.97 },
-            rot: { x: Math.PI / 2, y: 0, z: 0 }, scale: { x: 0.012 * f.R, y: 0.012 * f.R, z: 0.012 * f.R },
-            color: '#5a2a2a', params: { detailX: 12, detailY: 8 } });
-        return { color: f.skin, children: f.children };
-    };
-
-    const recipeRobot = (u) => {
-        const R = 50 * u, cy = -R, fz = R * 0.9, metal = '#9aa7b4';
-        const children = [
-            { type: 'Cube', id: 'Head', pos: { x: 0, y: cy, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: R * 1.6 / 50, y: R * 1.5 / 50, z: R * 1.4 / 50 }, color: metal },
-            _ball('EyeL', -0.28 * R, cy - 0.08 * R, fz, 0.12 * R, '#37d6ff', 8, 6),
-            _ball('EyeR',  0.28 * R, cy - 0.08 * R, fz, 0.12 * R, '#37d6ff', 8, 6),
-            { type: 'Cube', id: 'Mouth', pos: { x: 0, y: cy + 0.32 * R, z: fz }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.7 * R / 50, y: 0.12 * R / 50, z: 0.06 * R / 50 }, color: '#2b2f36' },
-            { type: 'Cylinder', id: 'Antenna', pos: { x: 0, y: cy - 0.95 * R, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.05 * R / 25, y: 0.5 * R / 50, z: 0.05 * R / 25 }, color: '#6b7782' },
-            _ball('Bulb', 0, cy - 1.15 * R, 0, 0.10 * R, '#ff5277', 8, 6)
-        ];
-        return { color: metal, children };
-    };
-
-    const recipeGhost = (u) => {
-        const R = 52 * u, cy = -R, fz = R * 0.82, white = '#f4f6ff';
-        const children = [
-            _ball('Head', 0, cy, 0, R, white, 18, 14),
-            { type: 'Cylinder', id: 'Body', pos: { x: 0, y: cy + 0.5 * R, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: R / 25, y: 0.7 * R / 50, z: R / 25 }, color: white, params: { detailX: 16, detailY: 1 } },
-            _ball('EyeL', -0.28 * R, cy - 0.05 * R, fz, 0.10 * R, '#1c1c28', 8, 6),
-            _ball('EyeR',  0.28 * R, cy - 0.05 * R, fz, 0.10 * R, '#1c1c28', 8, 6),
-            _ball('Mouth', 0, cy + 0.22 * R, fz, 0.12 * R, '#1c1c28', 8, 6)
-        ];
-        for (let i = 0; i < 3; i++) children.push(_ball('Foot' + i, (i - 1) * 0.5 * R, cy + 0.95 * R, 0, 0.28 * R, white, 10, 8));
-        return { color: white, children };
-    };
-
-    const recipeAlien = (u) => {
-        const R = 46 * u, cy = -R * 1.1, fz = R * 0.8, green = '#7ed957';
-        const children = [
-            { type: 'Ellipsoid', id: 'Head', pos: { x: 0, y: cy, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: R * 1.2 / 40, y: R * 1.4 / 28, z: R * 1.1 / 32 }, color: green, params: { detailX: 18, detailY: 14 } },
-            { type: 'Ellipsoid', id: 'EyeL', pos: { x: -0.32 * R, y: cy + 0.05 * R, z: fz }, rot: { x: 0, y: 0.4, z: 0.3 }, scale: { x: 0.4, y: 0.7, z: 0.3 }, color: '#101018', params: { detailX: 8, detailY: 6 } },
-            { type: 'Ellipsoid', id: 'EyeR', pos: { x:  0.32 * R, y: cy + 0.05 * R, z: fz }, rot: { x: 0, y: -0.4, z: -0.3 }, scale: { x: 0.4, y: 0.7, z: 0.3 }, color: '#101018', params: { detailX: 8, detailY: 6 } }
-        ];
-        return { color: green, children };
-    };
-
-    const recipeSkull = (u) => {
-        const R = 50 * u, cy = -R, fz = R * 0.82, bone = '#eceae0';
-        const children = [
-            _ball('Cranium', 0, cy, 0, R, bone, 20, 16),
-            { type: 'Cube', id: 'Jaw', pos: { x: 0, y: cy + 0.6 * R, z: 0.1 * R }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.9 * R / 50, y: 0.5 * R / 50, z: 0.8 * R / 50 }, color: bone },
-            { type: 'Sphere', id: 'SockL', pos: { x: -0.28 * R, y: cy - 0.02 * R, z: fz }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.16 * R / 30, y: 0.18 * R / 30, z: 0.12 * R / 30 }, color: '#15151a', params: { detailX: 10, detailY: 8 } },
-            { type: 'Sphere', id: 'SockR', pos: { x:  0.28 * R, y: cy - 0.02 * R, z: fz }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.16 * R / 30, y: 0.18 * R / 30, z: 0.12 * R / 30 }, color: '#15151a', params: { detailX: 10, detailY: 8 } },
-            { type: 'Cube', id: 'Nose', pos: { x: 0, y: cy + 0.18 * R, z: fz }, rot: { x: 0, y: 0, z: Math.PI / 4 }, scale: { x: 0.12 * R / 50, y: 0.12 * R / 50, z: 0.06 * R / 50 }, color: '#15151a' }
-        ];
-        for (let i = 0; i < 4; i++) children.push({ type: 'Cube', id: 'Tooth' + i, pos: { x: (i - 1.5) * 0.16 * R, y: cy + 0.66 * R, z: 0.42 * R }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.1 * R / 50, y: 0.18 * R / 50, z: 0.08 * R / 50 }, color: '#ffffff' });
-        return { color: bone, children };
-    };
-
-    // ─────────────────────────────────────────────────────────────────
-    //  Registry — maps type names to recipe functions
-    // ─────────────────────────────────────────────────────────────────
     const RECIPES = {
-        // Faces 😀
-        Grin:         recipeGrin,
-        Neutral:      recipeNeutral,
-        Sad:          recipeSad,
-        Cool:         recipeCool,
-        Love:         recipeLove,
-        Surprised:    recipeSurprised,
-        Robot:        recipeRobot,
-        Ghost:        recipeGhost,
-        Alien:        recipeAlien,
-        Skull:        recipeSkull,
-        // Existing
-        Ramp:         recipeRamp,
-        Cone:         recipeCone,
-        Tree:         recipeTree,
-        Bldg:         recipeBuilding,
-        Rock:         recipeRock,
-        Chair:        recipeChair,
-        TrafficLight: recipeTrafficLight,
-        Bike:         recipeBicycle,
-        House:        recipeHouse,
-        Temple:       recipeTemple,
-        Door:         recipeDoor,
-        Flag:         recipeFlag,
-        Barrier:      recipeBarrier,
-        Barrel:       recipeBarrel,
-        GasPump:      recipeGasPump,
-        Pine:         recipePine,
-        Palm:         recipePalm,
-        Sign:         recipeSign,
-        TrashCan:     recipeTrashCan,
-        BusStop:      recipeBusStop,
-        // New — Nature
-        Bush:         recipeBush,
-        Flower:       recipeFlower,
-        Mushroom:     recipeMushroom,
-        Cactus:       recipeCactus,
-        Boulder:      recipeBoulder,
-        // New — Urban
-        Fountain:     recipeFountain,
-        StreetLamp:   recipeStreetLamp,
-        Bench:        recipeBench,
-        // New — Transit
-        Hydrant:      recipeHydrant,
-        // New — Props
-        Crate:        recipeCrate,
-        Lantern:      recipeLantern,
-        // New — Fun
-        Tent:         recipeTent,
-        Balloon:      recipeBalloon,
-        Torch:        recipeTorch,
-        Crystal:      recipeCrystal
+        // ── Buildings ───────────────────────────────────────────────────
+        House: () => [B(CREAM, 190, 120, 160, 0, 0, 0, 3), P('#b5533f', [[-112, 0], [112, 0], [0, 82]], 184, 0, 118, 0), B('#8f5a45', 22, 60, 22, 54, 150, -30, 2),
+            B(TEAL, 42, 84, 6, -40, 0, 80, 2), S(YELLOW, 3, 3, 3, -26, 42, 85), B(WHITE, 60, 50, 6, 42, 44, 80, 2), B(GLASS, 50, 40, 8, 42, 49, 80, 1), B(STONE, 62, 8, 30, -40, 0, 92, 2)],
+        Bldg: () => [B('#5c6a80', 150, 420, 150, 0, 0, 0, 4), B('#48546a', 160, 12, 160, 0, 418, 0, 3), B(INK, 130, 66, 6, 0, 0, 74, 2), B(GLASS, 118, 54, 8, 0, 6, 74, 1),
+            ...each([92, 156, 220, 284, 348], (y) => B(GLASS, 154, 34, 120, 0, y, 0, 2)), ...each([92, 156, 220, 284, 348], (y) => B(GLASS, 120, 34, 154, 0, y, 0, 2)), B(STEEL, 46, 26, 40, 30, 428, -20, 3), C(STEEL, 2, 1, 70, -44, 428, 30, 6)],
+        Shop: () => [B('#d9cbb0', 200, 170, 120, 0, 0, -10, 3), B('#8c4a3f', 206, 14, 128, 0, 168, -10, 3), B(NAVY, 186, 30, 8, 0, 128, 52, 3), B(YELLOW, 90, 8, 10, 0, 139, 52, 2),
+            B(GLASS, 96, 78, 6, -40, 32, 50, 1), B(WHITE, 104, 32, 10, -40, 0, 50, 2), B(TEAL, 46, 108, 6, 62, 0, 50, 2), B(GLASS, 32, 50, 8, 62, 48, 50, 1),
+            ...each([-80, -40, 0, 40, 80], (x, i) => B(i % 2 ? WHITE : RED, 40, 5, 54, x, 112, 72, 1.5, [-22, 0, 0]))],
+        Shutter: () => [B('#a9a294', 200, 210, 20, 0, 0, -6, 3), B(STEEL, 160, 168, 6, 0, 0, 6, 1), ...each([14, 38, 62, 86, 110, 134, 158], (y) => B('#a3aab4', 158, 14, 5, 0, y, 9, 2)), B(INK, 172, 22, 26, 0, 166, 8, 3)],
+        Temple: () => [B(STONE, 230, 12, 200, 0, 0, 0, 2), B(WHITE, 206, 12, 176, 0, 12, 0, 2), ...each([[-84, 70], [-28, 70], [28, 70], [84, 70], [-84, -70], [84, -70]], ([x, z]) => L(WHITE, [[0, 0], [15, 0], [15, 6], [10, 12], [8.5, 130], [14, 138], [14, 144], [0, 144]], x, 24, z, 14)),
+            B(CREAM, 214, 18, 184, 0, 168, 0, 2), P(WHITE, [[-116, 0], [116, 0], [0, 46]], 192, 0, 186, 0)],
+        Arch: () => [B(STONE, 40, 190, 50, -70, 0, 0, 3), B(STONE, 40, 190, 50, 70, 0, 0, 3), B(CREAM, 196, 34, 60, 0, 190, 0, 3), B(SLATE, 48, 12, 58, -70, 0, 0, 2), B(SLATE, 48, 12, 58, 70, 0, 0, 2), P(CREAM, [[-86, 0], [86, 0], [0, 30]], 54, 0, 224, 0)],
+        Stairs: () => [...each([0, 1, 2, 3, 4, 5, 6, 7], (i) => B(i % 2 ? '#7b8593' : '#8b95a3', 104, 6, 26, 0, 14 + i * 20, 70 - i * 20, 1.5)),
+            ...each([-54, 54], (x) => B(BLUE, 6, 14, 236, x, 74, 0, 2, [-45, 0, 0])), ...each([-54, 54], (x) => B(BLUE, 5, 5, 224, x, 158, 6, 2, [-45, 0, 0])),
+            ...each([[-54, 68, 28], [54, 68, 28], [-54, -72, 160], [54, -72, 160]], ([x, z, y]) => B(BLUE, 5, 66, 5, x, y - 6, z, 1.5)), B('#8b95a3', 116, 8, 60, 0, 168, -102, 2)],
+        Railing: () => [...each([-74, -25, 25, 74], (x) => B(BLUE, 5, 92, 5, x, 0, 0, 1.5)), ...each([30, 60, 90], (y) => C(BLUE, 3, 3, 158, 0, y - 77, 0, 10, [0, 0, 90]))],
+        Bridge: () => [B(BARK, 160, 5, 92, 0, 0, 0, 1), ...each([-64, -32, 0, 32, 64], (x) => B(WOOD, 29, 4, 96, x, 4, 0, 1)), ...each([-46, 46], (z) => B(BARK, 160, 6, 6, 0, 60, z, 2)), ...each([[-74, -46], [74, -46], [-74, 46], [74, 46]], ([x, z]) => B(BARK, 8, 66, 8, x, 0, z, 2))],
+        Ramp: () => [P('#9aa2ae', [[-80, 0], [80, 0], [80, 62]], 120, 0, 0, 0, [0, 90, 0]), ...each([-30, 0, 30], (x) => B(YELLOW, 10, 2, 60, x, 30.5, 0, 0.5, [-21, 0, 0]))],
+        Door: () => [B(WHITE, 104, 206, 14, 0, 0, 0, 2), B(TEAL, 86, 194, 16, 0, 0, 0, 2), B('#357d7a', 62, 70, 19, 0, 108, 0, 2), B('#357d7a', 62, 70, 19, 0, 20, 0, 2), S(YELLOW, 5, 5, 5, 34, 92, 12), S(YELLOW, 5, 5, 5, 34, 92, -12)],
+
+        // ── Nature ──────────────────────────────────────────────────────
+        Tree: () => [L(BARK, [[0, 0], [19, 0], [11, 24], [9, 110], [0, 110]], 0, 0, 0, 10, true), F(GREEN, 64, 52, 60, 0, 160, 0, 2), F('#7fb56a', 44, 38, 42, 32, 196, 12, 5), F('#5f9654', 42, 36, 40, -36, 178, -10, 8)],
+        Pine: () => [C(BARK, 10, 7, 40, 0, 0, 0, 9), C(PINE, 60, 14, 84, 0, 32, 0, 11), C('#478a62', 48, 9, 78, 0, 84, 0, 11), C('#52976d', 34, 0.5, 78, 0, 134, 0, 11)],
+        Birch: () => [C('#ece7da', 7, 5, 150, 0, 0, 0, 9), ...each([28, 66, 98], (y) => B(INK, 12, 3, 13, 0, y, 0, 1)), F('#c9c65a', 40, 56, 40, 0, 178, 0, 3), F('#dcd36a', 28, 36, 28, 18, 214, 8, 6)],
+        Palm: () => [...each([0, 1, 2, 3, 4], (i) => C(i % 2 ? '#94704a' : '#a27d55', 10 - i, 8 - i * 0.8, 42, i * i * 1.8, i * 40, 0, 9, [0, 0, 4 + i * 2])),
+            ...each([0, 60, 120, 180, 240, 300], (a) => S('#5d9c58', 50, 4, 13, 32 + Math.cos(a * DEG) * 42, 196, -Math.sin(a * DEG) * 42, [0, a, -20])), S('#6b4a30', 8, 8, 8, 38, 188, 8), S('#6b4a30', 8, 8, 8, 24, 187, -5)],
+        Bush: () => [F(GREEN, 44, 34, 38, 0, 28, 0, 4), F('#7fb56a', 28, 24, 26, 30, 22, 12, 7), F('#5f9654', 28, 24, 26, -30, 22, 8, 9)],
+        Flower: () => each([[-26, 8, PINK, 44], [4, -8, YELLOW, 56], [28, 12, WHITE, 38]], ([x, z, c, h]) => [C(GREEN, 2, 1.5, h, x, 0, z, 6), S(c, 13, 5, 13, x, h, z), S(c === YELLOW ? ORANGE : YELLOW, 5, 6, 5, x, h + 2, z), S(GREEN, 10, 2, 4, x + 8, h * 0.4, z, [0, 0, 25])]).flat(),
+        Mushroom: () => [L(WHITE, [[0, 0], [16, 0], [10, 20], [11, 48], [0, 48]], 0, 0, 0, 14, true), L(RED, [[0, 0], [40, 0], [44, 8], [34, 28], [16, 40], [0, 43]], 0, 42, 0, 20, true), S(WHITE, 7, 4, 7, 16, 76, 16), S(WHITE, 6, 4, 6, -18, 73, 14), S(WHITE, 5, 3, 5, 2, 66, 34)],
+        Cactus: () => [L(PINE, [[0, 0], [17, 0], [20, 60], [18, 120], [9, 138], [0, 142]], 0, 0, 0, 12, true), C(PINE, 9, 9, 34, 30, 52, 0, 10, [0, 0, 90]), L(PINE, [[0, 0], [10, 0], [10, 34], [5, 44], [0, 46]], 44, 64, 0, 10, true), C(PINE, 8, 8, 30, -28, 32, 0, 10, [0, 0, 90]), L(PINE, [[0, 0], [9, 0], [9, 44], [5, 54], [0, 56]], -40, 42, 0, 10, true), S(PINK, 8, 6, 8, 0, 143, 0)],
+        Rock: () => [R(STONE, 42, 30, 36, 0, 20, 0, 2), R(SLATE, 20, 15, 18, 40, 9, 16, 5)],
+        Boulder: () => [R(STONE, 70, 62, 62, 0, 44, 0, 4), R(SLATE, 36, 30, 32, 58, 20, 24, 8), F(GREEN, 34, 7, 28, -6, 98, 2, 3)],
+        Log: () => [C(BARK, 20, 18, 130, 0, -45, 0, 12, [0, 0, 90]), C('#d8b585', 15, 15, 132, 0, -46, 0, 12, [0, 0, 90]), F(GREEN, 26, 6, 14, -14, 38, 0, 6)],
+
+        // ── Street ──────────────────────────────────────────────────────
+        StreetLamp: () => [L(INK, [[0, 0], [14, 0], [13, 10], [6, 18], [4.5, 220], [0, 220]], 0, 0, 0, 12), C(INK, 3.5, 3.5, 60, 26, 186, 0, 8, [0, 0, 90]), B(INK, 40, 8, 18, 46, 212, 0, 3), B(GLOW, 32, 4, 13, 46, 209, 0, 1.5)],
+        Bench: () => [...each([-17, 0, 17], (z) => B(WOOD, 124, 5, 14, 0, 40, z, 2)), ...each([58, 76], (y) => B(WOOD, 124, 14, 5, 0, y, -27, 2, [-8, 0, 0])), ...each([-46, 46], (x) => B(INK, 6, 40, 42, x, 0, -2, 2)), ...each([-46, 46], (x) => B(INK, 6, 54, 5, x, 38, -27, 2, [-8, 0, 0]))],
+        Fountain: () => [L(STONE, [[0, 0], [78, 0], [78, 30], [68, 30], [66, 18], [0, 18]], 0, 0, 0, 28), C('#6fb8d6', 67, 67, 4, 0, 20, 0, 28), L(STONE, [[0, 0], [14, 0], [9, 12], [9, 44], [14, 52], [34, 62], [36, 68], [0, 68]], 0, 20, 0, 20), C('#8fcbe2', 31, 31, 3, 0, 86, 0, 20), L('#d2eef7', [[0, 0], [5, 0], [3, 34], [0, 40]], 0, 88, 0, 10, true)],
+        Hydrant: () => [L(RED, [[0, 0], [18, 0], [18, 6], [13, 8], [13, 44], [17, 46], [17, 51], [12, 60], [4, 65], [0, 65]], 0, 0, 0, 16), C(YELLOW, 6, 6, 40, 0, 12, 0, 10, [0, 0, 90]), C(YELLOW, 7, 7, 12, 0, 24, 14, 10, [90, 0, 0])],
+        TrashCan: () => [L(PINE, [[0, 0], [20, 0], [24, 66], [0, 66]], 0, 0, 0, 18), L(INK, [[0, 0], [27, 0], [27, 6], [20, 16], [0, 18]], 0, 66, 0, 18), ...each([18, 42], (y) => T('#326647', 23, 1.6, 0, y, 0, [90, 0, 0]))],
+        Sign: () => [C(STEEL, 3, 3, 150, 0, 0, 0, 8), B(WHITE, 84, 46, 5, 0, 100, 2, 4), B(BLUE, 78, 40, 6, 0, 103, 2, 3), P(WHITE, [[0, 0], [0, 20], [18, 10]], 2, 16, 113, 6), B(WHITE, 32, 6, 2, -10, 120, 6, 0.8)],
+        Vending: () => [B(RED, 80, 176, 62, 0, 0, 0, 5), B(INK, 54, 112, 6, -8, 50, 30, 3), ...each([60, 86, 112, 136], (y, i) => B([YELLOW, TEAL, ORANGE, WHITE][i], 44, 16, 5, -8, y, 33, 3)), B(WHITE, 12, 26, 5, 30, 90, 30, 2), B(INK, 50, 18, 6, -8, 20, 30, 3)],
+        Mailbox: () => [B(BLUE, 46, 62, 42, 0, 22, 0, 4), C(BLUE, 21, 21, 46, 0, 61, 0, 20, [0, 0, 90]), ...legs(NAVY, 36, 32, 24, 6), B(INK, 34, 5, 4, 0, 88, 20, 1), B(WHITE, 24, 16, 3, 0, 46, 21, 1.5)],
+        Kiosk: () => [B(TEAL, 150, 70, 90, 0, 0, 0, 4), B(CREAM, 160, 6, 100, 0, 70, 0, 2), ...each([[-70, 40], [70, 40], [-70, -40], [70, -40]], ([x, z]) => B(WHITE, 6, 90, 6, x, 74, z, 1.5)), ...each([-64, -32, 0, 32, 64], (x, i) => B(i % 2 ? WHITE : ORANGE, 32, 8, 118, x, 162, 0, 2)), ...each([-44, 0, 44], (x, i) => B([RED, YELLOW, GREEN][i], 32, 16, 28, x, 76, 22, 3))],
+
+        // ── Transit ─────────────────────────────────────────────────────
+        Car: () => [B(YELLOW, 104, 38, 216, 0, 20, 0, 12), B(INK, 88, 34, 116, 0, 54, -10, 12), B(YELLOW, 80, 8, 92, 0, 82, -12, 4), ...each([-34, 34], (x) => B(GLOW, 20, 10, 5, x, 38, 107, 2)), ...each([-34, 34], (x) => B(RED, 20, 9, 5, x, 40, -107, 2)), B(INK, 88, 9, 6, 0, 22, 107, 2), ...each([[-46, 66], [46, 66], [-46, -66], [46, -66]], ([x, z]) => wheel(21, 18, x, z)).flat()],
+        Bike: () => [...each([-44, 44], (x) => T(INK, 28, 3, x, 31, 0)), ...each([-44, 44], (x) => C(STEEL, 4, 4, 10, x, 26, 0, 10, [90, 0, 0])), C(TEAL, 3, 3, 52, -19, 30, 0, 8, [0, 0, 52]), C(TEAL, 3, 3, 56, 14, 31, 0, 8, [0, 0, 40]), C(TEAL, 3, 3, 52, 6, 48, 0, 8, [0, 0, 90]), C(TEAL, 3, 3, 46, -14, 34, 0, 8, [0, 0, -18]), C(TEAL, 3, 3, 56, 38, 30, 0, 8, [0, 0, -14]), B(INK, 26, 6, 12, -22, 80, 0, 3), C(INK, 2.5, 2.5, 46, 31, 66, 0, 8, [90, 0, 0]), C(STEEL, 9, 9, 4, -4, 27, 0, 12, [90, 0, 0])],
+        TrafficLight: () => [L(INK, [[0, 0], [12, 0], [11, 8], [4, 12], [4, 172], [0, 172]], 0, 0, 0, 10), B(INK, 34, 84, 26, 0, 150, 6, 6), ...each([[210, RED], [186, YELLOW], [162, GREEN]], ([y, c]) => S(c, 9, 9, 5, 0, y, 19)), B(INK, 42, 5, 30, 0, 233, 6, 2)],
+        BusStop: () => [...each([[-72, -30], [72, -30], [-72, 26], [72, 26]], ([x, z]) => B(INK, 6, 170, 6, x, 0, z, 1.5)), B(NAVY, 168, 9, 84, 0, 170, 0, 3), B(GLASS, 138, 120, 3, 0, 34, -30, 1), B(WOOD, 104, 6, 26, -12, 42, -12, 2), B(INK, 5, 42, 20, -52, 0, -12, 1.5), B(INK, 5, 42, 20, 28, 0, -12, 1.5), B(BLUE, 5, 96, 50, 72, 42, -2, 2), B(WHITE, 7, 60, 38, 72, 66, -2, 1)],
+        GasPump: () => [B(STONE, 84, 12, 60, 0, 0, 0, 3), B(WHITE, 58, 132, 38, 0, 12, 0, 5), B(RED, 62, 30, 42, 0, 118, 0, 5), B(INK, 40, 26, 5, 0, 80, 18, 2), B(GLASS, 34, 20, 6, 0, 83, 18, 1), B(INK, 9, 26, 14, 34, 66, 6, 3), T(INK, 20, 2.6, 36, 46, 6, [0, 90, 0])],
+        Cone: () => [B(INK, 46, 5, 46, 0, 0, 0, 2), L(ORANGE, [[0, 0], [17, 0], [4, 58], [0, 58]], 0, 5, 0, 18), C(WHITE, 13.5, 10, 14, 0, 22, 0, 18), C(WHITE, 8.2, 5.8, 9, 0, 43, 0, 18)],
+        Barrier: () => [...each([-54, 54], (x) => B(STEEL, 6, 92, 6, x, 0, 0, 1.5)), ...each([-54, 54], (x) => B(STEEL, 8, 5, 60, x, 0, 0, 2)), ...each([44, 72], (y) => B(WHITE, 138, 18, 5, 0, y, 4, 2)), ...each([-52, -17, 18, 53], (x) => B(RED, 17, 18, 6, x, 72, 4, 1)), ...each([-35, 0, 35], (x) => B(RED, 17, 18, 6, x, 44, 4, 1))],
+        Tires: () => [...each([12, 34, 56], (y, i) => T([INK, '#3a3d45', INK][i], 24, 11, i * 2 - 2, y, 0, [90, 0, 0])), T(RED, 24, 11.2, 0, 78, 0, [90, 0, 0])],
+        Flag: () => [L(INK, [[0, 0], [16, 0], [14, 6], [3, 9], [2.5, 190], [0, 190]], 0, 0, 0, 10), B(WHITE, 72, 48, 3, 38, 138, 0, 1), ...each([[14, 0], [50, 0], [32, 1], [68, 1], [14, 2], [50, 2]], ([x, r]) => B(INK, 18, 16, 4, x - 1, 170 - r * 16, 0, 0.5))],
+
+        // ── Home ────────────────────────────────────────────────────────
+        Table: () => [B(WOOD, 130, 7, 78, 0, 66, 0, 3), ...legs(BARK, 110, 58, 67, 7), L(WHITE, [[0, 0], [8, 0], [10, 16], [0, 16]], -26, 73, 8, 14), L(TEAL, [[0, 0], [8, 0], [10, 16], [0, 16]], 28, 73, -6, 14)],
+        Chair: () => [B(WOOD, 48, 6, 46, 0, 40, 0, 3), ...legs(BARK, 38, 36, 41, 5), ...each([-19, 19], (x) => B(BARK, 5, 52, 5, x, 44, -20, 1.5, [-6, 0, 0])), B(WOOD, 46, 20, 5, 0, 76, -23, 3, [-6, 0, 0])],
+        Sofa: () => [B(TEAL, 170, 28, 76, 0, 12, 0, 7), B(TEAL, 170, 60, 20, 0, 30, -30, 9), ...each([-78, 78], (x) => B('#357d7a', 22, 50, 78, x, 12, 0, 9)), ...each([-34, 34], (x) => B('#4ea39f', 64, 14, 54, x, 38, 6, 6)), ...each([[-74, 28], [74, 28], [-74, -28], [74, -28]], ([x, z]) => C(BARK, 4, 5, 12, x, 0, z, 8)), B(YELLOW, 34, 34, 12, -48, 50, -10, 6, [-16, 0, 8])],
+        Bed: () => [B(WOOD, 124, 22, 190, 0, 10, 0, 4), B(WHITE, 116, 20, 180, 0, 30, 2, 8), B(BLUE, 120, 14, 120, 0, 40, 32, 7), ...each([-28, 28], (x) => B(WHITE, 46, 14, 30, x, 48, -66, 6)), B(WOOD, 128, 76, 8, 0, 8, -96, 4)],
+        Shelf: () => [...each([-58, 58], (x) => B(WOOD, 6, 180, 34, x, 0, 0, 2)), ...each([4, 60, 116, 172], (y) => B(WOOD, 116, 5, 34, 0, y, 0, 1.5)), ...each([[-40, 9, RED], [-26, 9, NAVY], [-12, 9, YELLOW], [30, 65, TEAL], [16, 65, CREAM], [-34, 121, ORANGE]], ([x, y, c]) => B(c, 12, 38, 24, x, y, 0, 1.5)), S(WHITE, 13, 13, 13, 30, 134, 0)],
+        Desk: () => [B(CREAM, 140, 6, 68, 0, 68, 0, 2), B(NAVY, 36, 68, 60, 48, 0, 0, 3), B(INK, 5, 68, 60, -62, 0, 0, 1.5), B(INK, 64, 40, 5, -10, 86, -14, 3), B(GLASS, 58, 34, 6, -10, 89, -13, 1), B(INK, 8, 14, 6, -10, 74, -16, 1), B(STEEL, 50, 3, 18, -10, 74, 14, 1)],
+        Plant: () => [L(ORANGE, [[0, 0], [16, 0], [22, 34], [25, 34], [25, 40], [0, 40]], 0, 0, 0, 16), ...each([0, 72, 144, 216, 288], (a, i) => S(i % 2 ? GREEN : '#5f9654', 9, 40, 5, Math.cos(a * DEG) * 17, 74, -Math.sin(a * DEG) * 17, [0, a, -24])), S('#7fb56a', 9, 42, 6, 0, 84, 0)],
+        FloorLamp: () => [L(INK, [[0, 0], [20, 0], [19, 4], [2.5, 6], [2.5, 140], [0, 140]], 0, 0, 0, 16), L(GLOW, [[0, 0], [28, 0], [19, 36], [0, 36]], 0, 126, 0, 20)],
+        TV: () => [B(WOOD, 130, 34, 36, 0, 8, 0, 3), ...legs(BARK, 110, 24, 10, 5), B(INK, 118, 70, 7, 0, 50, 0, 3), B('#3c5f86', 110, 62, 8, 0, 54, 0, 1), B(INK, 34, 8, 14, 0, 42, 0, 2)],
+
+        // ── Objects ─────────────────────────────────────────────────────
+        Crate: () => [B('#c69a63', 74, 74, 74, 0, 0, 0, 2), ...each([0, 64], (y) => B(WOOD, 80, 10, 80, 0, y, 0, 2)), ...each([[-35, 35], [35, 35], [-35, -35], [35, -35]], ([x, z]) => B(WOOD, 10, 74, 10, x, 0, z, 2)), B(WOOD, 9, 86, 78, 0, -6, 0, 2, [0, 0, 45])],
+        Barrel: () => [L(BLUE, [[0, 0], [25, 0], [26, 3], [26, 27], [28, 29], [28, 31], [26, 33], [26, 57], [28, 59], [28, 61], [26, 63], [26, 86], [24, 90], [22, 86], [0, 86]], 0, 0, 0, 22), C(STEEL, 4, 4, 4, 11, 86, 6, 10)],
+        Tank: () => [L('#4f9a5f', [[0, 0], [52, 0], [62, 12], [62, 150], [50, 172], [26, 182], [0, 184]], 0, 12, 0, 28, true), ...each([44, 124], (y) => T('#3f7f4d', 62, 3, 0, y, 0, [90, 0, 0])), C(STEEL, 10, 10, 20, 0, 190, 0, 12), ...each([0, 120, 240], (a) => B(INK, 10, 20, 10, Math.cos(a * DEG) * 46, 0, Math.sin(a * DEG) * 46, 2)), B(YELLOW, 40, 28, 4, 0, 92, 62, 2), C(INK, 14, 14, 6, 0, 54, 62, 16, [90, 0, 0])],
+        Container: () => [B('#c9573f', 160, 130, 300, 0, 4, 0, 3), ...each([-120, -80, -40, 0, 40, 80, 120], (z) => B('#b54b35', 166, 116, 12, 0, 11, z, 2)), ...each([-39, 39], (x) => B('#d96a50', 74, 116, 5, x, 11, 151, 2)), ...each([-14, 14], (x) => B(STEEL, 4, 112, 5, x, 13, 155, 1))],
+        Pallet: () => [...each([-44, 0, 44], (x) => B(BARK, 10, 9, 90, x, 0, 0, 1.5)), ...each([-39, -19.5, 0, 19.5, 39], (z) => B(WOOD, 100, 4, 14, 0, 9, z, 1))],
+        Pipes: () => [...each([[-62, 0], [62, 0]], ([x]) => L(STEEL, [[0, 0], [16, 0], [16, 5], [10, 6], [10, 150], [0, 150]], x, 0, 0, 14)), C(STEEL, 10, 10, 128, 0, 86, 0, 14, [0, 0, 90]), ...each([-62, 62], (x) => S('#a3aab4', 14, 14, 14, x, 150, 0)), T(RED, 15, 3, 0, 150, 18), C(RED, 2.5, 2.5, 18, 0, 141, 9, 8, [90, 0, 0])],
+        Ladder: () => [...each([-22, 22], (x) => B(YELLOW, 6, 200, 6, x, 0, 0, 2)), ...each([20, 48, 76, 104, 132, 160, 186], (y) => C(STEEL, 2.5, 2.5, 42, 0, y - 21, 0, 8, [0, 0, 90]))],
+        Lantern: () => [L(INK, [[0, 0], [12, 0], [10, 6], [2.5, 8], [2.5, 70], [0, 70]], 0, 0, 0, 10), L('#e8604c', [[0, 0], [12, 0], [24, 12], [26, 24], [24, 36], [12, 48], [0, 48]], 0, 70, 0, 14, true), C(INK, 13, 13, 5, 0, 68, 0, 12), C(INK, 13, 13, 5, 0, 115, 0, 12)],
+
+        // ── Fun ─────────────────────────────────────────────────────────
+        Tent: () => [P(ORANGE, [[-76, 0], [76, 0], [0, 104]], 150, 0, 0, 0), P('#7c3b26', [[-34, 0], [34, 0], [0, 76]], 3, 0, 0, 75), B(CREAM, 6, 6, 160, 0, 101, 0, 2), ...each([-1, 1], (s) => P('#f3a35d', [[0, 0], [26, 0], [0, 78]].map(([x, y]) => [x * s, y]), 4, s * 46, 0, 78, [0, s * -28, 0]))],
+        Campfire: () => [...each([0, 60, 120], (a) => C(BARK, 6, 5, 66, 0, -20, 0, 8, [0, a, 82])), ...each([0, 51, 103, 154, 206, 257, 309], (a, i) => R(SLATE, 11, 9, 10, Math.cos(a * DEG) * 38, 6, Math.sin(a * DEG) * 38, i)), L(ORANGE, [[0, 0], [15, 6], [17, 18], [7, 42], [0, 58]], 0, 14, 0, 9, true), L(GLOW, [[0, 0], [9, 5], [10, 13], [4, 28], [0, 36]], 3, 15, 5, 8, true)],
+        Balloon: () => each([[-14, 128, RED], [16, 146, YELLOW], [2, 112, BLUE]], ([x, y, c]) => [S(c, 21, 25, 21, x, y, 0), C(c, 4, 0.5, 6, x, y - 30, 0, 8), C(WHITE, 0.6, 0.6, y - 32, x * 0.55, 2, 0, 5, [0, 0, x * -0.35])]).flat().concat([B(STONE, 12, 10, 12, 0, 0, 0, 3)]),
+        Torch: () => [C(BARK, 5, 6, 96, 0, 0, 0, 9), L(INK, [[0, 0], [8, 0], [13, 16], [0, 16]], 0, 92, 0, 12), L(ORANGE, [[0, 0], [10, 4], [12, 14], [5, 32], [0, 44]], 0, 104, 0, 9, true), L(GLOW, [[0, 0], [6, 3], [7, 9], [3, 20], [0, 27]], 1, 105, 5, 8, true)],
+        Crystal: () => each([[0, 0, 15, 92, 0, 0], [22, 6, 10, 58, 0, -18], [-20, 8, 11, 66, 0, 16], [4, -18, 9, 48, 14, 0], [6, 20, 8, 38, -18, -6]], ([x, z, r, h, a, b]) => L('#8f7be0', [[0, 0], [r * 0.7, 0], [r, h * 0.7], [0, h]], x, 0, z, 6, false, [a, 0, b])).concat([R(SLATE, 38, 9, 34, 0, 3, 0, 3)]),
+        Arcade: () => [B(NAVY, 64, 168, 60, 0, 0, -6, 5), B(PINK, 66, 28, 66, 0, 142, -3, 4), B(INK, 54, 46, 8, 0, 92, 24, 3, [-12, 0, 0]), B(TEAL, 46, 38, 9, 0, 96, 25, 2, [-12, 0, 0]), B(PINK, 62, 8, 32, 0, 76, 32, 3, [12, 0, 0]), C(INK, 2, 2, 12, -14, 84, 34, 8), S(RED, 5, 5, 5, -14, 98, 34), ...each([[8, YELLOW], [20, WHITE]], ([x, c]) => C(c, 4, 4, 3, x, 83, 36, 10))],
+        FilmLight: () => [...each([0, 120, 240], (a) => C(INK, 2.5, 2.5, 96, Math.cos(a * DEG) * 16, -4, -Math.sin(a * DEG) * 16, 7, [0, a, 20])), C(STEEL, 3, 3, 100, 0, 80, 0, 8), B(INK, 56, 44, 26, 0, 168, 0, 4, [14, 0, 0]), B(GLOW, 48, 36, 6, 0, 169, 13, 2, [14, 0, 0]), ...each([-1, 1], (s) => B(INK, 3, 40, 26, s * 36, 164, 24, 1, [14, s * 28, 0]))],
+        FilmCamera: () => [...each([90, 210, 330], (a) => C(INK, 2.5, 2.5, 116, Math.cos(a * DEG) * 20, -4, -Math.sin(a * DEG) * 20, 7, [0, a, 20])), B(INK, 30, 34, 58, 0, 110, -4, 4), C(INK, 12, 14, 26, 0, 114, 36, 16, [-90, 0, 0]), C(GLASS, 11, 11, 3, 0, 125.5, 49, 16, [90, 0, 0]), ...each([-18, 14], (z) => C('#3f424b', 17, 17, 9, 0, 152, z, 18, [0, 0, 90])), B(STEEL, 14, 12, 18, 16, 128, -26, 3)],
+
+        // ── Faces ───────────────────────────────────────────────────────
+        Grin: () => head(YELLOW, [...eyes(), S('#7c2f25', 22, 13, 6, 0, 32, 41), S(WHITE, 18, 5, 5, 0, 39, 44)]),
+        Neutral: () => head(YELLOW, [...eyes(), B(INK, 30, 5, 5, 0, 28, 41, 2)]),
+        Sad: () => head('#8fb4e8', [...eyes(INK, 54), S(INK, 14, 3, 4, 0, 27, 42), S(INK, 4, 7, 4, -14, 22, 40, [0, 0, 25]), S(INK, 4, 7, 4, 14, 22, 40, [0, 0, -25]), S(WHITE, 5, 8, 4, -24, 38, 39)]),
+        Cool: () => head(YELLOW, [B(INK, 34, 20, 8, -19, 48, 40, 7), B(INK, 34, 20, 8, 19, 48, 40, 7), B(INK, 84, 5, 10, 0, 62, 34, 2), S(INK, 14, 3, 4, 4, 28, 43, [0, 0, 12])]),
+        Love: () => head(YELLOW, [...each([-18, 18], (x) => [S(RED, 7, 7, 4, x - 5, 61, 41, [0, 0, 20]), S(RED, 7, 7, 4, x + 5, 61, 41, [0, 0, -20]), S(RED, 7, 8, 4, x, 54, 42)]).flat(), S('#7c2f25', 18, 11, 6, 0, 30, 41)]),
+        Surprised: () => head(YELLOW, [...eyes(INK, 60, 7), S('#7c2f25', 9, 12, 6, 0, 30, 42)]),
+        Robot: () => [B('#b9c3cf', 84, 68, 72, 0, 6, 0, 12), B(INK, 62, 26, 6, 0, 36, 35, 7), ...each([-15, 15], (x) => S('#64e0f0', 7, 7, 4, x, 49, 38)), B(INK, 34, 6, 5, 0, 18, 36, 2), C(STEEL, 2, 2, 16, 0, 74, 0, 8), S(RED, 6, 6, 6, 0, 93, 0), ...each([-45, 45], (x) => C(STEEL, 11, 11, 10, x, 35, 0, 12, [0, 0, 90]))],
+        Ghost: () => [L(WHITE, [[0, 4], [40, 0], [40, 50], [34, 74], [20, 90], [0, 96]], 0, 6, 0, 22, true), ...each([-26, 0, 26], (x) => S(WHITE, 14, 12, 14, x, 10, 24)), ...eyes(INK, 66, 6).map((e) => ({ ...e, pos: { ...e.pos, z: 34 } })), S('#7c2f25', 7, 9, 5, 0, 46, 39), ...each([-44, 44], (x) => S(WHITE, 14, 9, 10, x, 48, 6, [0, 0, x > 0 ? -30 : 30]))],
+        Alien: () => [L('#9ccf6a', [[0, 0], [14, 2], [30, 22], [42, 56], [36, 84], [18, 98], [0, 100]], 0, 0, 0, 22, true), S(INK, 9, 17, 6, -18, 54, 33, [0, -20, 25]), S(INK, 9, 17, 6, 18, 54, 33, [0, 20, -25]), B(INK, 14, 3, 4, 0, 17, 24, 1), ...each([-14, 14], (x) => [C('#9ccf6a', 1.8, 1.8, 24, x * 1.3, 92, 0, 6, [0, 0, x]), S(YELLOW, 5, 5, 5, x * 1.6, 117, 0)]).flat()],
+        Skull: () => [S(WHITE, 44, 42, 46, 0, 56, 0), B(WHITE, 48, 30, 44, 0, 4, 12, 8), ...each([-17, 17], (x) => S(INK, 12, 13, 8, x, 50, 39)), P(INK, [[-6, 0], [6, 0], [0, 11]], 4, 0, 28, 43), ...each([-14, -5, 5, 14], (x) => B(INK, 2.5, 15, 3, x, 4, 34, 0.5))]
+    };
+    // The colour a model shows in lists, where it is not its first part's.
+    const MAIN = { House: CREAM, Tree: GREEN, Pine: PINE, Bush: GREEN, Rock: STONE, Boulder: STONE, Car: YELLOW, Crystal: '#8f7be0', Barrel: BLUE, Tent: ORANGE };
+
+    const build = (type) => {
+        const children = RECIPES[type]().map((p, i) => ({ id: `${type}Part_${i + 1}`, ...p }));
+        return { color: MAIN[type] || (children[0] && children[0].color) || WHITE, children };
     };
 
     // ─────────────────────────────────────────────────────────────────
-    //  CATEGORIES — emoji-keyboard style grouping
-    //  Each category: { id, label, emoji }. META maps type → { emoji, cat }.
+    //  CATEGORIES
     // ─────────────────────────────────────────────────────────────────
     const CATEGORIES = [
-        { id: 'faces',   label: 'Caras',      emoji: '😀' },
-        { id: 'nature',  label: 'Naturaleza', emoji: '🌿' },
-        { id: 'urban',   label: 'Urbano',     emoji: '🏙️' },
-        { id: 'transit', label: 'Tránsito',   emoji: '🚦' },
-        { id: 'props',   label: 'Objetos',    emoji: '📦' },
-        { id: 'fun',     label: 'Diversión',  emoji: '🎪' }
+        { id: 'build',   label: 'Buildings', emoji: '🏠' },
+        { id: 'nature',  label: 'Nature',    emoji: '🌿' },
+        { id: 'urban',   label: 'Street',    emoji: '🏙️' },
+        { id: 'transit', label: 'Transit',   emoji: '🚦' },
+        { id: 'home',    label: 'Home',      emoji: '🛋️' },
+        { id: 'props',   label: 'Objects',   emoji: '📦' },
+        { id: 'fun',     label: 'Fun',       emoji: '🎪' },
+        { id: 'faces',   label: 'Faces',     emoji: '😀' }
     ];
 
-    const META = {
-        // Faces 😀
-        Grin:      { emoji: '😀', cat: 'faces' },
-        Neutral:   { emoji: '😐', cat: 'faces' },
-        Sad:       { emoji: '😢', cat: 'faces' },
-        Cool:      { emoji: '😎', cat: 'faces' },
-        Love:      { emoji: '😍', cat: 'faces' },
-        Surprised: { emoji: '😮', cat: 'faces' },
-        Robot:     { emoji: '🤖', cat: 'faces' },
-        Ghost:     { emoji: '👻', cat: 'faces' },
-        Alien:     { emoji: '👽', cat: 'faces' },
-        Skull:     { emoji: '💀', cat: 'faces' },
-        // Nature 🌿
-        Tree:     { emoji: '🌳', cat: 'nature' },
-        Pine:     { emoji: '🌲', cat: 'nature' },
-        Palm:     { emoji: '🌴', cat: 'nature' },
-        Rock:     { emoji: '🪨', cat: 'nature' },
-        Bush:     { emoji: '🌿', cat: 'nature' },
-        Flower:   { emoji: '🌷', cat: 'nature' },
-        Mushroom: { emoji: '🍄', cat: 'nature' },
-        Cactus:   { emoji: '🌵', cat: 'nature' },
-        Boulder:  { emoji: '🗿', cat: 'nature' },
-        // Urban 🏙️
-        Bldg:     { emoji: '🏢', cat: 'urban' },
-        House:    { emoji: '🏠', cat: 'urban' },
-        Temple:   { emoji: '🏛️', cat: 'urban' },
-        Fountain: { emoji: '⛲', cat: 'urban' },
-        StreetLamp:{ emoji: '💡', cat: 'urban' },
-        Bench:    { emoji: '🪑', cat: 'urban' },
-        // Transit 🚦
-        TrafficLight: { emoji: '🚦', cat: 'transit' },
-        Cone:     { emoji: '⚠️', cat: 'transit' },
-        Barrier:  { emoji: '🚧', cat: 'transit' },
-        Sign:     { emoji: '🪧', cat: 'transit' },
-        BusStop:  { emoji: '🚏', cat: 'transit' },
-        GasPump:  { emoji: '⛽', cat: 'transit' },
-        Hydrant:  { emoji: '🧯', cat: 'transit' },
-        Bike:     { emoji: '🚲', cat: 'transit' },
-        // Props 📦
-        Chair:    { emoji: '🪑', cat: 'props' },
-        Barrel:   { emoji: '🛢️', cat: 'props' },
-        TrashCan: { emoji: '🗑️', cat: 'props' },
-        Door:     { emoji: '🚪', cat: 'props' },
-        Flag:     { emoji: '🏁', cat: 'props' },
-        Ramp:     { emoji: '📐', cat: 'props' },
-        Crate:    { emoji: '📦', cat: 'props' },
-        Lantern:  { emoji: '🏮', cat: 'props' },
-        // Fun 🎪
-        Tent:     { emoji: '⛺', cat: 'fun' },
-        Balloon:  { emoji: '🎈', cat: 'fun' },
-        Torch:    { emoji: '🔥', cat: 'fun' },
-        Crystal:  { emoji: '💎', cat: 'fun' }
+    // Bump when recipes change: untouched models are refreshed, edited ones stay.
+    const VERSION = 2;
+    const signature = (model) => {
+        const seen = JSON.stringify([model.color, model.scale, model.children], (k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : (k === 'expanded' || k === 'collapsed' || k === 'emoji' ? undefined : v)));
+        let h = 0;
+        for (let i = 0; i < seen.length; i++) h = (Math.imul(h, 31) + seen.charCodeAt(i)) | 0;
+        return h;
     };
+
+    const META = {};
+    const cat = (id, list) => list.split(' ').forEach((pair) => { const [type, emoji] = pair.split(':'); META[type] = { emoji, cat: id }; });
+    cat('build', 'House:🏠 Bldg:🏢 Shop:🏪 Shutter:🏬 Temple:🏛️ Arch:⛩️ Stairs:🪜 Railing:🚸 Bridge:🌉 Ramp:📐 Door:🚪');
+    cat('nature', 'Tree:🌳 Pine:🌲 Birch:🍂 Palm:🌴 Bush:🌿 Flower:🌷 Mushroom:🍄 Cactus:🌵 Rock:🪨 Boulder:🗿 Log:🪵');
+    cat('urban', 'StreetLamp:💡 Bench:🪑 Fountain:⛲ Hydrant:🧯 TrashCan:🗑️ Sign:🪧 Vending:🥤 Mailbox:📮 Kiosk:🍊');
+    cat('transit', 'Car:🚕 Bike:🚲 TrafficLight:🚦 BusStop:🚏 GasPump:⛽ Cone:🔶 Barrier:🚧 Tires:🛞 Flag:🏁');
+    cat('home', 'Table:🍽️ Chair:💺 Sofa:🛋️ Bed:🛏️ Shelf:📚 Desk:🖥️ Plant:🪴 FloorLamp:🔆 TV:📺');
+    cat('props', 'Crate:📦 Barrel:🛢️ Tank:🟢 Container:🟥 Pallet:🟫 Pipes:🔧 Ladder:🧗 Lantern:🏮');
+    cat('fun', 'Tent:⛺ Campfire:🔥 Balloon:🎈 Torch:🕯️ Crystal:🔮 Arcade:🕹️ FilmLight:🔦 FilmCamera:🎥');
+    cat('faces', 'Grin:😀 Neutral:😐 Sad:😢 Cool:😎 Love:😍 Surprised:😮 Robot:🤖 Ghost:👻 Alien:👽 Skull:💀');
 
     // ─────────────────────────────────────────────────────────────────
     //  Public API
@@ -872,13 +193,33 @@ const PrefabLibrary = (() => {
          * @param {Modeller} m   - Modeller instance (provides _nextName, _pushGroup, etc.)
          * @returns {object|null} The created scene object, or null if type unknown.
          */
-        spawn(type, m) {
+        spawn(type, m, quiet = false) {
             const recipe = RECIPES[type];
             if (!recipe) { console.warn('[PrefabLibrary] Unknown prefab type:', type); return null; }
-            const u = humanScale();
-            const { color, children, pos } = recipe(u);
+            const { color, children } = build(type);
             const id = m._nextName(type);
-            return m._pushGroup(id, color, children, pos);
+            const obj = m._pushGroup(id, color, children, quiet);
+            obj.metadata = { stock: signature(obj) };
+            return obj;
+        },
+
+        VERSION,
+
+        /**
+         * May this stored model be replaced by the current recipe? Yes when it
+         * is one of ours and nobody has changed it since it was built.
+         */
+        isUntouched(model) {
+            const stock = model && model.metadata && model.metadata.stock;
+            return stock === undefined ? !(model && model.metadata && model.metadata.kept) : stock === signature(model);
+        },
+
+        /** 'TrafficLight_2' → 'Traffic Light 2'. The first of a kind has no number. */
+        labelForId(id) {
+            const [, type, n] = /^(.*?)(?:_(\d+))?$/.exec(String(id));
+            if (!RECIPES[type]) return String(id);
+            const name = type === 'Bldg' ? 'Building' : type.replace(/([a-z])([A-Z])/g, '$1 $2');
+            return n && n !== '1' ? `${name} ${n}` : name;
         },
 
         /** List of all registered prefab type names. */
@@ -924,18 +265,15 @@ const PrefabLibrary = (() => {
         buildDefaultAsset(type) {
             const recipe = RECIPES[type];
             if (!recipe) return null;
-            const u = humanScale();
-            const { color, children, pos } = recipe(u);
+            const { color, children } = build(type);
             const id = `${type}_1`;
-            return {
-                id, name: id, emoji: this.emojiFor(type),
-                tags: ['cat:' + this.categoryFor(type)],
-                model: {
-                    id, type: 'Group',
-                    pos: pos || { x: 0, y: 0, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 },
-                    color, children
-                }
+            const model = {
+                id, type: 'Group',
+                pos: { x: 0, y: 0, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 },
+                color, children
             };
+            model.metadata = { stock: signature(model) };
+            return { id, name: this.labelForId(id), emoji: this.emojiFor(type), tags: ['cat:' + this.categoryFor(type)], model };
         },
 
         /** Build default AssetDefinitions for every prefab type. */

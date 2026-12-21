@@ -8,7 +8,7 @@ class Raycaster {
     // Returns the closest object from the list that intersects with the mouse ray
     intersectObjects(mouseX, mouseY, objects) {
         let closest = null;
-        let minZ = Infinity;
+        let best = Infinity;
 
         for (let obj of objects) {
             // obj: { id: 'LeftKnee', pos: vector(x,y,z), radius: 10 }
@@ -20,12 +20,11 @@ class Raycaster {
             // Use radius if provided, else default
             let r = obj.radius || 20;
 
-            if (d < r) {
-                // Check depth (sPos.z)
-                if (sPos.z < minZ) {
-                    minZ = sPos.z;
-                    closest = obj;
-                }
+            // The one nearest the cursor wins; depth only settles near ties.
+            const score = d + sPos.z * 0.001;
+            if (d < r && score < best) {
+                best = score;
+                closest = obj;
             }
         }
         return closest;

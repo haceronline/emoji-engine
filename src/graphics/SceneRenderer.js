@@ -74,7 +74,8 @@ class SceneRenderer {
                 let dx = obj.params ? (obj.params.detailX || 16) : 16;
                 let dy = obj.params ? (obj.params.detailY || 16) : 16;
 
-                if (obj.type === 'Cube') box(50);
+                if (obj.type === 'Shape') AGShapes.draw(obj.params);
+                else if (obj.type === 'Cube') box(50);
                 else if (obj.type === 'Sphere') sphere(30, dx, dy);
                 else if (obj.type === 'Cylinder') cylinder(25, 50, dx, 1);
                 else if (obj.type === 'Cone') cone(25, 50, dx, 1, true);
@@ -95,8 +96,8 @@ class SceneRenderer {
                     line(0, -10, 0, 0, 10, 0);
                     line(0, 0, -10, 0, 0, 10);
                 } else {
-                    // Bounding Box hint
-                    box(55);
+                    const h = AGShapes.half(obj);
+                    box(h[0] * 2.08, h[1] * 2.08, h[2] * 2.08);
                 }
                 pop();
             }

@@ -5,6 +5,7 @@
     const KEY = 'asset_registry';
     const SCHEMA = 'asset_registry';
     const STORAGE_VERSION = 1;
+    const LIBRARY_KEY = 'asset_library_version';
 
     function deepClone(v) {
         return JSON.parse(JSON.stringify(v));
@@ -82,7 +83,7 @@
         syncFromModelObjects(objects) {
             const list = (Array.isArray(objects) ? objects : []).map((obj) => normalizeAsset({
                 id: obj.id,
-                name: obj.id,
+                name: (typeof PrefabLibrary !== 'undefined' && PrefabLibrary.labelForId) ? PrefabLibrary.labelForId(obj.id) : obj.id,
                 emoji: obj.emoji || '📦',
                 model: obj,
                 tags: obj.tags || []
@@ -94,18 +95,21 @@
             return this.getAll().find((a) => a.id === id) || null;
         },
 
-        // Seed any missing default prefab assets so PLAY/MAPS always have the
-        // full catalog (including newly-added prefab types) even before the
-        // MODELS studio has been opened. Idempotent: only adds what's absent.
+        // Bring the ready-made models up to date once per library version, so
+        // PLAY and MAPS have them all before MODELS is ever opened. Models the
+        // user has edited are left alone, and ones they delete stay deleted.
         ensureDefaults() {
             if (typeof PrefabLibrary === 'undefined' || !PrefabLibrary.buildDefaultAssets) return;
-            const existing = this.getAll();
-            const haveIds = new Set(existing.map((a) => a.id));
-            const additions = PrefabLibrary.buildDefaultAssets().filter((def) => def && !haveIds.has(def.id));
-            if (additions.length) {
-                this.setAll(existing.concat(additions));
-            }
-            return additions.length;
+            if (AGStorage.getLocal(LIBRARY_KEY) === PrefabLibrary.VERSION && readRawRegistry().length) return 0;
+            const latest = new Map(PrefabLibrary.buildDefaultAssets().map((def) => [def.id, def]));
+            const list = this.getAll().map((a) => {
+                const def = latest.get(a.id);
+                latest.delete(a.id);
+                return def && PrefabLibrary.isUntouched(a.model) ? def : a;
+            });
+            this.setAll(list.concat([...latest.values()]));
+            AGStorage.setLocal(LIBRARY_KEY, PrefabLibrary.VERSION);
+            return latest.size;
         }
     };
 

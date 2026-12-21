@@ -50,148 +50,46 @@ class MapEditor {
     }
 
     initUI() {
-        // --- LEFT PANEL ---
-        this.leftPanel = document.createElement('div');
-        this.leftPanel.id = 'map-left-panel';
-        this.leftPanel.className = 'ag-shell-panel ag-module-side ag-module-side-left';
-        Object.assign(this.leftPanel.style, { color: '#eee' });
-        document.body.appendChild(this.leftPanel);
-
-        let h1 = document.createElement('h3');
-        h1.innerText = 'MAP AUTHORING';
-        h1.className = 'ag-shell-header';
-        this.leftPanel.appendChild(h1);
-
-        let h2b = document.createElement('h3');
-        h2b.innerText = '2D TOOLS';
-        h2b.style.marginTop = '10px';
-        h2b.className = 'ag-shell-header';
-        this.leftPanel.appendChild(h2b);
-
-        this.gridToolsHost = document.createElement('div');
-        this.leftPanel.appendChild(this.gridToolsHost);
-
-        // --- RIGHT PANEL ---
-        this.rightPanel = document.createElement('div');
-        this.rightPanel.id = 'map-right-panel';
-        this.rightPanel.className = 'ag-shell-panel ag-module-side ag-module-side-right';
-        Object.assign(this.rightPanel.style, { color: '#eee' });
-        document.body.appendChild(this.rightPanel);
-
-        // Mode Toggle Tabs
-        const modeTabBar = document.createElement('div');
-        Object.assign(modeTabBar.style, {
-            display: 'flex', gap: '4px',
-            marginBottom: '12px',
-            borderBottom: '1px solid #333',
-            paddingBottom: '10px'
-        });
-
-        this._modeTabLayout = document.createElement('button');
-        this._modeTabLayout.innerText = '2D';
-        this._modeTabLayout.className = 'std-btn std-btn-primary';
-        Object.assign(this._modeTabLayout.style, { flex: '1', padding: '7px', fontWeight: 'bold' });
-        this._modeTabLayout.onclick = () => this.setMode('LAYOUT');
-
-        this._modeTabDynamics = document.createElement('button');
-        this._modeTabDynamics.innerText = '3D';
-        this._modeTabDynamics.className = 'std-btn';
-        Object.assign(this._modeTabDynamics.style, { flex: '1', padding: '7px' });
-        this._modeTabDynamics.onclick = () => this.setMode('DYNAMICS');
-
-        modeTabBar.appendChild(this._modeTabLayout);
-        modeTabBar.appendChild(this._modeTabDynamics);
-        this.rightPanel.appendChild(modeTabBar);
-
-        // --- LAYOUT SECTION (2D grid authoring) ---
-        this.layoutSection = document.createElement('div');
-        this.rightPanel.appendChild(this.layoutSection);
-
-        this.levelStatusBox = document.createElement('div');
-        Object.assign(this.levelStatusBox.style, {
-            marginBottom: '10px', padding: '8px',
-            border: '1px solid #3a4554', background: '#151b23',
-            fontSize: '11px', lineHeight: '1.35', borderRadius: '4px'
-        });
-        this.layoutSection.appendChild(this.levelStatusBox);
-
-        // --- PRESET MAPS ---
-        this._presetsPanel = new MapPresetsPanel(this, this.layoutSection);
-
-        // 3D Live indicator
-        const liveIndicator = document.createElement('div');
-        liveIndicator.innerHTML = `<span style="color:#4f4">● 3D LIVE</span> — paint tiles and preview updates instantly.`;
-        Object.assign(liveIndicator.style, {
-            fontSize: '11px', color: '#778', padding: '6px 8px',
-            marginBottom: '8px', border: '1px solid #2a3a2a',
-            background: '#0e1a0e', borderRadius: '4px'
-        });
-        this.layoutSection.appendChild(liveIndicator);
-
-        // Grid actions host (Undo, Redo, Rotate, Delete, Collision, Create City, Clear)
-        this.gridActionsHost = document.createElement('div');
-        this.gridActionsHost.style.marginTop = '6px';
-        this.layoutSection.appendChild(this.gridActionsHost);
-
-        // --- DYNAMICS SECTION (3D preview + playtest) ---
-        this.dynamicsSection = document.createElement('div');
-        this.dynamicsSection.style.display = 'none';
-        this.rightPanel.appendChild(this.dynamicsSection);
-
-        let inspectorHead = document.createElement('h3');
-        inspectorHead.innerText = 'INSPECTOR';
-        inspectorHead.className = 'ag-shell-header';
-        this.dynamicsSection.appendChild(inspectorHead);
-
-        this.inspectorContent = document.createElement('div');
-        this.dynamicsSection.appendChild(this.inspectorContent);
-
-        const sep = document.createElement('div');
-        Object.assign(sep.style, {
-            borderTop: '1px solid #333', margin: '14px 0 10px'
-        });
-        this.dynamicsSection.appendChild(sep);
-
-        this.collisionOverlayBtn = document.createElement('button');
-        this.collisionOverlayBtn.innerText = 'SHOW COLLISIONS';
-        Object.assign(this.collisionOverlayBtn.style, { width: '100%', padding: '8px', marginBottom: '6px' });
-        this.collisionOverlayBtn.className = 'std-btn';
-        this.collisionOverlayBtn.onclick = () => this.toggleCollisionOverlay();
-        this.dynamicsSection.appendChild(this.collisionOverlayBtn);
-
-        this.playtestBtn = document.createElement('button');
-        this.playtestBtn.innerText = 'PLAYTEST';
-        Object.assign(this.playtestBtn.style, { width: '100%', padding: '10px', marginBottom: '6px', fontWeight: 'bold' });
-        this.playtestBtn.className = 'std-btn std-btn-primary';
-        this.playtestBtn.onclick = () => this.playtestCurrentMap();
-        this.dynamicsSection.appendChild(this.playtestBtn);
-
-        let clearBtn = document.createElement('button');
-        clearBtn.innerText = 'CLEAR MAP';
-        Object.assign(clearBtn.style, {
-            width: '100%', padding: '7px', marginTop: '4px',
-            background: '#932', color: '#fff', cursor: 'pointer', borderRadius: '4px'
-        });
-        clearBtn.className = 'std-btn';
-        clearBtn.onclick = () => {
-            if (this.gridEditor) this.gridEditor.clearGrid();
-            else this.clearMap();
+        const el = (tag, className, host) => {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (host) host.appendChild(node);
+            return node;
         };
-        this.dynamicsSection.appendChild(clearBtn);
+        const button = (label, className, onClick, host) => {
+            const b = el('button', className, host);
+            b.innerText = label;
+            b.onclick = onClick;
+            return b;
+        };
 
-        const cameraHint = document.createElement('div');
-        cameraHint.innerHTML = `🖱 <strong>Drag</strong> to orbit &nbsp;·&nbsp; <strong>Scroll</strong> to zoom`;
-        Object.assign(cameraHint.style, {
-            marginTop: '8px', padding: '6px 8px', fontSize: '11px',
-            color: '#667', border: '1px solid #222', borderRadius: '4px',
-            background: '#0d0f14'
-        });
-        this.dynamicsSection.appendChild(cameraHint);
+        // Left: what you build with
+        this.leftPanel = el('div', 'ag-shell-panel ag-module-side ag-module-side-left', document.body);
+        this.leftPanel.id = 'map-left-panel';
+        el('h3', 'ag-shell-header', this.leftPanel).innerText = 'Build with';
+        this.gridToolsHost = el('div', '', this.leftPanel);
 
-        const dynamicsHint = document.createElement('div');
-        dynamicsHint.innerHTML = `✏ Switch to <strong style="color:#9ecbff">2D</strong> to add or paint tiles.`;
-        Object.assign(dynamicsHint.style, { marginTop: '8px', display: 'block', fontSize: '11px', color: '#445' });
-        this.dynamicsSection.appendChild(dynamicsHint);
+        // Over the 3D view: status, starting points, and the way into the game
+        this.rightPanel = el('div', 'ag-shell-panel ag-module-side ag-module-side-right', document.body);
+        this.rightPanel.id = 'map-right-panel';
+        this.levelStatusBox = el('div', '', this.rightPanel);
+        this.levelStatusBox.id = 'map-status';
+
+        this._presetsPanel = new MapPresetsPanel(this, this.rightPanel);
+
+        const tabs = el('div', 'ag-seg', this.rightPanel);
+        this._modeTabLayout = button('Edit', '', () => this.setMode('LAYOUT'), tabs);
+        this._modeTabDynamics = button('3D view', '', () => this.setMode('DYNAMICS'), tabs);
+        this.collisionOverlayBtn = button('Collisions', 'std-btn std-btn-quiet', () => this.toggleCollisionOverlay(), this.rightPanel);
+        this.playtestBtn = button('Play this map', 'std-btn std-btn-primary', () => this.playtestCurrentMap(), this.rightPanel);
+
+        const hint = el('div', '', document.body);
+        hint.id = 'map-canvas-hint';
+        hint.innerText = 'Drag to turn · scroll to zoom';
+
+        // Undo, redo and tile options sit under the grid (see bindGridEditor).
+        this.gridActionsHost = el('div');
+        this.inspectorContent = el('div');
 
         // Set initial mode (will be re-confirmed in bindGridEditor)
         this.editorMode = 'LAYOUT';
@@ -204,29 +102,13 @@ class MapEditor {
         if (this._presetsPanel) this._presetsPanel.applyPreset(preset);
     }
 
-    _showToast(msg) {
-        const t = document.createElement('div');
-        t.innerText = msg;
-        Object.assign(t.style, {
-            position: 'fixed', bottom: '20px', right: '20px',
-            background: '#1a2a3a', border: '1px solid #4af', color: '#fff',
-            padding: '10px 16px', borderRadius: '4px',
-            fontSize: '13px', zIndex: '9999',
-            boxShadow: '0 2px 16px rgba(0,0,0,.6)'
-        });
-        document.body.appendChild(t);
-        setTimeout(() => {
-            t.style.transition = 'opacity .6s';
-            t.style.opacity = '0';
-            setTimeout(() => t.remove(), 700);
-        }, 2200);
-    }
+    _showToast(msg) { AGStage.toast(msg); }
 
     setMode(mode) {
         this.editorMode = mode;
         const isLayout = mode === 'LAYOUT';
-        this.layoutSection.style.display = isLayout ? 'block' : 'none';
-        this.dynamicsSection.style.display = isLayout ? 'none' : 'block';
+        document.body.classList.toggle('map-3d', !isLayout);
+        this.collisionOverlayBtn.style.display = isLayout ? 'none' : '';
         if (this.gridEditor) this.gridEditor.toggle(isLayout);
         this._updateModeTabs();
         if (!isLayout) {
@@ -268,19 +150,14 @@ class MapEditor {
 
     _updateModeTabs() {
         const isLayout = this.editorMode === 'LAYOUT';
-        if (this._modeTabLayout) {
-            this._modeTabLayout.className = isLayout ? 'std-btn std-btn-primary' : 'std-btn';
-            this._modeTabLayout.style.fontWeight = isLayout ? 'bold' : 'normal';
-        }
-        if (this._modeTabDynamics) {
-            this._modeTabDynamics.className = isLayout ? 'std-btn' : 'std-btn std-btn-primary';
-            this._modeTabDynamics.style.fontWeight = isLayout ? 'normal' : 'bold';
-        }
+        this._modeTabLayout.classList.toggle('active', isLayout);
+        this._modeTabDynamics.classList.toggle('active', !isLayout);
     }
 
     bindGridEditor(gridEditor) {
         this.gridEditor = gridEditor;
         if (gridEditor && gridEditor.mountControls) {
+            gridEditor.container.appendChild(this.gridActionsHost);
             gridEditor.mountControls(this.gridToolsHost, this.gridActionsHost);
         }
         if (gridEditor) {
@@ -532,33 +409,12 @@ class MapEditor {
 
         if (this.playtestBtn) {
             this.playtestBtn.disabled = !ready;
-            this.playtestBtn.style.opacity = ready ? '1' : '0.6';
-            this.playtestBtn.title = ready ? 'Launch playtest.' : `Missing: ${reasons.join(', ')}`;
         }
-
         if (this.levelStatusBox) {
-            const spawnOk = s.spawn >= 1;
-            const objOk = s.objective >= 1;
-            // Which mode's map is being edited — WALKER and DRIFT maps are
-            // separate documents, but nothing on screen said which one you
-            // were changing until now.
-            const mode = (this.game && this.game.activeContext) ? this.game.activeContext : 'WALKER';
-            const modeColor = mode === 'DRIFT' ? '#f97316' : '#5b7cfa';
-            this.levelStatusBox.innerHTML =
-                `<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">` +
-                `<span style="font:700 9px/1 var(--ag-font-display,monospace);letter-spacing:.12em;` +
-                `color:${modeColor};border:1px solid ${modeColor};border-radius:4px;padding:3px 6px;">` +
-                `EDITING: ${mode} MAP</span>` +
-                `</div>` +
-                `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">` +
-                `<span style="color:${spawnOk ? '#5d5' : '#f66'}">${spawnOk ? '✓' : '✗'} Spawn</span>` +
-                `<span style="color:${objOk ? '#5d5' : '#f66'}">${objOk ? '✓' : '✗'} Objective</span>` +
-                `</div>` +
-                `<div style="color:#446;font-size:10px">` +
-                `Floor ${s.floor} · Wall ${s.wall} · Door ${s.interiorDoor}` +
-                `</div>`;
+            this.levelStatusBox.innerText = ready ? 'Ready to play'
+                : reasons.length > 1 ? 'Add a start and a goal to play'
+                    : reasons[0] === 'Spawn' ? 'Add a start to play' : 'Add a goal to play';
         }
-
         window.__agLastMapValidation = { ready, reasons, summary: s };
     }
 
@@ -574,7 +430,7 @@ class MapEditor {
             this.game.drift.environment.showCollisionDebug = next;
         }
         if (this.collisionOverlayBtn) {
-            this.collisionOverlayBtn.innerText = next ? 'HIDE COLLISIONS' : 'SHOW COLLISIONS';
+            this.collisionOverlayBtn.classList.toggle('std-btn-quiet', !next);
         }
     }
 

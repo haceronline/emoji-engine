@@ -50,13 +50,13 @@ class StudioOverlay {
         // Header
         let header = document.createElement('div');
         header.className = 'studio-header';
-        header.innerText = 'LIBRARY';
+        header.innerText = 'Move library';
         panel.appendChild(header);
 
         // Search box — filters by name, tag or category.
         const search = document.createElement('input');
         search.type = 'text';
-        search.placeholder = '🔍 Search clips, tags…';
+        search.placeholder = 'Search moves';
         search.className = 'lib-search';
         search.value = this._librarySearch || '';
         search.oninput = (e) => { this._librarySearch = e.target.value; this._renderClipList(); };
@@ -74,17 +74,13 @@ class StudioOverlay {
         let footer = document.createElement('div');
         footer.className = 'sidebar-footer';
 
-        let btnNew = this._createBtn('New Clip', () => this.studio.createClip(), 'std-btn');
-        let btnImport = this._createBtn('⇪ Import', () => this._importClip(), 'std-btn');
-        let btnSave = this._createBtn('★ Save to Library', () => this.studio.saveToLibrary(), 'std-btn std-btn-primary');
+        footer.appendChild(this._createBtn('New', () => this.studio.createClip(), 'std-btn'));
+        footer.appendChild(this._createBtn('Import', () => this._importClip(), 'std-btn'));
+        let btnSave = this._createBtn('Save move', () => this.studio.saveToLibrary(), 'std-btn std-btn-primary');
         btnSave.style.gridColumn = '1 / span 2';
-        let btnExport = this._createBtn('Export JSON', () => this.studio.exportClip(), 'std-btn');
-        btnExport.style.gridColumn = '1 / span 2';
-
-        footer.appendChild(btnNew);
-        footer.appendChild(btnImport);
         footer.appendChild(btnSave);
-        footer.appendChild(btnExport);
+        footer.appendChild(this._createBtn('Export', () => this.studio.exportClip(), 'std-btn std-btn-quiet'));
+        footer.lastChild.style.gridColumn = '1 / span 2';
         panel.appendChild(footer);
 
         this.container.appendChild(panel);
@@ -95,26 +91,20 @@ class StudioOverlay {
         const s = document.createElement('style');
         s.id = 'lib-css';
         s.textContent = `
-            .lib-search { width:100%; box-sizing:border-box; margin:0 0 8px; padding:6px 9px;
-                background:#15171f; border:1px solid #2c3040; border-radius:6px; color:#cfd3e6;
-                font-size:11px; font-family:var(--ag-font,sans-serif); }
-            .lib-search:focus { outline:none; border-color:var(--c-accent,#5b7cfa); }
-            .lib-cat { font:600 9px/1 var(--ag-font-display,monospace); letter-spacing:.14em;
-                color:#5f667e; text-transform:uppercase; margin:11px 4px 5px; }
-            .lib-item { position:relative; padding:6px 8px; border-radius:6px; cursor:pointer;
-                margin-bottom:3px; border:1px solid transparent; }
-            .lib-item:hover { background:#1b1e28; border-color:#2c3040; }
-            .lib-item.active { background:#2b3a66; border-color:#4a6bd8; }
-            .lib-item .lib-name { font-size:12px; color:#e2e4ee; display:block;
-                white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:42px; }
-            .lib-item .lib-meta { font-size:9px; color:#6b7088; font-family:monospace; }
-            .lib-item .lib-tags { font-size:9px; color:#7f86a8; margin-top:1px; }
-            .lib-actions { position:absolute; right:5px; top:5px; display:none; gap:3px; }
-            .lib-item:hover .lib-actions { display:flex; }
-            .lib-actions button { background:#262a36; border:1px solid #3a3f50; color:#cdd2e6;
-                border-radius:4px; font-size:10px; line-height:1; padding:2px 5px; cursor:pointer; }
-            .lib-actions button:hover { background:#3a4156; color:#fff; }
-            .lib-empty { color:#6b7088; font-size:11px; padding:14px 6px; text-align:center; }
+            .lib-search { margin: 0 12px 8px; min-height: 34px; padding: 0 12px; box-sizing: border-box; border: 1px solid transparent;
+                border-radius: var(--radius); background: var(--c-surface-2); color: var(--c-text); font-size: 13px; }
+            .lib-search:focus { outline: none; border-color: var(--c-accent); }
+            .lib-search::placeholder { color: var(--c-text-dim); }
+            .lib-cat { margin-left: 10px; }
+            .lib-item { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+            .lib-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .lib-meta, .lib-tags { font-size: 12px; color: var(--c-text-dim); }
+            .lib-tags { width: 100%; }
+            .lib-actions { position: absolute; right: 4px; top: 3px; display: none; background: #23252b; border-radius: 6px; }
+            .lib-item:hover .lib-actions, .lib-item:focus-within .lib-actions { display: flex; }
+            .lib-actions button { min-width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--c-text); cursor: pointer; }
+            .lib-actions button:hover { background: var(--c-hover); }
+            .lib-empty { padding: 14px 10px; font-size: 13px; color: var(--c-text-dim); }
         `;
         document.head.appendChild(s);
     }
@@ -126,7 +116,7 @@ class StudioOverlay {
 
         let header = document.createElement('div');
         header.className = 'studio-header';
-        header.innerText = 'PROPERTIES';
+        header.innerText = 'Properties';
         panel.appendChild(header);
 
         let content = document.createElement('div');
@@ -150,14 +140,15 @@ class StudioOverlay {
         controls.className = 'timeline-controls';
 
         // Transport
-        controls.appendChild(this._createIconBtn('&#9664;&#9664;', () => this.studio.seek(0)));   // Start
-        controls.appendChild(this._createIconBtn('&#9664;',        () => this.studio.step(-1)));  // Step Back
-        controls.appendChild(this._createIconBtn('&#9658;',        () => this.studio.togglePlay())); // Play/Pause
-        controls.appendChild(this._createIconBtn('&#9654;&#10072;',() => this.studio.step(1)));   // Step Fwd
+        controls.appendChild(this._createIconBtn('&#9664;&#9664;', () => this.studio.seek(0), 'To start'));   // Start
+        controls.appendChild(this._createIconBtn('&#9664;', () => this.studio.step(-1), 'Previous frame'));  // Step Back
+        controls.appendChild(this._createIconBtn('&#9658;', () => this.studio.togglePlay(), 'Play / pause')); // Play/Pause
+        controls.appendChild(this._createIconBtn('&#9654;&#10072;', () => this.studio.step(1), 'Next frame'));   // Step Fwd
 
         // Time display
         let timeDisp = document.createElement('span');
-        timeDisp.style.fontFamily = 'monospace';
+        timeDisp.style.fontVariantNumeric = 'tabular-nums';
+        timeDisp.style.whiteSpace = 'nowrap';
         timeDisp.style.marginLeft = '10px';
         timeDisp.innerText = '000 / 060';
         this.timeDisplay = timeDisp;
@@ -171,13 +162,15 @@ class StudioOverlay {
         let speedWrap = document.createElement('div');
         speedWrap.style.cssText = 'display:flex;align-items:center;gap:6px;margin-right:12px;';
         let speedLabel = document.createElement('span');
-        speedLabel.style.cssText = 'font:600 9px/1 var(--ag-font-display,monospace);letter-spacing:.1em;color:#6f7891;';
-        speedLabel.innerText = 'SPEED';
+        speedLabel.style.cssText = 'font-size:12px;color:var(--c-text-dim);';
+        speedLabel.innerText = 'Speed';
+        speedLabel.className = 'tl-speed';
         let speedVal = document.createElement('span');
-        speedVal.style.cssText = 'font-family:monospace;font-size:11px;color:#c8cbe0;min-width:34px;text-align:right;';
+        speedVal.style.cssText = 'font-size:12px;font-variant-numeric:tabular-nums;min-width:40px;text-align:right;';
         speedVal.innerText = '1.00×';
         let speedSlider = document.createElement('input');
         speedSlider.type = 'range';
+        speedSlider.className = 'tl-speed';
         speedSlider.min = '0.25'; speedSlider.max = '1'; speedSlider.step = '0.05';
         speedSlider.value = String(this.studio.playbackSpeed || 1);
         speedSlider.style.cssText = 'width:96px;accent-color:var(--c-accent,#5b7cfa);cursor:pointer;';
@@ -193,9 +186,9 @@ class StudioOverlay {
         controls.appendChild(speedWrap);
 
         // Auto Key
-        let autoKeyBtn = this._createIconBtn('&#9679; REC', () => this.studio.toggleAutoKey());
+        let autoKeyBtn = this._createIconBtn('● <span>Record</span>', () => this.studio.toggleAutoKey());
         autoKeyBtn.id = 'btn-autokey';
-        autoKeyBtn.style.fontSize = '12px';
+        
         this.btnAutoKey = autoKeyBtn;
         controls.appendChild(autoKeyBtn);
 
@@ -295,7 +288,7 @@ class StudioOverlay {
             marker.style.cssText = `
                 position:absolute; left:${(pct * 100).toFixed(2)}%; top:50%;
                 transform:translate(-50%,-50%) rotate(45deg);
-                width:10px; height:10px; background:#ffcc00; border:1px solid #1a1a1a;
+                width:10px; height:10px; background:#ffcc00; border:1px solid var(--c-solid);
                 border-radius:2px; pointer-events:auto; cursor:grab; opacity:0.92;
                 box-shadow:0 1px 3px rgba(0,0,0,.5);
             `;
@@ -318,7 +311,7 @@ class StudioOverlay {
         this._markerEls.forEach((m) => {
             const t = parseFloat(m.dataset.t);
             const near = Math.abs(t - ct) < 0.03;
-            m.style.background = near ? '#7fd6ff' : '#ffcc00';
+            m.style.background = near ? 'var(--c-text)' : 'var(--c-accent)';
             m.style.width = m.style.height = near ? '12px' : '10px';
         });
     }
@@ -361,26 +354,12 @@ class StudioOverlay {
         return btn;
     }
 
-    flashToast(msg) {
-        let t = document.getElementById('studio-toast');
-        if (!t) {
-            t = document.createElement('div');
-            t.id = 'studio-toast';
-            t.style.cssText = `position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:2000;
-                background:rgba(20,23,30,.95);border:1px solid #4af;color:#cfe6ff;padding:9px 18px;
-                border-radius:8px;font-size:13px;font-weight:600;font-family:var(--ag-font,sans-serif);
-                pointer-events:none;opacity:0;transition:opacity .2s;`;
-            document.body.appendChild(t);
-        }
-        t.textContent = msg;
-        t.style.opacity = '1';
-        clearTimeout(this._toastTimer);
-        this._toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 1600);
-    }
+    flashToast(msg) { AGStage.toast(msg); }
 
-    _createIconBtn(html, onClick) {
+    _createIconBtn(html, onClick, title = '') {
         let btn = document.createElement('button');
         btn.innerHTML = html;
+        if (title) { btn.title = title; btn.setAttribute('aria-label', title); }
         btn.className = 'btn-icon';
         btn.onclick = onClick;
         return btn;
@@ -413,12 +392,8 @@ class StudioOverlay {
     _updateInspector() {
         const clip = this.studio.clip;
         if (!clip) {
-            this.inspectorContent.innerHTML = `<div style="color:#8aa; font-size:12px; line-height:1.5">
-                No clip selected.<br><br>
-                1. Click <b>New Clip</b><br>
-                2. Select a joint in viewport<br>
-                3. Move gizmo or edit XYZ<br>
-                4. Press Play to preview loop
+            this.inspectorContent.innerHTML = `<div style="color:var(--c-text-dim); font-size:12px; line-height:1.5">
+                No clips yet.
             </div>`;
             return;
         }
@@ -432,40 +407,29 @@ class StudioOverlay {
             this.inspectorContent.setAttribute('data-mode', modeKey);
             this.inspectorContent.innerHTML = '';
 
-            let clipHeader = document.createElement('div');
-            clipHeader.innerHTML = `<b>${clipKey || 'Clip'}</b>`;
-            clipHeader.style.marginBottom = '10px';
-            clipHeader.className = 'inspector-header';
-            this.inspectorContent.appendChild(clipHeader);
-
             this._createClipMetaFields(clip, procedural);
 
             let divider = document.createElement('div');
             divider.style.margin = '10px 0';
-            divider.style.borderTop = '1px solid #333';
+            divider.style.borderTop = '1px solid var(--c-border)';
             this.inspectorContent.appendChild(divider);
 
             if (procedural) {
                 let msg = document.createElement('div');
-                msg.style.color = '#9aa';
-                msg.style.fontSize = '12px';
+                msg.style.color = 'var(--c-text-dim)';
                 msg.style.lineHeight = '1.5';
-                msg.innerHTML = `This is a built-in procedural clip.<br><br>
-                    To author custom animation:<br>
-                    1. Click <b>New Clip</b><br>
-                    2. Pick a rig channel<br>
-                    3. Edit X/Y/Z — keys are added automatically`;
+                msg.innerText = 'Built-in moves are generated by code. Make an editable copy to change this one, or start from a blank move.';
                 this.inspectorContent.appendChild(msg);
 
                 // Bake: convert this procedural motion into editable keyframes —
                 // the fast way to start from a good walk/run and tweak it.
-                const bakeBtn = this._createBtn('⚙ Bake to Editable', () => this.studio.bakeCurrentClip(), 'std-btn std-btn-primary');
+                const bakeBtn = this._createBtn('Make an editable copy', () => this.studio.bakeCurrentClip(), 'std-btn std-btn-primary');
                 bakeBtn.style.width = '100%';
                 bakeBtn.style.marginTop = '10px';
                 bakeBtn.title = 'Sample this clip into an editable keyframe clip (body + arms)';
                 this.inspectorContent.appendChild(bakeBtn);
 
-                const createBtn = this._createBtn('+ Blank Clip', () => this.studio.createClip(), 'std-btn');
+                const createBtn = this._createBtn('Blank move', () => this.studio.createClip(), 'std-btn');
                 createBtn.style.width = '100%';
                 createBtn.style.marginTop = '6px';
                 this.inspectorContent.appendChild(createBtn);
@@ -479,18 +443,17 @@ class StudioOverlay {
             const sel = this.studio.selection;
             if (!sel) {
                 let help = document.createElement('div');
-                help.style.color = '#9aa';
-                help.style.fontSize = '12px';
+                help.style.color = 'var(--c-text-dim)';
                 help.style.lineHeight = '1.5';
                 help.style.marginTop = '8px';
-                help.innerHTML = `Pick a rig channel above to keyframe it.<br><br><small>Edits auto-key at the playhead. ● marks channels that already have keys.</small>`;
+                help.innerText = 'Pick a joint on the character or below. Turn on Record and every change is saved at the playhead.';
                 this.inspectorContent.appendChild(help);
                 return;
             }
 
             const isScalar = sel.type === 'scalar';
             let h = document.createElement('div');
-            h.innerHTML = `<b>${sel.label || selectedId}</b> <span style="font-size:10px; color:#888">${isScalar ? 'Scalar' : 'Vector'}</span>`;
+            h.innerHTML = `<b>${sel.label || selectedId}</b> `;
             h.style.margin = '10px 0';
             h.className = 'inspector-header';
             this.inspectorContent.appendChild(h);
@@ -516,7 +479,7 @@ class StudioOverlay {
     // the playhead. The "curve" of an animation is where its punch lives.
     _createEaseControl() {
         const wrap = document.createElement('div');
-        wrap.style.cssText = 'margin-top:12px;border-top:1px solid #2a2d3a;padding-top:10px;';
+        wrap.style.cssText = 'margin-top:12px;border-top:1px solid var(--c-border);padding-top:10px;';
 
         const lbl = document.createElement('div');
         lbl.className = 'prop-label';
@@ -530,7 +493,7 @@ class StudioOverlay {
 
         const sel = document.createElement('select');
         sel.id = 'ease-select';
-        sel.style.cssText = 'flex:1;background:#1a1c24;border:1px solid #353a4a;color:#cfd3e6;font-size:11px;padding:4px 6px;border-radius:4px;';
+        sel.className = 'ag-select';
         [['spline', 'Spline (smooth)'], ['linear', 'Linear'], ['easeIn', 'Ease In'], ['easeOut', 'Ease Out'], ['easeInOut', 'Ease In-Out'], ['step', 'Step (hold)']]
             .forEach(([v, label]) => {
                 const o = document.createElement('option'); o.value = v; o.textContent = label; sel.appendChild(o);
@@ -583,7 +546,7 @@ class StudioOverlay {
         Object.keys(groups).forEach((g) => {
             const gl = document.createElement('div');
             gl.textContent = g;
-            gl.style.cssText = 'font:600 9px/1 var(--ag-font-display,monospace);letter-spacing:.12em;color:#6f7891;margin:9px 0 4px;';
+            gl.style.cssText = 'font-size:12px;color:var(--c-text-dim);margin:12px 0 6px;';
             wrap.appendChild(gl);
 
             const grid = document.createElement('div');
@@ -594,8 +557,8 @@ class StudioOverlay {
                 b.className = 'std-btn' + (active ? ' std-btn-primary' : '');
                 const keyed = Array.isArray(tracks[c.id]) && tracks[c.id].length > 0;
                 b.textContent = (keyed ? '● ' : '') + c.label;
-                b.style.fontSize = '10px';
-                b.style.padding = '4px 6px';
+                b.style.fontSize = '12px';
+                b.style.padding = '0 4px';
                 b.title = c.id;
                 b.onclick = () => {
                     this.studio.selectChannel(c.id);
@@ -664,23 +627,24 @@ class StudioOverlay {
 
         const kind = document.createElement('span');
         kind.style.fontSize = '10px';
-        kind.style.color = '#888';
-        kind.innerText = procedural ? 'PROCEDURAL' : 'KEYFRAME';
+        kind.style.color = 'var(--c-text-dim)';
+        kind.innerText = '';
         row.appendChild(kind);
         this.inspectorContent.appendChild(row);
 
         const durationRow = document.createElement('div');
         durationRow.style.display = 'flex';
+        durationRow.style.gap = '12px';
         durationRow.style.alignItems = 'center';
         durationRow.style.justifyContent = 'space-between';
         durationRow.style.marginBottom = '8px';
-        durationRow.innerHTML = `<span style="font-size:11px; color:#aaa">Duration (sec)</span>`;
+        durationRow.innerHTML = `<span style="font-size:13px; color:var(--c-text-dim)">Duration (sec)</span>`;
         const durationInp = document.createElement('input');
         durationInp.type = 'number';
         durationInp.className = 'input-box';
         durationInp.step = '0.1';
         durationInp.min = '0.1';
-        durationInp.style.width = '80px';
+        durationInp.style.cssText = 'width:84px;flex:none;';
         durationInp.value = Number(this.studio.duration || clip.duration || 2).toFixed(2);
         durationInp.onchange = (e) => this.studio.setClipDuration(parseFloat(e.target.value));
         durationRow.appendChild(durationInp);
@@ -696,15 +660,14 @@ class StudioOverlay {
         loopChk.checked = !!this.studio.loop;
         loopChk.onchange = (e) => this.studio.setLoop(e.target.checked);
         const loopLabel = document.createElement('span');
-        loopLabel.style.fontSize = '11px';
-        loopLabel.style.color = '#aaa';
+        loopLabel.style.color = 'var(--c-text-dim)';
         loopLabel.innerText = 'Loop';
         loopRow.appendChild(loopChk);
         loopRow.appendChild(loopLabel);
         this.inspectorContent.appendChild(loopRow);
 
         if (!procedural) {
-            const addKeyBtn = this._createBtn('Add Key @ Time', () => this.studio.addCurrentSelectionKey(), 'std-btn');
+            const addKeyBtn = this._createBtn('Add key at playhead', () => this.studio.addCurrentSelectionKey(), 'std-btn');
             addKeyBtn.style.width = '100%';
             this.inspectorContent.appendChild(addKeyBtn);
         }
@@ -718,11 +681,9 @@ class StudioOverlay {
         if (param.type === 'section') {
             const header = document.createElement('h3');
             header.textContent = param.label;
-            header.style.color = '#FFA500'; // Orange/Gold
+            header.style.color = 'var(--c-text-dim)';
             header.style.fontSize = '12px';
-            header.style.textTransform = 'uppercase';
-            header.style.borderBottom = '1px solid #444';
-            header.style.paddingBottom = '4px';
+                                    header.style.paddingBottom = '4px';
             header.style.marginTop = '15px';
             header.style.marginBottom = '5px';
             container.appendChild(header);
@@ -735,7 +696,7 @@ class StudioOverlay {
         label.style.display = 'block';
         label.style.marginBottom = '4px';
         label.style.fontSize = '12px';
-        label.style.color = '#aaa';
+        label.style.color = 'var(--c-text-dim)';
         container.appendChild(label);
 
         let row = document.createElement('div');
@@ -862,17 +823,16 @@ class StudioOverlay {
         const item = document.createElement('div');
         item.className = 'lib-item' + (e.name === this.studio.currentClipName ? ' active' : '');
 
-        const kindIcon = e.kind === 'builtin' ? '⚙' : (e.kind === 'library' ? '★' : '✎');
-        const name = document.createElement('div');
+                const name = document.createElement('div');
         name.className = 'lib-name';
-        name.innerHTML = `${kindIcon} ${e.name}`;
+        name.textContent = e.kind === 'builtin' ? e.name[0] + e.name.slice(1).toLowerCase() : e.name;
         item.appendChild(name);
 
         const meta = document.createElement('div');
         meta.className = 'lib-meta';
         meta.textContent = e.editable
             ? `${e.frames}f · ${Number(e.duration).toFixed(1)}s${e.savedToLibrary ? ' · saved' : ''}`
-            : 'procedural';
+            : '';
         item.appendChild(meta);
 
         if (e.tags && e.tags.length) {

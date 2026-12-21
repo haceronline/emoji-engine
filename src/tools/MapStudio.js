@@ -4,6 +4,7 @@
 let game;
 let mapEditor;
 let gridEditor;
+let mapCamera;      // looks at the whole map, not at the player
 
 function showError(e) {
     let d = document.getElementById('error-log');
@@ -26,6 +27,13 @@ function showError(e) {
 function setup() {
     try {
         createCanvas(windowWidth, windowHeight, WEBGL);
+        AGStage.setup(() => mapCamera, {
+            panels: ['#map-left-panel', '#map-grid-editor', '#map-right-panel'], zoom: { min: 300, max: 4200 }
+        });
+        mapCamera = new OrbitCamera();
+        mapCamera.radius = 1500;
+        mapCamera.phi = 2.35;
+        mapCamera.theta = 0.35;
 
         // Initialize Game Engine (Shared Core)
         game = new StudioGame();
@@ -58,56 +66,37 @@ function draw() {
     try {
         if (!game || !mapEditor) return;
 
-        background(30);
-
-        ambientLight(180);
-        directionalLight(255, 255, 255, 0.5, 0.8, -0.5);
-
-        // Update IO
-        // We override camera control in mapEditor sometimes, but let's allow Orbit for now
-        // Shielding logic similar to ModellingStudio
-        let elem = document.elementFromPoint(winMouseX, winMouseY);
-        let isCanvas = elem && (elem.tagName === 'CANVAS' || elem.id === 'defaultCanvas0');
-
-        if (!isCanvas && !window.isDraggingCanvas) {
-            movedX = 0;
-            movedY = 0;
-        }
-
         game.update();
         mapEditor.update();
 
-        // Draw
-        // 1. Grid (Environment)
-        // 2. Map Objects
-        game.draw(); // Draws Environment + Character (maybe hide character?)
-
-        // Draw Editor Gizmos / Highlights
+        // Centre of the 8×8 map
+        const g = gridEditor, half = g.gridSize * g.CELL_SIZE / 2;
+        mapCamera.phi = constrain(mapCamera.phi, 1.7, 3.05);
+        mapCamera.update(createVector(g.OFFSET_X + half, 82, g.OFFSET_Z + half), game.sharedInput.getMouseDelta());
+        AGStage.lens();
+        AGWorld.begin();
+        AGWorld.setFog(6500);
+        game.draw();            // the same world PLAY renders
         mapEditor.draw();
-
+        AGStage.end();
     } catch (e) {
         showError(e);
         noLoop();
     }
 }
 
-function mousePressed() {
-    let elem = document.elementFromPoint(winMouseX, winMouseY);
-    if (elem && (elem.tagName === 'CANVAS' || elem.id === 'defaultCanvas0')) {
-        window.isDraggingCanvas = true;
-        if (mapEditor) mapEditor.handleMousePressed();
-    } else {
-        window.isDraggingCanvas = false;
-    }
+function mousePressed(e) {
+    const onScene = e && e.target && e.target.tagName === 'CANVAS';
+    AGStage.locked = !onScene;
+    if (onScene && mapEditor) mapEditor.handleMousePressed();
 }
 
 function mouseDragged() {
-    if (mapEditor) mapEditor.handleMouseDragged();
-    return false;
+    if (mapEditor && !AGStage.locked) mapEditor.handleMouseDragged();
 }
 
 function mouseReleased() {
-    window.isDraggingCanvas = false;
+    AGStage.locked = false;
     if (mapEditor) mapEditor.handleMouseReleased();
 }
 
@@ -116,18 +105,8 @@ function windowResized() {
 }
 
 function updateCanvasSize() {
-    if (CONFIG && CONFIG.view && CONFIG.view.aspect) {
-        let mode = CONFIG.view.aspect;
-        if (mode === 'Square') {
-            resizeCanvas(600, 600);
-        } else if (mode === 'Vertical') {
-            resizeCanvas(400, 711);
-        } else if (mode === 'Horizontal') {
-            resizeCanvas(800, 450);
-        } else {
-            resizeCanvas(windowWidth, windowHeight);
-        }
-    } else {
-        resizeCanvas(windowWidth, windowHeight);
-    }
+    // The grid takes what the height allows, up to 40% of the width.
+    const side = Math.min(window.innerHeight - 220, window.innerWidth * 0.4, 560);
+    document.documentElement.style.setProperty('--map-grid', `${Math.max(300, Math.round(side))}px`);
+    AGStage.resize();
 }

@@ -4,34 +4,19 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Customs — ProceduralEngine</title>
+    <title>Me — ProceduralEngine</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9v14l-13 7L3 23V9z' fill='%235b7cfa'/%3E%3Cpath d='M16 16 29 9v14l-13 7z' fill='%233a55c4'/%3E%3Cpath d='M16 16 3 9l13-7 13 7z' fill='%239db1ff'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="src/studio/ui/studio.css">
     <style>
-        body {
-            padding: 0;
-            margin: 0;
-            overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            background: radial-gradient(circle at 20% 20%, #252525 0%, #151515 65%, #111 100%);
-            font-family: var(--ag-font);
-        }
-
-        canvas {
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-        }
+        body { margin: 0; overflow: hidden; height: 100dvh; }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/lil-gui@0.19.1/dist/lil-gui.umd.min.js"></script>
 
     <!-- Core -->
     <script src="src/core/Storage.js"></script>
+    <script src="src/core/I18n.js"></script>
     <script src="src/core/DataModel.js"></script>
     <script src="src/core/Contracts.js"></script>
-    <script src="src/core/Storage.js"></script>
     <script src="src/core/MapService.js"></script>
     <script src="src/core/AssetRegistry.js"></script>
     <script src="src/core/Config.js"></script>
@@ -40,10 +25,12 @@
     <script src="src/core/InputManager.js"></script>
 
     <!-- UI -->
+    <script src="src/ui/InfoPanel.js"></script>
     <script src="src/ui/NavBar.js"></script>
-    <script src="src/ui/CustomsPanels.js"></script>
 
     <!-- Graphics -->
+    <script src="src/graphics/WorldLight.js"></script>
+    <script src="src/graphics/Stage.js"></script>
     <script src="src/graphics/OrbitCamera.js"></script>
     <script src="src/graphics/Renderer.js"></script>
 
@@ -75,9 +62,6 @@
     <!-- Tool -->
     <script src="src/tools/CustomizationEditor.js"></script>
 
-    <script>
-        // Entry Point managed by CustomizationEditor.js
-    </script>
 </head>
 
 <body>

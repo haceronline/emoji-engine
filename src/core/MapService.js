@@ -90,7 +90,7 @@
     // Set by the PLAY map selector / preset application; read by games when
     // they emit the level-complete event so progress can be attributed.
     // ACTIVE_MAP_ID se expande dinámicamente para aceptar cualquier modo
-    const ACTIVE_MAP_ID = {};
+    const ACTIVE_MAP_ID = (typeof AGStorage !== 'undefined' && AGStorage.getLocal('active_map_ids')) || {};
 
     const MapService = {
         keyForMode(mode) {
@@ -100,6 +100,7 @@
         setActiveMapId(mode, mapId) {
             const m = String(mode || 'WALKER').toUpperCase();
             ACTIVE_MAP_ID[m] = mapId || null;
+            if (typeof AGStorage !== 'undefined') AGStorage.setLocal('active_map_ids', ACTIVE_MAP_ID);
         },
 
         activeMapId(mode) {

@@ -23,6 +23,9 @@ class Character {
         if (typeof PickupClip !== 'undefined') this.animator.addClip('PICKUP', new PickupClip(config));
         if (typeof DanceClip !== 'undefined') this.animator.addClip('DANCE', new DanceClip(config));
 
+        // Moves saved in MOVES
+        if (typeof AnimationClipRegistry !== 'undefined') AnimationClipRegistry.installInto(this.animator, { anatomy: config.anatomy });
+
         // Set Active
         this.animator.activeClip = this.animator.clips['IDLE'];
     }
@@ -53,6 +56,9 @@ class Character {
         if (newState === 'CELEBRATE' && this.animator.clips['CELEBRATE']) clipName = 'CELEBRATE';
         if (newState === 'PICKUP' && this.animator.clips['PICKUP']) clipName = 'PICKUP';
         if (newState === 'DANCE' && this.animator.clips['DANCE']) clipName = 'DANCE';
+
+        // Anything else is a move from the library
+        if (clipName === 'IDLE' && this.animator.clips[newState]) clipName = newState;
 
         // Crossfade?
         this.animator.play(clipName);

@@ -38,9 +38,9 @@ class SettingsPanel {
             #settings-backdrop.open { display: flex; }
             #settings-modal {
                 width: 340px; max-width: 92vw;
-                background: var(--c-surface, #161820);
+                background: var(--c-solid, #161820);
                 border: 1px solid var(--c-border, #252830);
-                border-radius: var(--radius, 6px);
+                border-radius: 16px;
                 box-shadow: 0 24px 60px rgba(0,0,0,0.55);
                 color: var(--c-text, #e2e4ed);
                 overflow: hidden;
@@ -48,14 +48,11 @@ class SettingsPanel {
             #settings-modal .sp-head {
                 display: flex; align-items: center; justify-content: space-between;
                 padding: var(--s-2, 16px);
-                background: var(--c-surface-2, #1c1e27);
-                border-bottom: 1px solid var(--c-border, #252830);
             }
             #settings-modal .sp-head h3 {
                 margin: 0;
                 font-family: var(--ag-font-display, monospace);
-                font-size: 10px; font-weight: 700;
-                letter-spacing: .1em; text-transform: uppercase;
+                font-size: 18px; font-weight: 600;
                 color: var(--c-text, #e2e4ed);
             }
             #settings-modal .sp-close {
@@ -74,8 +71,8 @@ class SettingsPanel {
                 padding: 11px 0; border-bottom: 1px solid var(--c-border, #252830);
             }
             #settings-modal .sp-row:last-child { border-bottom: none; }
-            #settings-modal .sp-label { font-size: 12px; color: var(--c-text, #e2e4ed); }
-            #settings-modal .sp-sub { font-size: 10px; color: var(--c-text-dim, #5a5f7a); margin-top: 2px; }
+            #settings-modal .sp-label { font-size: 14px; color: var(--c-text, #e2e4ed); }
+            #settings-modal .sp-sub { font-size: 12px; color: var(--c-text-dim, #5a5f7a); margin-top: 2px; }
             /* Toggle switch */
             #settings-modal .sw {
                 position: relative; width: 38px; height: 20px;
@@ -96,7 +93,7 @@ class SettingsPanel {
                 color: var(--c-text, #e2e4ed);
                 border: 1px solid var(--c-border, #252830);
                 border-radius: var(--radius, 6px);
-                padding: 9px; font-size: 12px; font-family: var(--ag-font, sans-serif);
+                padding: 11px; font-size: 13px; font-family: var(--ag-font, sans-serif);
                 cursor: pointer; transition: background .1s;
             }
             #settings-modal .sp-fsbtn:hover { background: var(--c-border, #252830); }
@@ -114,54 +111,54 @@ class SettingsPanel {
         backdrop.innerHTML = `
             <div id="settings-modal" role="dialog" aria-modal="true" aria-label="Settings">
                 <div class="sp-head">
-                    <h3>⚙ Settings</h3>
+                    <h3>Settings</h3>
                     <button class="sp-close" aria-label="Close">✕</button>
                 </div>
                 <div class="sp-body">
                     <div class="sp-row" data-key="showHints">
                         <div>
-                            <div class="sp-label">Hints de control</div>
-                            <div class="sp-sub">Leyenda de teclas en pantalla</div>
+                            <div class="sp-label">Control hints</div>
+                            <div class="sp-sub">Show the keys on screen</div>
                         </div>
                         <div class="sw" data-sw="showHints"></div>
                     </div>
                     <div class="sp-row" data-key="showFps">
                         <div>
-                            <div class="sp-label">Contador de FPS</div>
-                            <div class="sp-sub">Rendimiento en tiempo real</div>
+                            <div class="sp-label">Frame rate</div>
+                            <div class="sp-sub">Show live performance</div>
                         </div>
                         <div class="sw" data-sw="showFps"></div>
                     </div>
                     <div class="sp-row" data-key="reduceMotion">
                         <div>
-                            <div class="sp-label">Reducir movimiento</div>
-                            <div class="sp-sub">Transiciones y efectos más suaves</div>
+                            <div class="sp-label">Reduce motion</div>
+                            <div class="sp-sub">Calmer transitions and effects</div>
                         </div>
                         <div class="sw" data-sw="reduceMotion"></div>
                     </div>
                     <div class="sp-row" data-key="muted">
                         <div>
-                            <div class="sp-label">Silenciar sonido</div>
-                            <div class="sp-sub">Apaga todos los SFX del engine</div>
+                            <div class="sp-label">Mute sound</div>
+                            <div class="sp-sub">Turn off all sound effects</div>
                         </div>
                         <div class="sw" data-sw="muted"></div>
                     </div>
                     <div class="sp-row" id="sp-row-ratio">
                         <div>
-                            <div class="sp-label">Proporción del canvas</div>
-                            <div class="sp-sub">Relación de aspecto de la vista 3D</div>
+                            <div class="sp-label">Screen shape</div>
+                            <div class="sp-sub">Proportions of the 3D view</div>
                         </div>
                         <select id="sp-ratio-select" style="
-                            background: var(--c-surface-2,#1c1e27); color: var(--c-text,#e2e4ed);
+                            background: var(--c-solid,#1c1e27); color: var(--c-text,#e2e4ed);
                             border: 1px solid var(--c-border,#252830); border-radius: var(--radius,6px);
-                            padding: 4px 8px; font-size: 11px; font-family: var(--ag-font,monospace); cursor: pointer;">
+                            padding: 6px 8px; font-size: 13px; font-family: var(--ag-font,monospace); cursor: pointer;">
                             <option value="Full">Full</option>
                             <option value="Square">Square</option>
                             <option value="Vertical">Vertical</option>
                             <option value="Horizontal">Horizontal</option>
                         </select>
                     </div>
-                    <button class="sp-fsbtn">⛶ Pantalla completa</button>
+                    <button class="sp-fsbtn">Full screen</button>
                 </div>
             </div>
         `;
@@ -221,7 +218,7 @@ class SettingsPanel {
 
     _syncFullscreenLabel() {
         const fs = !!document.fullscreenElement;
-        this.fsBtn.textContent = fs ? '⛶ Salir de pantalla completa' : '⛶ Pantalla completa';
+        this.fsBtn.textContent = fs ? 'Exit full screen' : 'Full screen';
     }
 
     _toggleFullscreen() {

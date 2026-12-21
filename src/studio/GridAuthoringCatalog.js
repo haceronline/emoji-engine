@@ -5,19 +5,29 @@
 const GridAuthoringCatalog = (() => {
 
     const CATALOG = [
-        { id: 'select',        icon: '🖱️', name: 'Select' },
+        { id: 'select',        icon: '👆', name: 'Select' },
         { id: 'floor',         icon: '🟦', name: 'Floor' },
+        { id: 'grass',         icon: '🟩', name: 'Grass' },
+        { id: 'sand',          icon: '🟨', name: 'Sand' },
+        { id: 'wood',          icon: '🟫', name: 'Wood' },
+        { id: 'road',          icon: '⬛', name: 'Road' },
+        { id: 'water',         icon: '🌊', name: 'Water' },
         { id: 'wall',          icon: '🧱', name: 'Wall' },
-        { id: 'spawn',         icon: '🚩', name: 'Spawn' },
-        { id: 'objective',     icon: '⎈',  name: 'Objective' },
-        { id: 'collectible',   icon: '💎', name: 'Collectible' },
-        { id: 'npc',           icon: '🧑', name: 'NPC' },
-        { id: 'interior_door', icon: '🚪', name: 'InteriorDoor' },
+        { id: 'spawn',         icon: '🚩', name: 'Start' },
+        { id: 'objective',     icon: '🎯',  name: 'Goal' },
+        { id: 'collectible',   icon: '💎', name: 'Gem' },
+        { id: 'npc',           icon: '🧑', name: 'Person' },
+        { id: 'interior_door', icon: '🚪', name: 'Door' },
         { id: 'erase',         icon: '❌', name: 'Erase' }
     ];
 
+    // What you walk on. Anything else can stand on top of it.
+    const GROUNDS = { floor: '#7b8393', grass: '#6c9b55', sand: '#cfb27a', wood: '#a87b50', road: '#484d59', water: '#3f9abb' };
+    // Models you can walk through or under; the rest stop you.
+    const PASSABLE = new Set(['Arch', 'Bridge', 'Flower', 'Lantern', 'Flag', 'Balloon', 'Cone', 'Pallet', 'Ladder', 'Ramp']);
+
     function getEmoji(type, assets) {
-        if (type === 'objective')     return '⎈';
+        if (type === 'objective')     return '🎯';
         if (type === 'collectible')   return '💎';
         if (type === 'npc')           return '🧑';
         if (type === 'floor')         return '🟦';
@@ -25,13 +35,15 @@ const GridAuthoringCatalog = (() => {
         if (type === 'spawn')         return '🚩';
         if (type === 'interior_door') return '🚪';
         const asset = assets && assets[type];
-        return asset ? (asset.emoji || '📦') : '❓';
+        const tile = CATALOG.find((t) => t.id === type);
+        return asset ? (asset.emoji || '📦') : (tile ? tile.icon : '❓');
     }
 
     function defaultCollisionType(type) {
-        if (type === 'wall') return 'block';
+        if (type === 'wall' || type === 'water') return 'block';
         if (type === 'objective' || type === 'interior_door' || type === 'collectible') return 'trigger';
-        return 'none';
+        const [, model, copy] = /^([A-Za-z]+)(_\d+)?$/.exec(type) || [];
+        return copy && typeof PrefabLibrary !== 'undefined' && PrefabLibrary.META[model] && !PASSABLE.has(model) ? 'block' : 'none';
     }
 
     function applyRectStroke(start, end, gridSize, clickFn) {
@@ -68,7 +80,7 @@ const GridAuthoringCatalog = (() => {
         }
     }
 
-    return { CATALOG, getEmoji, defaultCollisionType, applyRectStroke, applyLineStroke };
+    return { CATALOG, GROUNDS, getEmoji, defaultCollisionType, applyRectStroke, applyLineStroke };
 })();
 
 if (typeof window !== 'undefined') window.GridAuthoringCatalog = GridAuthoringCatalog;

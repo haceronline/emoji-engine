@@ -8,6 +8,8 @@ A 3D world-builder for the browser that scales from a 60-second sketch to a mult
 
 ![Explorer mode](docs/screenshot.png)
 
+ProceduralEngine is a sub-project of **[vidao.ai](https://vidao.ai)**, open source under the [MIT license](LICENSE). The interface is in English and Spanish (`EN | ES`, top right).
+
 📜 **[VISION.md](docs/VISION.md)** — the conceptual manifesto
 🏛️ **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** — the technical map
 🎛️ **[Strategic Dashboard](dashboard/index.html)** — live state, pillars, and roadmap
@@ -16,14 +18,15 @@ A 3D world-builder for the browser that scales from a 60-second sketch to a mult
 
 ## What you get
 
-Five integrated studios that all write into the same scene model:
+Six integrated modules that all write into the same scene model:
 
-| Studio | What you do |
+| Module | What you do |
 |---|---|
 | **MODELS** | Build assets from primitives & procedural prefabs |
 | **MOVES**  | Author animation clips on a rigged skeleton |
 | **MAPS**   | Paint 2D grids that become 3D worlds with collision |
-| **CUSTOMS**| Tune procedural variation (DNA) & global style |
+| **ME**     | Create the character (and car) you play as, everywhere |
+| **SCENES** | Direct mannequins shot by shot on a green screen, or copy the movement from a video, and export it |
 | **PLAY**   | 8 modes: Explorer, Drift, Platform, Stealth, Runner, Golf, Puzzle, Arena |
 
 …all in vanilla JavaScript, p5.js as the only runtime, no build step.
@@ -44,10 +47,11 @@ Open `index.html` and you're walking around in 10 seconds.
 | Surface | URL |
 |---|---|
 | Play (8 modes)        | `/index.html` |
+| Scene creator         | `/scene_studio.html` |
 | Modeller              | `/modelling_studio.html` |
 | Animation             | `/animation_studio.html` |
 | Map editor            | `/map_studio.html` |
-| Customization         | `/customization.html` |
+| Me                    | `/customization.html` |
 | Strategic dashboard   | `/dashboard/` |
 
 ---
@@ -63,6 +67,29 @@ Open `index.html` and you're walking around in 10 seconds.
 7. ⚡ **Honest performance** — published frame budgets per studio
 
 See [`VISION.md`](docs/VISION.md) for the full rationale.
+
+---
+
+## Roadmap
+
+A proposal, open to discussion in [issues](https://github.com/haceronline/procedural-engine/issues). Also in the app, under **Info**.
+
+- **Ready** — eight games, a scene creator and four studios with shared light and shadows · scenes from a video · your character and saved moves come with you into the game · English and Spanish
+- **Now** — one set of controls across every module · a five-minute guided tutorial
+- **Next** — scenes that follow a moving camera, and hands and faces · variation per model (one tree, a whole forest) · bigger worlds that stay smooth on phones
+- **Later** — plug in your own games, moves and models · reference and examples for developers
+
+To add a language or fix a translation, see [`src/core/I18n.js`](src/core/I18n.js).
+
+---
+
+## Scenes from a video
+
+![Scene creator](docs/scenes.png)
+
+In **SCENES**, *Use a video…* → *Copy the movement* finds the people in each frame, turns every cut into a shot and frames it like the original. It runs in the browser: the video is never uploaded. The motion reader ([MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker), about 20 MB) is downloaded only when you use it.
+
+It reads one camera, so it has limits: up to 30 seconds and five people, a level and still camera within each shot, whole bodies in view, no hands or faces. Hidden limbs are a guess.
 
 ---
 
@@ -93,10 +120,12 @@ you already have with `PW_CHANNEL=chrome npm run smoke`.
 
 | You want to add… | Edit | Canonical example |
 |---|---|---|
-| A new procedural prefab | `src/studio/Modeller.js` → `generateX()` | `generatePine` |
-| A new map tile type | `src/studio/GridEditor.js` → catalog + `syncToGame` | `interior_door` |
+| A new model | `src/studio/PrefabLibrary.js` → a recipe of a few lines | `Pine` |
+| A new kind of ground or map tile | `src/studio/GridAuthoringCatalog.js` | `grass` |
+| A new mannequin move | `src/scenes/Mannequin.js` → `MOVES` | `wave` |
+| A new starter scene | `src/scenes/SceneTemplates.js` | `stairs` |
 | A new game context | `src/games/*/` + extend `Game` | `neon_drift` |
-| A new map preset | `src/core/MapPresets.js` | `SUNSET_PLAZA` |
+| A new map preset | `src/core/MapPresets.js` | `walker-sunset-plaza` |
 | A new animation clip | `src/animation/clips/*.js` | `IdleClip` |
 
 See [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full module map.
@@ -122,7 +151,6 @@ Validated locally on **2026-12-21**:
 - `npm run smoke` — PASS
 - All 8 modes at 60 fps on an Apple M3 Ultra
 - `npm run perf` renders in software (no GPU) and lands at 18–21 fps, below its 24 fps target
-- 4 of 5 modules stable, 1 in progress (see dashboard)
 - 12 strategic initiatives identified by multi-expert audit (see dashboard)
 
 ---

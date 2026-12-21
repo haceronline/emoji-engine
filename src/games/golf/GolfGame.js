@@ -248,15 +248,15 @@ class GolfGame extends Game {
         if (document.getElementById('golf-hud')) return;
         const hud = document.createElement('div');
         hud.id = 'golf-hud';
-        hud.style.cssText = `position:absolute;top:58px;right:310px;
+        hud.style.cssText = `position:absolute;top:var(--ag-hud-top);right:16px;
             background:rgba(14,15,17,.88);border:1px solid var(--c-border,#252830);
             border-radius:var(--radius,6px);backdrop-filter:blur(10px);
             padding:8px 14px;pointer-events:none;z-index:860;
             font-family:var(--ag-font-display,monospace);`;
         hud.innerHTML = `
-            <div style="font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--c-text-dim);margin-bottom:4px;">TIROS</div>
+            <div style="font-size:12px;color:var(--c-text-dim);margin-bottom:4px;">Shots</div>
             <div id="golf-strokes" style="font-size:22px;font-weight:700;color:var(--c-text);font-variant-numeric:tabular-nums;">0</div>
-            <div id="golf-best" style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-text-dim);">Best: --</div>
+            <div id="golf-best" style="font-size:12px;color:var(--c-text-dim);">Best: --</div>
         `;
         document.body.appendChild(hud);
         const tip = document.createElement('div');
@@ -264,9 +264,9 @@ class GolfGame extends Game {
         tip.style.cssText = `position:absolute;bottom:60px;left:50%;transform:translateX(-50%);
             background:rgba(14,15,17,.88);border:1px solid var(--c-border,#252830);
             border-radius:var(--radius,6px);padding:6px 14px;pointer-events:none;z-index:860;
-            font-family:var(--ag-font-display,monospace);font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+            font-family:var(--ag-font-display,monospace);font-size:12px;
             color:var(--c-text-dim);`;
-        tip.textContent = '←→ Apuntar · Shift = Potencia · Espacio = Lanzar · R = Reiniciar';
+        tip.textContent = '←→ Aim · Shift = Power · Space = Shoot · R = Restart';
         document.body.appendChild(tip);
     }
 

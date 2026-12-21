@@ -10,26 +10,14 @@
     <link rel="stylesheet" href="src/studio/ui/studio.css">
 
     <style>
-        body {
-            padding: 0;
-            margin: 0;
-            overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            background-color: #222;
-        }
-
-        canvas {
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-        }
+        body { margin: 0; overflow: hidden; height: 100dvh; }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/lil-gui@0.19.1/dist/lil-gui.umd.min.js"></script>
 
     <!-- Core -->
     <script src="src/core/Storage.js"></script>
+    <script src="src/core/I18n.js"></script>
     <script src="src/core/DataModel.js"></script>
     <script src="src/core/Contracts.js"></script>
     <script src="src/core/MapService.js"></script>
@@ -39,11 +27,15 @@
     <script src="src/core/Game.js"></script>
 
     <!-- UI -->
+    <script src="src/ui/InfoPanel.js"></script>
     <script src="src/ui/NavBar.js"></script>
 
     <!-- Graphics -->
+    <script src="src/graphics/WorldLight.js"></script>
+    <script src="src/graphics/Stage.js"></script>
     <script src="src/graphics/OrbitCamera.js"></script>
     <script src="src/graphics/Renderer.js"></script>
+    <script src="src/graphics/Shapes.js"></script>
     <script src="src/graphics/SceneRenderer.js"></script>
     <script src="src/core/Environment.js"></script>
 

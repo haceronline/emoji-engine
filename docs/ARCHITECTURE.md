@@ -18,6 +18,7 @@
                               ▲
 ┌─────────────────────────────────────────────────────────────┐
 │  GRAPHICS    SceneRenderer (recursive draw + DNA variation) │
+│              Shapes (rounded, turned, extruded solids)      │
 │  PHYSICS     PhysicsEngine (AABB resolve, height query)     │
 │  ANIMATION   AnimationController + Clip[] (Idle/Walk/Run…)  │
 └─────────────────────────────────────────────────────────────┘
@@ -33,18 +34,19 @@
 └─────────────────────────────────────────────────────────────┘
                               ▲
 ┌─────────────────────────────────────────────────────────────┐
-│  UI          NavBar · MainMenu · PlayPanels · CustomsPanels │  ← surfaces
+│  UI          NavBar · MainMenu · PlayPanels · InfoPanel     │  ← surfaces
 │              ModellerOverlay (DOM panels)                   │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-Five HTML entry points, each a thin shell that loads scripts in order:
+Six HTML entry points, each a thin shell that loads scripts in order:
 
 - `index.html` — PLAY
+- `scene_studio.html` — SCENES (`src/scenes/`: mannequins, starter scenes, video capture, the studio)
 - `modelling_studio.html` — MODELS
 - `animation_studio.html` — MOVES
 - `map_studio.html` — MAPS
-- `customization.html` — CUSTOMS
+- `customization.html` — ME
 
 ---
 
@@ -125,7 +127,7 @@ The `antigravity-game-change` `CustomEvent` (fired by `NavBar`) is the cross-cut
 
 Returns a small object with `{ scale, rotY, colorShift }` that the renderer applies on top of the authored transform. Same seed + same DNA config = same visual.
 
-**Future direction** (see CUSTOMS roadmap): per-asset `variantConfig` ranges instead of a single global DNA.
+**Future direction** (see ME roadmap): per-asset `variantConfig` ranges instead of a single global DNA.
 
 ---
 
@@ -146,7 +148,7 @@ The `docs/release/` folder has the playbook: `MOBILE_FIRST.md`, `RELEASE_CHECKLI
 | A new procedural prefab | `src/studio/Modeller.js` → `generateThing()` | `generatePine` is the canonical example |
 | A new map tile type | `src/studio/GridEditor.js` → `_buildAuthoringCatalog` + `syncToGame` switch | `interior_door` is the smallest example |
 | A new game context | New folder under `src/games/` + extend `Game` + register in `StudioGame` | `neon_drift` is the smallest example |
-| A new map preset | `src/core/MapPresets.js` — pure data | `SUNSET_PLAZA` is the canonical example |
+| A new map preset | `src/core/MapPresets.js` — pure data | `walker-sunset-plaza` is the canonical example |
 | A new animation clip | `src/animation/clips/*.js` → extend `AnimationClip` | `IdleClip` is the smallest example |
 
 ---
@@ -162,7 +164,7 @@ The `docs/release/` folder has the playbook: `MOBILE_FIRST.md`, `RELEASE_CHECKLI
 
 ## Glossary
 
-- **Studio** — A surface for authoring (MODELS, MOVES, MAPS, CUSTOMS).
+- **Studio** — A surface for authoring (MODELS, MOVES, MAPS, ME).
 - **Context** — A runtime game mode (WALKER, DRIFT).
 - **Prop** — A renderable object: `{id, type, pos, rot, scale, color, children, metadata, collision}`.
 - **Asset** — A reusable model in the registry: `{id, name, emoji, model, tags}`.

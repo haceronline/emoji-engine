@@ -132,45 +132,27 @@ class Modeller {
         return 1;
     }
 
-    _hasObjectWithPrefix(prefix, list = this.objects) {
-        for (const obj of list) {
-            if (obj && typeof obj.id === 'string' && obj.id.startsWith(prefix)) return true;
-            if (obj && Array.isArray(obj.children) && obj.children.length > 0) {
-                if (this._hasObjectWithPrefix(prefix, obj.children)) return true;
-            }
-        }
-        return false;
-    }
-
-    _removeObjectsWithPrefix(prefix, list = this.objects) {
-        for (let i = list.length - 1; i >= 0; i--) {
-            const obj = list[i];
-            if (obj && typeof obj.id === 'string' && obj.id.startsWith(prefix)) {
-                list.splice(i, 1);
-                continue;
-            }
-            if (obj && Array.isArray(obj.children) && obj.children.length > 0) {
-                this._removeObjectsWithPrefix(prefix, obj.children);
-            }
-        }
-    }
-
+    // Ready-made models are refreshed once per library version. What the user
+    // edited is kept as it is, and what they deleted does not come back.
     _ensureDefaultPresets() {
-        // PrefabLibrary.types() is the canonical list — no duplication needed here.
-        const types = (typeof PrefabLibrary !== 'undefined') ? PrefabLibrary.types() : [];
-        let addedAny = false;
-        types.forEach((type) => {
-            this._removeObjectsWithPrefix(type); // always refresh from latest recipe
-            if (!this._hasObjectWithPrefix(type)) {
-                PrefabLibrary.spawn(type, this);
-                addedAny = true;
-            }
+        if (typeof PrefabLibrary === 'undefined') return;
+        const KEY = 'modeller_library_version';
+        const fresh = !this.objects.length;
+        if (!fresh && Number(this._getLocal(KEY)) === PrefabLibrary.VERSION) return;
+        PrefabLibrary.types().forEach((type) => {
+            const at = this.objects.findIndex((o) => o && o.id === `${type}_1`);
+            if (at >= 0 && !PrefabLibrary.isUntouched(this.objects[at])) return;
+            if (at >= 0) this.objects.splice(at, 1);
+            const counter = this.counters[type] || 0;
+            this.counters[type] = 0;
+            PrefabLibrary.spawn(type, this, true);
+            this.counters[type] = Math.max(1, counter);
         });
-        if (addedAny) {
-            this._syncAssetRegistry();
-            this.overlay.refreshList();
-            this.overlay.refreshInspector();
-        }
+        this.selection = this._getFirstObjectId();
+        this._setLocal(KEY, PrefabLibrary.VERSION);
+        this._syncAssetRegistry();
+        this.overlay.refreshList();
+        this.overlay.refreshInspector();
     }
 
     // --- Actions ---
@@ -368,20 +350,12 @@ class Modeller {
     }
 
     // Approximate bounding radius of the model that owns the current selection
-    // (or the first object): child primitives are ~50 units at scale 1, so each
-    // child's extent ≈ |offset| + 35·maxScale, all scaled by the parent group.
+    // (or the first object).
     _subjectRadius() {
         const top = this._topLevelAncestorOf(this.selection) || this.objects[0];
         if (!top) return 300;
-        const kids = (top.children && top.children.length) ? top.children : [top];
-        let r = 40;
-        kids.forEach((c) => {
-            const cp = c.pos || { x: 0, y: 0, z: 0 };
-            const cs = c.scale || { x: 1, y: 1, z: 1 };
-            const ext = Math.sqrt(cp.x * cp.x + cp.y * cp.y + cp.z * cp.z)
-                + 35 * Math.max(cs.x || 1, cs.y || 1, cs.z || 1);
-            r = Math.max(r, ext);
-        });
+        const box = AGShapes.size({ ...top, scale: null });
+        const r = Math.max(40, Math.hypot(box.w, box.h, box.d) / 2);
         const ps = top.scale || { x: 1, y: 1, z: 1 };
         const off = top.pos ? Math.sqrt(top.pos.x ** 2 + top.pos.y ** 2 + top.pos.z ** 2) : 0;
         return r * Math.max(ps.x || 1, ps.y || 1, ps.z || 1) + off;
@@ -401,9 +375,9 @@ class Modeller {
         const p = 2.0, t = 0.4;
         let r = 700;
         if (typeof cam.fitToSubject === 'function') {
-            cam.fitToSubject(this._subjectRadius() * 2, 0.5);
+            cam.fitToSubject(this._subjectRadius() * 2, 0.9);
             // Keep the grid readable: never closer than 260 nor absurdly far.
-            r = Math.max(260, Math.min(1500, cam.radius));
+            r = Math.max(200, Math.min(1500, cam.radius));
         }
         cam.radius = r; cam.phi = p; cam.theta = t;
         // Snap position immediately so the reset is instant (skip the lerp).
@@ -554,10 +528,10 @@ class Modeller {
     //  _pushGroup is the common insertion helper called by PrefabLibrary.spawn().
     // ─────────────────────────────────────────────────────────────────
 
-    _pushGroup(id, color, children, pos) {
+    _pushGroup(id, color, children, quiet = false) {
         const obj = {
             id, type: 'Group',
-            pos: pos || { x: 0, y: 0, z: 0 },
+            pos: { x: 0, y: 0, z: 0 },
             rot: { x: 0, y: 0, z: 0 },
             scale: { x: 1, y: 1, z: 1 },
             emoji: this._defaultEmojiForType('Group', id),
@@ -565,37 +539,12 @@ class Modeller {
             color, visible: true, children
         };
         this.objects.push(obj);
+        if (quiet) return obj;
         this.selectObject(id);
         this.overlay.refreshList();
         this._syncAssetRegistry();
         return obj;
     }
-
-    // ─────────────────────────────────────────────────────────────────
-    //  Prefab generators — all implementations live in PrefabLibrary.js.
-    //  These one-liners keep the existing public API intact so that
-    //  ModellerOverlay.js and _ensureDefaultPresets() still work.
-    // ─────────────────────────────────────────────────────────────────
-    generateRamp()         { return PrefabLibrary.spawn('Ramp',         this); }
-    generateCone()         { return PrefabLibrary.spawn('Cone',         this); }
-    generateTree()         { return PrefabLibrary.spawn('Tree',         this); }
-    generateBuilding()     { return PrefabLibrary.spawn('Bldg',         this); }
-    generateRock()         { return PrefabLibrary.spawn('Rock',         this); }
-    generateChair()        { return PrefabLibrary.spawn('Chair',        this); }
-    generateTrafficLight() { return PrefabLibrary.spawn('TrafficLight', this); }
-    generateBicycle()      { return PrefabLibrary.spawn('Bike',         this); }
-    generateHouse()        { return PrefabLibrary.spawn('House',        this); }
-    generateTemple()       { return PrefabLibrary.spawn('Temple',       this); }
-    generateDoor()         { return PrefabLibrary.spawn('Door',         this); }
-    generateFlag()         { return PrefabLibrary.spawn('Flag',         this); }
-    generateBarrier()      { return PrefabLibrary.spawn('Barrier',      this); }
-    generateBarrel()       { return PrefabLibrary.spawn('Barrel',       this); }
-    generateGasPump()      { return PrefabLibrary.spawn('GasPump',      this); }
-    generatePine()         { return PrefabLibrary.spawn('Pine',         this); }
-    generatePalm()         { return PrefabLibrary.spawn('Palm',         this); }
-    generateSign()         { return PrefabLibrary.spawn('Sign',         this); }
-    generateTrashCan()     { return PrefabLibrary.spawn('TrashCan',     this); }
-    generateBusStop()      { return PrefabLibrary.spawn('BusStop',      this); }
 
     // --- Hierarchy Managment ---
 
@@ -720,7 +669,9 @@ class Modeller {
         // Show gizmo only in transform modes
         if (this.toolMode !== 'SELECT' && this.toolMode !== 'PAINT' && selectedObj && selectedObj.pos) {
             this.gizmo.setPosition(selectedObj.pos);
+            drawingContext.disable(drawingContext.DEPTH_TEST);     // always reachable
             this.gizmo.draw();
+            drawingContext.enable(drawingContext.DEPTH_TEST);
         }
     }
 
@@ -752,35 +703,33 @@ class Modeller {
         if (selectedObj && selectedObj.pos && this.toolMode !== 'SELECT') {
             const axis = this.gizmo.checkHit(mouseX, mouseY);
             if (axis) {
-                this.dragState.active = true;
-                this.dragState.axis = axis;
-                this.dragState.startMouseX = mouseX;
-                this.dragState.startMouseY = mouseY;
-                this.dragState.startPos = { x: selectedObj.pos.x || 0, y: selectedObj.pos.y || 0, z: selectedObj.pos.z || 0 };
-                this.dragState.startRot = { x: selectedObj.rot?.x || 0, y: selectedObj.rot?.y || 0, z: selectedObj.rot?.z || 0 };
-                this.dragState.startScale = { x: selectedObj.scale?.x || 1, y: selectedObj.scale?.y || 1, z: selectedObj.scale?.z || 1 };
+                this._beginDrag(mouseX, mouseY, axis);
                 this.gizmo.selectedAxis = axis;
                 return;
             }
         }
 
         const hit = this._pickObjectAt(mouseX, mouseY);
-        if (hit && hit.id) this.selectObject(hit.id);
+        if (!hit || !hit.id) return;
+        this.selectObject(hit.id);
+        if (this.toolMode !== 'SELECT') this._beginDrag(mouseX, mouseY, null);
+    }
+
+    _beginDrag(mouseX, mouseY, axis) {
+        const obj = this._findObjectById(this.selection);
+        if (!obj) return;
+        const xyz = (v, d) => ({ x: v?.x ?? d, y: v?.y ?? d, z: v?.z ?? d });
+        Object.assign(this.dragState, {
+            active: true, axis, startMouseX: mouseX, startMouseY: mouseY,
+            startPos: xyz(obj.pos, 0), startRot: xyz(obj.rot, 0), startScale: xyz(obj.scale, 1)
+        });
     }
 
     handleMouseDragged(mouseX, mouseY, movedX, movedY) {
         const obj = this._findObjectById(this.selection);
         if (!obj || this.toolMode === 'SELECT') return;
 
-        if (!this.dragState.active) {
-            this.dragState.active = true;
-            this.dragState.axis = null;
-            this.dragState.startMouseX = mouseX;
-            this.dragState.startMouseY = mouseY;
-            this.dragState.startPos = { x: obj.pos?.x || 0, y: obj.pos?.y || 0, z: obj.pos?.z || 0 };
-            this.dragState.startRot = { x: obj.rot?.x || 0, y: obj.rot?.y || 0, z: obj.rot?.z || 0 };
-            this.dragState.startScale = { x: obj.scale?.x || 1, y: obj.scale?.y || 1, z: obj.scale?.z || 1 };
-        }
+        if (!this.dragState.active) return;     // empty space: that drag turns the camera
 
         const dx = mouseX - this.dragState.startMouseX;
         const dy = mouseY - this.dragState.startMouseY;
@@ -793,8 +742,8 @@ class Modeller {
             else if (axis === 'Y') next.y += dy * speed;
             else if (axis === 'Z') next.z += -dy * speed;
             else {
-                next.x += movedX * speed;
-                next.z += movedY * speed;
+                next.x += dx * speed;
+                next.z += dy * speed;
             }
             this.updateObject(obj.id, 'pos.x', this._snap(next.x));
             this.updateObject(obj.id, 'pos.y', this._snap(next.y));
@@ -836,31 +785,14 @@ class Modeller {
 
     _drawGrid() {
         push();
-        stroke(100);
+        stroke(255, 255, 255, 26);
         strokeWeight(1);
-        let size = 1000;
-        let step = 100;
-
-        // Ground Grid
-        for (let x = -size; x <= size; x += step) {
-            line(x, 0, -size, x, 0, size);
-        }
-        for (let z = -size; z <= size; z += step) {
-            line(-size, 0, z, size, 0, z);
+        const size = 600, step = 50;
+        for (let i = -size; i <= size; i += step) {
+            line(i, 0, -size, i, 0, size);
+            line(-size, 0, i, size, 0, i);
         }
         pop();
-
-        // Ground Plane (Visual Only)
-        push();
-        noStroke();
-        // Use a default ground color or configurable?
-        let groundColor = this.groundColor || '#222';
-        fill(groundColor);
-        translate(0, 1, 0); // 1 unit below 0
-        rotateX(PI / 2);
-        plane(2000, 2000);
-        pop();
-
     }
 }
 

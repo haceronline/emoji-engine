@@ -27,6 +27,9 @@ function setup() {
     try {
         // Initial Canvas
         createCanvas(windowWidth, windowHeight, WEBGL);
+        AGStage.setup(() => game && game.camera, {
+            panels: ['#studio-sidebar-left', '#studio-inspector', '#studio-timeline', '#engine-navbar'], zoom: { min: 110, max: 1200 }
+        });
 
         // Config Setup
         updateAnatomyFromMeta(); // From Config.js
@@ -76,8 +79,9 @@ function setup() {
         window.game = game;
         window.studio = studio;
 
-        // Resizing logic
         updateCanvasSize();
+        AGStage.phoneSheets([['#studio-sidebar-left', 'Move library'], ['#studio-inspector', 'Properties']]);
+        if (!studio.isPlaying) studio.togglePlay();     // open in motion
     } catch (e) {
         showError(e);
     }
@@ -104,9 +108,11 @@ function draw() {
     }
 }
 
-// Input Hooks (P5)
-function mousePressed() {
-    if (studio) studio.handleMousePressed();
+// Input Hooks (P5). Grabbing a joint, or using a panel, holds the camera still.
+function mousePressed(e) {
+    if (!studio) return;
+    const onScene = e && e.target && e.target.tagName === 'CANVAS';
+    AGStage.locked = !onScene || !!studio.handleMousePressed();
 }
 
 function mouseDragged() {
@@ -114,6 +120,7 @@ function mouseDragged() {
 }
 
 function mouseReleased() {
+    AGStage.locked = false;
     if (studio) studio.handleMouseReleased();
 }
 
@@ -122,18 +129,6 @@ function windowResized() {
 }
 
 function updateCanvasSize() {
-    if (CONFIG && CONFIG.view && CONFIG.view.aspect) {
-        let mode = CONFIG.view.aspect;
-        if (mode === 'Square') resizeCanvas(600, 600);
-        else if (mode === 'Vertical') resizeCanvas(400, 711);
-        else if (mode === 'Horizontal') resizeCanvas(800, 450);
-        else resizeCanvas(windowWidth, windowHeight);
-    } else {
-        resizeCanvas(windowWidth, windowHeight);
-    }
-    // Frame the actual character size instead of a hardcoded radius — the old
-    // fixed 500–800 left the biped occupying ~20% of the viewport.
-    if (game && game.camera && typeof game.camera.fitToSubject === 'function') {
-        game.camera.fitToSubject(OrbitCamera.characterRenderHeight(CONFIG), 0.5);
-    }
+    AGStage.resize();
+    if (game && game.camera) game.camera.fitToSubject(OrbitCamera.characterRenderHeight(CONFIG), 0.66);
 }

@@ -263,7 +263,7 @@ class Studio {
     }
 
     // Persist the current editable clip to the shared AnimationClipRegistry so
-    // it shows up in CUSTOMS (and anywhere else that installs registry clips).
+    // it shows up in ME (and anywhere else that installs registry clips).
     saveToLibrary() {
         if (!(this.clip instanceof KeyframeClip)) {
             alert('Only editable clips can be saved. Bake a procedural clip or create a new one first.');
@@ -522,17 +522,17 @@ class Studio {
     // pose path. 'vec' channels edit X/Y/Z; 'scalar' channels edit one value.
     static get RIG_CHANNELS() {
         return [
-            { group: 'BODY', id: 'bodyRot',           label: 'Hips Rot',   type: 'vec' },
-            { group: 'BODY', id: 'bodyPos',           label: 'Hips Pos',   type: 'vec' },
-            { group: 'BODY', id: 'hipRotZ',           label: 'Hip Twist',  type: 'scalar' },
-            { group: 'BODY', id: 'spine',             label: 'Spine Rot',  type: 'vec' },
-            { group: 'HEAD', id: 'head',              label: 'Head Rot',   type: 'vec' },
-            { group: 'ARMS', id: 'arms.left.shoulder',  label: 'L Shoulder', type: 'vec' },
-            { group: 'ARMS', id: 'arms.left.bend',      label: 'L Elbow',    type: 'scalar' },
-            { group: 'ARMS', id: 'arms.right.shoulder', label: 'R Shoulder', type: 'vec' },
-            { group: 'ARMS', id: 'arms.right.bend',     label: 'R Elbow',    type: 'scalar' },
-            { group: 'LEGS', id: 'leftLeg.anklePos',  label: 'L Foot',     type: 'vec' },
-            { group: 'LEGS', id: 'rightLeg.anklePos', label: 'R Foot',     type: 'vec' }
+            { group: 'Body', id: 'bodyRot',           label: 'Hips Rot',   type: 'vec' },
+            { group: 'Body', id: 'bodyPos',           label: 'Hips Pos',   type: 'vec' },
+            { group: 'Body', id: 'hipRotZ',           label: 'Hip Twist',  type: 'scalar' },
+            { group: 'Body', id: 'spine',             label: 'Spine Rot',  type: 'vec' },
+            { group: 'Head', id: 'head',              label: 'Head Rot',   type: 'vec' },
+            { group: 'Arms', id: 'arms.left.shoulder',  label: 'L Shoulder', type: 'vec' },
+            { group: 'Arms', id: 'arms.left.bend',      label: 'L Elbow',    type: 'scalar' },
+            { group: 'Arms', id: 'arms.right.shoulder', label: 'R Shoulder', type: 'vec' },
+            { group: 'Arms', id: 'arms.right.bend',     label: 'R Elbow',    type: 'scalar' },
+            { group: 'Legs', id: 'leftLeg.anklePos',  label: 'L Foot',     type: 'vec' },
+            { group: 'Legs', id: 'rightLeg.anklePos', label: 'R Foot',     type: 'vec' }
         ];
     }
 
@@ -660,13 +660,16 @@ class Studio {
     draw() {
         if (!this.enabled) return;
 
-        // Draw Debug Skeleton Overlay
+        // Joints and gizmo go on top of the body, so they can always be grabbed.
+        const gl = drawingContext;
+        gl.disable(gl.DEPTH_TEST);
         this._drawSkeleton(this.game.character.animator.pose);
 
         // Draw Gizmo only for viewport joint selections (not numeric channels).
         if (this.selection && !this.selection.channel) {
             this.gizmo.draw();
         }
+        gl.enable(gl.DEPTH_TEST);
     }
 
     // --- Interaction ---
@@ -819,7 +822,7 @@ class Studio {
             delta.x = (Math.abs(dot) > 0.5 ? dx : -dy) * speed;
         } else if (ax === 'Y') {
             // Vertical screen drag maps directly to world Y (always up/down)
-            delta.y = -dy * speed;
+            delta.y = dy * speed;   // p5: +Y is down, like the screen
         } else if (ax === 'Z') {
             // Project horizontal screen drag onto world Z via camera forward
             const dot = camFwd.z;
@@ -996,20 +999,21 @@ class Studio {
             line(a.x, a.y, a.z, b.x, b.y, b.z);
         };
 
-        const joint = (pos, r = 4, col = '#ffff00') => {
+        const joint = (pos, r = 4) => {
             if (!pos) return;
+            r *= 1.6;
             push();
             translate(pos.x, pos.y, pos.z);
             noStroke();
-            fill(col);
-            sphere(r, 4, 4);
+            fill(255);
+            sphere(r, 10, 8);
             pop();
         };
 
         // ─────────────────────────────────────────────
         //  Legs
         // ─────────────────────────────────────────────
-        stroke(255, 220, 80, 160);
+        stroke(255, 255, 255, 150);
         const drawLeg = (leg) => {
             if (!leg) return;
             seg(leg.hipPos, leg.kneePos);
@@ -1024,7 +1028,7 @@ class Studio {
         // ─────────────────────────────────────────────
         //  Arms
         // ─────────────────────────────────────────────
-        stroke(80, 200, 255, 160);
+        stroke(255, 255, 255, 150);
         const drawArm = (arm) => {
             if (!arm) return;
             seg(arm.shoulderPos, arm.elbowPos);
@@ -1039,7 +1043,7 @@ class Studio {
         // ─────────────────────────────────────────────
         //  Spine / Head
         // ─────────────────────────────────────────────
-        stroke(180, 255, 180, 120);
+        stroke(255, 255, 255, 150);
         if (pose.hipPos && pose.chestPos) {
             seg(pose.hipPos, pose.chestPos);
             joint(pose.hipPos,   5, '#aaffaa');

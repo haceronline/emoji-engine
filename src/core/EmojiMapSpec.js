@@ -39,7 +39,7 @@
         '⬛': null, '▪': null, '.': null, '·': null, ' ': null,
         // Structure
         '🧱': 'wall',
-        '⬜': 'floor', '🟦': 'floor', '🟩': 'floor', '🟫': 'floor', '🟨': 'floor',
+        '⬜': 'floor', '🟦': 'floor', '🟩': 'grass', '🟫': 'wood', '🟨': 'sand', '⬛': 'road', '🌊': 'water',
         // Gameplay
         '🚩': 'spawn', '📍': 'spawn',
         '🌀': 'objective', '⭐': 'objective', '🏁': 'objective', '🎯': 'objective', '⎈': 'objective',
@@ -58,11 +58,12 @@
         '🚏': 'BusStop_1', '⛽': 'GasPump_1', '🧯': 'Hydrant_1', '🚲': 'Bike_1',
         // Props / fun
         '🛢': 'Barrel_1', '🗑': 'TrashCan_1', '📦': 'Crate_1', '📐': 'Ramp_1',
+        '🚕': 'Car_1', '🛋': 'Sofa_1', '🪴': 'Plant_1', '🥤': 'Vending_1', '📮': 'Mailbox_1', '🏪': 'Shop_1',
         '🏮': 'Lantern_1', '⛺': 'Tent_1', '🎈': 'Balloon_1', '🔥': 'Torch_1'
     };
 
     const GAMEPLAY_TYPES = new Set([
-        'floor', 'wall', 'spawn', 'objective', 'collectible', 'npc', 'interior_door'
+        'floor', 'grass', 'wood', 'sand', 'road', 'water', 'wall', 'spawn', 'objective', 'collectible', 'npc', 'interior_door'
     ]);
 
     // ── Grapheme helpers ─────────────────────────────────────────────────
@@ -88,7 +89,7 @@
             rows: [], errors: [], warnings: []
         };
         if (!text || !String(text).trim()) {
-            out.errors.push('Spec vacío.');
+            out.errors.push('Nothing to build yet.');
             return out;
         }
 
@@ -117,7 +118,7 @@
                 if (m) {
                     out.legend[normGlyph(m[1])] = m[2] === 'null' || m[2] === 'void' ? null : m[2];
                 } else {
-                    out.warnings.push(`Línea de leyenda ignorada: "${trimmed}"`);
+                    out.warnings.push(`Legend line ignored: "${trimmed}"`);
                 }
                 continue;
             }
@@ -141,9 +142,9 @@
             }
         }
 
-        if (!out.rows.length) out.errors.push('No se encontró la sección "map:" con filas de emojis.');
+        if (!out.rows.length) out.errors.push('No "map:" section with rows of emojis was found.');
         if (out.mode !== 'WALKER' && out.mode !== 'DRIFT') {
-            out.warnings.push(`Modo "${out.mode}" sin pipeline de presets — se compila como WALKER.`);
+            out.warnings.push(`Mode "${out.mode}" has no maps; built as WALKER.`);
             out.mode = 'WALKER';
         }
         return out;
@@ -162,21 +163,21 @@
             if (y >= GRID_LIMIT) return;
             const glyphs = splitGraphemes(row).map(normGlyph).filter((g) => g !== '');
             if (glyphs.length > GRID_LIMIT) {
-                warnings.push(`Fila ${y + 1}: ${glyphs.length} celdas — se recorta a ${GRID_LIMIT}.`);
+                warnings.push(`Row ${y + 1}: ${glyphs.length} cells, cut to ${GRID_LIMIT}.`);
             }
             const cols = [];
             glyphs.slice(0, GRID_LIMIT).forEach((g, x) => {
                 if (Object.prototype.hasOwnProperty.call(spec.legend, g)) {
                     cols.push(spec.legend[g]);
                 } else {
-                    warnings.push(`(${x},${y}) "${g}" no está en la leyenda — celda vacía. Añádelo con "legend:".`);
+                    warnings.push(`(${x},${y}) "${g}" is not in the legend; left empty. Add it with "legend:".`);
                     cols.push(null);
                 }
             });
             grid.push(cols);
         });
         if (spec.rows.length > GRID_LIMIT) {
-            warnings.push(`${spec.rows.length} filas — el grid es ${GRID_LIMIT}×${GRID_LIMIT}, se recortó.`);
+            warnings.push(`${spec.rows.length} rows, cut to ${GRID_LIMIT}×${GRID_LIMIT}.`);
         }
 
         const isWall = (x, y) =>
@@ -200,7 +201,7 @@
                     return;
                 }
 
-                if (type === 'floor') { cells.push({ type: 'floor', x, y }); return; }
+                if (['floor', 'grass', 'wood', 'sand', 'road', 'water'].includes(type)) { cells.push({ type, x, y }); return; }
 
                 // Walkable feature or decor prop: lay floor underneath first
                 // (one glyph per cell can't express "gem on floor").
@@ -212,16 +213,16 @@
             });
         });
 
-        if (spawns === 0) warnings.push('Sin 🚩 spawn — el mapa no es jugable hasta añadir uno.');
-        if (objectives === 0) warnings.push('Sin 🌀/⭐ objective — no habrá condición de victoria.');
-        if (spawns > 1) warnings.push(`${spawns} spawns — solo se usa el primero.`);
+        if (spawns === 0) warnings.push('No 🚩 start: add one to play.');
+        if (objectives === 0) warnings.push('No 🌀/⭐ goal: the map cannot be won.');
+        if (spawns > 1) warnings.push(`${spawns} starts: only the first is used.`);
 
         const preset = {
             id: 'spec-' + spec.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
             name: spec.name,
             mode: spec.mode,
             emoji: '📋',
-            description: `GameSpec: ${cells.length} celdas, ${spawns} spawn, ${objectives} objetivo(s).`,
+            description: `${cells.length} cells, ${spawns} start, ${objectives} goal(s).`,
             cells
         };
         return { preset, errors, warnings };

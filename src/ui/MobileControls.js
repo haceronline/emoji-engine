@@ -36,7 +36,7 @@ class MobileControls {
         const s = document.createElement('style');
         s.id = 'mobile-controls-css';
         s.textContent = `
-            #mobile-controls { position: fixed; inset: 0; z-index: 1000; pointer-events: none; font-family: var(--ag-font, sans-serif); touch-action: none; }
+            #mobile-controls { position: fixed; inset: 0; z-index: 930; pointer-events: none; font-family: var(--ag-font, sans-serif); touch-action: none; }
             #mc-stick-base {
                 position: absolute; bottom: 28px; left: 26px;
                 width: 124px; height: 124px; border-radius: 50%;

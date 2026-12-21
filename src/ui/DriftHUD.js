@@ -55,7 +55,7 @@ class DriftHUD {
             }
             /* Velocímetro — bottom center */
             #drift-speed {
-                bottom: 24px; left: 50%; transform: translateX(-50%);
+                bottom: 72px; left: 50%; transform: translateX(-50%);
                 width: 220px; padding: var(--s-1, 8px) var(--s-2, 16px); text-align: center;
             }
             #drift-speed .dh-num {
@@ -65,7 +65,7 @@ class DriftHUD {
             }
             #drift-speed .dh-unit {
                 font-family: var(--ag-font-display, monospace);
-                font-size: 9px; letter-spacing: .12em; text-transform: uppercase;
+                font-size: 12px;
                 color: var(--c-text-dim, #5a5f7a); margin-top: 2px;
             }
             #drift-speed .dh-bar {
@@ -78,29 +78,35 @@ class DriftHUD {
             }
             #drift-speed .dh-boost {
                 margin-top: 6px; font-family: var(--ag-font-display, monospace);
-                font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+                font-size: 12px;
                 color: #ffd479; opacity: 0; transition: opacity .12s;
             }
             #drift-speed .dh-boost.on { opacity: 1; }
             /* Score — top center */
             #drift-score {
-                top: 58px; left: 50%; transform: translateX(-50%);
+                top: calc(var(--ag-side-top) + 46px); right: 16px;   /* clear of the objectives, top centre */
                 padding: var(--s-1, 8px) var(--s-2, 16px); text-align: center; min-width: 140px;
             }
             #drift-score .ds-label {
                 font-family: var(--ag-font-display, monospace);
-                font-size: 9px; letter-spacing: .1em; text-transform: uppercase;
+                font-size: 12px;
                 color: var(--c-text-dim, #5a5f7a);
             }
             #drift-score .ds-val { font-size: 22px; font-weight: 700; color: var(--c-text, #e2e4ed); font-variant-numeric: tabular-nums; }
-            #drift-score .ds-best { font-size: 10px; color: var(--c-text-dim, #5a5f7a); margin-top: 1px; }
+            #drift-score .ds-best { font-size: 12px; color: var(--c-text-dim, #5a5f7a); margin-top: 1px; }
             #drift-score .ds-combo {
                 display: inline-block; margin-top: 4px; padding: 1px 10px; border-radius: 10px;
-                font-family: var(--ag-font-display, monospace); font-size: 10px; font-weight: 700;
+                font-family: var(--ag-font-display, monospace); font-size: 12px; font-weight: 700;
                 color: var(--c-bg, #0e0f11); background: #ffd479;
                 opacity: 0; transform: scale(.85); transition: opacity .12s, transform .12s;
             }
             #drift-score.drifting .ds-combo { opacity: 1; transform: scale(1); }
+            @media (max-width: 760px) {
+                #drift-score { top: var(--ag-side-top); right: 12px; padding: 4px 12px; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 36px; }
+                #drift-score .ds-label, #drift-score .ds-best { display: none; }
+                #drift-score .ds-combo { margin-top: 0; }
+                #drift-speed { bottom: 190px; }
+            }
             #drift-score.drifting { box-shadow: 0 0 0 1px rgba(255,212,121,.3), 0 0 20px rgba(255,212,121,.12); }
         `;
         document.head.appendChild(s);

@@ -29,13 +29,13 @@ class AssetManager {
             #asset-mgr-backdrop.open { display: flex; }
             #asset-mgr {
                 width: 480px; max-width: 92vw; max-height: 80vh; display: flex; flex-direction: column;
-                background: var(--ag-panel-bg, #1e1e1e); border: 1px solid var(--ag-border, #333);
-                border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.5); color: var(--ag-text, #ccc);
+                background: var(--ag-panel-bg, var(--c-solid)); border: 1px solid var(--ag-border, var(--c-surface-2));
+                border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.5); color: var(--ag-text, var(--c-text));
                 overflow: hidden;
             }
             #asset-mgr .am-head {
                 display: flex; align-items: center; justify-content: space-between;
-                padding: 13px 16px; background: var(--ag-panel-bg-2, #252525); border-bottom: 1px solid var(--ag-border,#333);
+                padding: 13px 16px; background: var(--ag-panel-bg-2, #252525); border-bottom: 1px solid var(--ag-border,var(--c-surface-2));
             }
             #asset-mgr .am-head h3 { margin: 0; font-size: 14px; color: #fff; }
             #asset-mgr .am-close { background: none; border: none; color: #9aa6b4; font-size: 18px; cursor: pointer; }
@@ -57,7 +57,7 @@ class AssetManager {
             #asset-mgr .am-empty { padding: 30px 10px; text-align: center; color: #7f8a98; font-size: 13px; }
             #asset-mgr .am-foot {
                 display: flex; align-items: center; justify-content: space-between; gap: 10px;
-                padding: 11px 16px; border-top: 1px solid var(--ag-border,#333); background: var(--ag-panel-bg-2,#252525);
+                padding: 11px 16px; border-top: 1px solid var(--ag-border,var(--c-surface-2)); background: var(--ag-panel-bg-2,#252525);
             }
             #asset-mgr .am-hint { font-size: 11px; color: #7f8a98; }
         `;

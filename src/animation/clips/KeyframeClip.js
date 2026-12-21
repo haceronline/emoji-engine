@@ -35,23 +35,8 @@ class KeyframeClip extends AnimationClip {
             this._applyValueToPose(pose, prop, value);
         }
 
-        // Re-construct IK if needed? 
-        // For now, we assume the specific tracks drive the IK targets (hipPos, anklePos) directly.
-        // And the System solves specific joints if they are missing? 
-        // Or better: The clip drives the *Targets*, and we run IK here?
-
-        // Use AnimationController's philosophy: The clip returns the *Resulting Pose*.
-        // But for IK, we usually animate the *Effector*.
-        // Let's assume the tracks drive the Effector (anklePos), and we solve IK here?
-        // Or we just animate the resulting joint positions directly if we want full FK?
-        // Let's trust the tracks for now. If tracks move 'leftLeg.anklePos', that's where it goes.
-        // We might need to run IK to fill in the Knee if it's not animated?
-        // For simplicity Phase 1: We assume tracks act as overrides. 
-        // If knee is not tracked, we might need a separate solver pass. 
-        // Let's ensure we solve Leg IK if only Ankle is moved?
-        // Implementing simple IK solver hook if needed.
-
-        // For this MVP, let's assume we animate the fully solved joints OR we add a helper to solve.
+        // Whatever the tracks leave out comes from a standing pose: hips follow
+        // the body, feet stay planted, and the knees are solved.
         this._solveMissingLegJoints(pose, 'leftLeg');
         this._solveMissingLegJoints(pose, 'rightLeg');
 
@@ -211,16 +196,14 @@ class KeyframeClip extends AnimationClip {
     }
 
     _solveMissingLegJoints(pose, legName) {
-        // If we have hip and ankle but no knee, solve IK.
-        // Or if we have targets.
-        // Let's rely on the existence of InverseKinematics helper globally.
-        let leg = pose[legName];
-        if (leg.hipPos && leg.anklePos && (!leg.kneePos || leg.kneePos.magSq() === 0)) {
-            // Need to solve. Default aim dir?
-            let aimDir = createVector(0, 0, 100); // Forward for knees
-            let ik = InverseKinematics.solve(leg.hipPos, leg.anklePos, this.config.anatomy.thighLength, this.config.anatomy.shinLength, aimDir);
-            leg.kneePos = ik.kneePos;
-        }
+        const leg = pose[legName];
+        const a = this.config.anatomy;
+        const has = (joint) => !!(this.tracks[`${legName}.${joint}`] || []).length;
+        if (!has('hipPos')) leg.hipPos.add(pose.bodyPos);
+        if (has('kneePos')) return;
+        const ik = InverseKinematics.solve(leg.hipPos, leg.anklePos, a.thighLength, a.shinLength, createVector(0, 0, -100));
+        leg.kneePos.set(ik.kneePos.x, ik.kneePos.y, ik.kneePos.z);
+        leg.anklePos.set(ik.anklePos.x, ik.anklePos.y, ik.anklePos.z);
     }
 
     _createPoseCache() {
@@ -264,12 +247,12 @@ class KeyframeClip extends AnimationClip {
         pose.hipRotZ = 0;
         pose.leftLeg.hipPos.set(-this.config.anatomy.hipWidth, 0, 0);
         pose.leftLeg.kneePos.set(0, 0, 0);
-        pose.leftLeg.anklePos.set(0, 0, 0);
+        pose.leftLeg.anklePos.set(-this.config.anatomy.hipWidth, this.config.anatomy.thighLength + this.config.anatomy.shinLength, 0);
         pose.leftLeg.footAngle = 0;
         pose.leftLeg.toeAngle = 0;
         pose.rightLeg.hipPos.set(this.config.anatomy.hipWidth, 0, 0);
         pose.rightLeg.kneePos.set(0, 0, 0);
-        pose.rightLeg.anklePos.set(0, 0, 0);
+        pose.rightLeg.anklePos.set(this.config.anatomy.hipWidth, this.config.anatomy.thighLength + this.config.anatomy.shinLength, 0);
         pose.rightLeg.footAngle = 0;
         pose.rightLeg.toeAngle = 0;
         // Reset arms / spine / head to neutral each frame before tracks apply.

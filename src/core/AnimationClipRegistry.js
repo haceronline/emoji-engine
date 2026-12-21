@@ -1,7 +1,7 @@
 // src/core/AnimationClipRegistry.js
 // Fase 3 — Creator Pipeline: shared library of authored animation clips.
 //
-// MOVES saves KeyframeClips here; CUSTOMS (and any consumer) can load them so
+// MOVES saves KeyframeClips here; ME (and any consumer) can load them so
 // an animation authored in one studio plays on the character everywhere. Pure
 // data + a small install helper — no DOM, mirrors AssetRegistry's shape.
 //

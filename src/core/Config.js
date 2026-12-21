@@ -112,6 +112,7 @@ const CONFIG = {
         reduceMotion: false,
         tutorialSeen: false,
         muted: false,
+        emote: 'DANCE',          // Move played with F in PLAY; chosen in ME
         accentColor: '#5b7cfa'   // Matches --c-accent default in studio.css
     },
     worldDNA: {
@@ -143,6 +144,14 @@ const CONFIG = {
         } else if (typeof sessionStorage !== 'undefined') {
             sessionStorage.setItem('ANTIGRAVITY_SESSION_CONFIG', JSON.stringify(data));
         }
+        // Who you are and your preferences outlive the tab.
+        if (typeof AGStorage !== 'undefined') {
+            const { sky, ground, ...colors } = this.colors;
+            AGStorage.setLocal('profile', {
+                colors, meta: this.meta, face: this.face, accessories: this.accessories,
+                settings: this.settings, characterType: this.characterType
+            });
+        }
         // Notify UI (save indicator, live settings consumers)
         if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
             window.dispatchEvent(new CustomEvent('antigravity-config-saved'));
@@ -151,7 +160,7 @@ const CONFIG = {
 
     load: function () {
         const data = (typeof AGStorage !== 'undefined')
-            ? AGStorage.getSession('session_config', ['ANTIGRAVITY_SESSION_CONFIG'])
+            ? (AGStorage.getSession('session_config', ['ANTIGRAVITY_SESSION_CONFIG']) || AGStorage.getLocal('profile'))
             : ((typeof sessionStorage !== 'undefined')
                 ? (() => {
                     const raw = sessionStorage.getItem('ANTIGRAVITY_SESSION_CONFIG');
@@ -226,6 +235,11 @@ function updateAnatomyFromMeta() {
     CONFIG.anatomy.neckRadius = _map(b, 0, 1, 10, 22);
     CONFIG.anatomy.maxLegExtension = CONFIG.anatomy.thighLength + CONFIG.anatomy.shinLength - 10;
 }
+
+// The factory look, for "Reset" in ME
+CONFIG.factory = JSON.parse(JSON.stringify({
+    colors: CONFIG.colors, meta: CONFIG.meta, face: CONFIG.face, accessories: CONFIG.accessories
+}));
 
 // Auto Load
 CONFIG.load();
