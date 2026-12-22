@@ -83,7 +83,7 @@ class StreetLife {
         // Never a car across the picture, between the camera and `subject`.
         const between = (c) => {
             const dx = subject.x - eye.x, dz = subject.z - eye.z, l = Math.hypot(dx, dz) || 1, along = ((c.x - eye.x) * dx + (c.z - eye.z) * dz) / l;
-            return along > -200 && along < l - 170 && Math.abs((c.x - eye.x) * dz - (c.z - eye.z) * dx) / l < 190;
+            return along > -200 && along < l - 30 && Math.abs((c.x - eye.x) * dz - (c.z - eye.z) * dx) / l < 190;
         };
         const k = MapZones.sizeOf('Car_1');
         noStroke(); fill(255);

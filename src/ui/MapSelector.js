@@ -113,7 +113,7 @@ class MapSelector {
         if (!g || !g.environment) return;
         if (g.levels && g.levels()) return;
         // Maps saved before the world had real sizes are built again from their drawing.
-        const props = g.environment.obstacles || [], ready = props.length > 0 && (props.some((o) => o.assetId === '__ground__') || !props.some((o) => o.assetId === '__floor__'));
+        const props = g.environment.obstacles || [], ready = props.some((o) => o.assetId === '__ground__') || (props.length > 0 && window.__agPlaytestSnapshotActive);
         if (ready || typeof MapPresets === 'undefined') return;
         const mode = this._mode(), old = props.length && mode === 'WALKER' && !MapService.activeMapId(mode) ? MyMaps.importOld() : null;
         const map = MyMaps.find(old || MapService.activeMapId(mode)) || MapPresets.getByMode(mode)[0];
@@ -177,7 +177,7 @@ if (typeof window !== 'undefined') {
 
     window.addEventListener('load', () => {
         const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        if (p.endsWith('/index') || p === '' || p.endsWith('/scene_studio')) {
+        if (!/_studio$|\/customization$/.test(p) || p.endsWith('/scene_studio')) {
             // Defer slightly so App (window.game) and PlayPanels (#play-left-panel) exist.
             const tryInit = (tries) => {
                 if (window.game && document.getElementById('play-left-panel')) {

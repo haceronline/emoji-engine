@@ -185,7 +185,7 @@ if (typeof window !== 'undefined') {
 
     window.addEventListener('load', () => {
         const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        if (p.endsWith('/index') || p === '' || p.endsWith('/scene_studio')) {
+        if (!/_studio$|\/customization$/.test(p) || p.endsWith('/scene_studio')) {      // the site may live in a folder: /procedural-engine/
             window.__playPanels = new PlayPanels(window.app || null);
         }
     });

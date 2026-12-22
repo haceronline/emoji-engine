@@ -58,11 +58,11 @@ class NavBar {
         if (existing) existing.remove();
 
         const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        const isPlay    = p.endsWith('/index') || p === '' || p.endsWith('/scene_studio');      // Scenes is one of the games
         const isModels  = p.endsWith('/modelling_studio');
         const isMoves   = p.endsWith('/animation_studio');
         const isMaps    = p.endsWith('/map_studio');
         const isMe = p.endsWith('/customization');
+        const isPlay    = !(isModels || isMoves || isMaps || isMe);      // Scenes is one of the games
 
         const bar = document.createElement('nav');
         bar.id = 'engine-navbar';

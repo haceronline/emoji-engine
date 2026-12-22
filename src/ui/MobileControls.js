@@ -161,7 +161,7 @@ if (typeof window !== 'undefined') {
     window.MobileControls = MobileControls;
     window.addEventListener('load', () => {
         const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        if ((/\/(index|scene_studio)$/.test(p) || p === '') && MobileControls.shouldEnable()) {
+        if ((!/_studio$|\/customization$/.test(p) || p.endsWith('/scene_studio')) && MobileControls.shouldEnable()) {
             if (!window.__mobileControls) window.__mobileControls = new MobileControls();
         }
     });
