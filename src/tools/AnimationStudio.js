@@ -1,5 +1,5 @@
 // src/tools/AnimationStudio.js
-// Entry Point for animation_studio.html
+// Entry Point for move/
 
 let game;
 let studio;
@@ -43,22 +43,22 @@ function setup() {
         game.drift.disableStateControl = true;
 
         // Bring previously-authored library clips into the animator so they
-        // reappear in the MOVES clip list (the Creator Pipeline round-trip).
+        // reappear in the MOVE clip list (the Creator Pipeline round-trip).
         if (typeof AnimationClipRegistry !== 'undefined') {
             AnimationClipRegistry.installInto(game.character.animator, { anatomy: CONFIG.anatomy });
         }
 
-        // Initialize Studio Layer (always active in MOVES — no toggle needed)
+        // Initialize Studio Layer (always active in MOVE — no toggle needed)
         studio = new Studio(game);
         studio.toggle();
 
-        // MOVES is always in studio mode; hide the toggle button permanently.
+        // MOVE is always in studio mode; hide the toggle button permanently.
         if (studio.overlay && studio.overlay.toggleBtn) {
             studio.overlay.toggleBtn.style.display = 'none';
             studio.overlay.container.classList.add('active');
         }
 
-        // MOVES shouldn't render the environment — character-focused view only.
+        // MOVE shouldn't render the environment — character-focused view only.
         game.showEnvironment = false;
 
         // AUTO-LOAD MODELLER SCENE (Disabled per user request)

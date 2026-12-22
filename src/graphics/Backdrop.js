@@ -57,6 +57,7 @@ const AGBackdrop = (function () {
         return g;
     });
 
+    HORIZON.snow = HORIZON.hills;
     const show = (g, c) => { fill(c[0], c[1], c[2]); model(g); };
 
     return {
@@ -64,7 +65,7 @@ const AGBackdrop = (function () {
          * Call right after the sky, before any light. `theme` is a key of HORIZON
          * or 'none'; `ground` is the height the horizon stands on.
          */
-        draw(top, bottom, { theme = 'hills', ground = 0, clouds = 7, birds = 6, turn = 0 } = {}) {
+        draw(top, bottom, { theme = 'hills', ground = 0, clouds = 7, birds = 6, turn = 0, fade = 0 } = {}) {
             if (typeof AGWorld === 'undefined' || !AGWorld.ready || typeof AGBake === 'undefined') return;
             const cam = _renderer._curCamera, t = millis() / 1000, dark = (top[0] + top[1] + top[2] + bottom[0] + bottom[1] + bottom[2]) / 6 < 78;
             AGWorld.quiet(true);
@@ -78,6 +79,7 @@ const AGBackdrop = (function () {
                 push();
                 translate(Math.sin(a) * r, ground - 1700 - rnd(i + 40) * 1500, Math.cos(a) * r);
                 rotateY(a);
+                scale(Math.max(0.001, 1 - fade));
                 model(cloud(i % 3));
                 pop();
             }
@@ -85,11 +87,11 @@ const AGBackdrop = (function () {
             if (line) {
                 translate(0, ground, 0);
                 const ink = mix(top, [40, 58, 78], dark ? 0.2 : 0.35);
-                scale(1.12); show(line[0](), mix(bottom, ink, 0.24)); scale(1 / 1.12);
-                show(line[1](), mix(bottom, ink, 0.42));
+                scale(1.12); show(line[0](), mix(bottom, ink, 0.24 * (1 - fade))); scale(1 / 1.12);
+                show(line[1](), mix(bottom, ink, 0.42 * (1 - fade)));
             }
             pop();
-            if (!dark && birds) this._birds(cam, t, ground, birds, mix(top, [20, 24, 34], 0.75));
+            if (!dark && birds && !fade) this._birds(cam, t, ground, birds, mix(top, [20, 24, 34], 0.75));
             AGWorld.quiet(false);
         },
 

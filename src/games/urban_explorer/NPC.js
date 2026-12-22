@@ -94,6 +94,48 @@ class NPC {
     }
 }
 
+// An emoji that chases whoever comes near. Ghosts go through walls; the others
+// do not. A jump on the head knocks any of them out for a while.
+class Foe {
+    constructor(kind, x, z, n) {
+        Object.assign(this, { kind, x, z, hx: x, hz: z, n, t: n * 1.7, facing: 0, out: 0, chase: 0, press: 0 });
+        this.tall = kind === 'Ghost' ? 128 : 116;
+        this.speed = kind === 'Robot' ? 285 : 262;
+    }
+
+    /** Returns 'hit' when it catches someone, 'bonk' when it is jumped on. */
+    update(dt, player, falling, walls) {
+        this.t += dt;
+        this.press = Math.max(0, this.press - dt * 3);
+        if (this.out > 0) { this.out -= dt; return null; }
+        const dx = player.x - this.x, dz = player.z - this.z, d = Math.hypot(dx, dz), stray = Math.hypot(this.x - this.hx, this.z - this.hz);
+        if (d < 470 && stray < 1000 && !this.tired) this.chase = 1.2; else this.chase -= dt;
+        if (stray > 1100) this.tired = true; else if (stray < 220) this.tired = false;
+        let tx = this.hx + Math.cos(this.t * 0.7) * 170, tz = this.hz + Math.sin(this.t * 0.7) * 170, v = 120;
+        if (this.chase > 0) { tx = player.x; tz = player.z; v = this.speed; }
+        const ax = tx - this.x, az = tz - this.z, l = Math.hypot(ax, az) || 1, step = Math.min(l, v * dt);
+        let nx = this.x + ax / l * step, nz = this.z + az / l * step;
+        if (this.kind !== 'Ghost' && walls) { const f = walls(nx, nz, 34); nx = f.x; nz = f.z; }
+        this.x = nx; this.z = nz;
+        let turn = (Math.atan2(ax, az) - this.facing) % (Math.PI * 2);
+        if (turn > Math.PI) turn -= Math.PI * 2;
+        if (turn < -Math.PI) turn += Math.PI * 2;
+        this.facing += turn * (1 - Math.exp(-7 * dt));
+        if (d > 74 || player.y < -this.tall - 40) return null;
+        if (falling && player.y < -46) { this.out = 6; this.press = 1; return 'bonk'; }
+        return player.y > -this.tall * 0.8 ? 'hit' : null;
+    }
+
+    draw(g) {
+        const hop = this.kind === 'Ghost' ? -26 - Math.sin(this.t * 3) * 10 : -Math.abs(Math.sin(this.t * (this.chase > 0 ? 9 : 5))) * 22;
+        if (this.out > 5.6) { g.prop(this.kind, this.x, 0, this.z, [130, 26, 110], this.facing); return; }
+        if (this.out > 0) return;
+        g.prop(this.kind, this.x, hop, this.z, this.tall, this.facing, 0, this.chase > 0 ? Math.sin(this.t * 14) * 0.1 : 0);
+        g.blob(this.x, 0, this.z, 42, 70);
+    }
+}
+
 if (typeof window !== 'undefined') {
     window.NPC = NPC;
+    window.Foe = Foe;
 }

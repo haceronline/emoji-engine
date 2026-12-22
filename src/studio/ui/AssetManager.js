@@ -1,8 +1,8 @@
 // src/studio/ui/AssetManager.js
-// Fase 3 — Creator Pipeline: Asset Library browser for the MODELS studio.
+// Fase 3 — Creator Pipeline: Asset Library browser for the MODEL studio.
 //
 // The Modeller auto-publishes top-level scene objects into AssetRegistry, which
-// is what the MAPS palette and PLAY render from. This modal lets the creator
+// is what the MAP palette and PLAY render from. This modal lets the creator
 // see that published library, export individual assets (or the whole set) as
 // reusable JSON, and remove an asset (which deletes its scene object).
 //
@@ -73,7 +73,7 @@ class AssetManager {
                 <div class="am-head"><h3>📦 Asset Library</h3><button class="am-close">✕</button></div>
                 <div class="am-body"></div>
                 <div class="am-foot">
-                    <span class="am-hint">These assets appear in the MAPS palette.</span>
+                    <span class="am-hint">These assets appear in the MAP palette.</span>
                     <button class="am-act am-export-all">⬇ Export All</button>
                 </div>
             </div>`;
@@ -102,7 +102,7 @@ class AssetManager {
         if (!assets.length) {
             const e = document.createElement('div');
             e.className = 'am-empty';
-            e.innerText = 'No assets yet. Build a model in MODELS — top-level objects are published here automatically.';
+            e.innerText = 'No assets yet. Build a model in MODEL — top-level objects are published here automatically.';
             this.body.appendChild(e);
             return;
         }

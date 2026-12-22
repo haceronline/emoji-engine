@@ -21,7 +21,7 @@ class HitClip extends AnimationClip {
         super(config);
         this.name = 'HIT';
 
-        // ── Configurables via MOVES studio ────────────────────────────
+        // ── Configurables via MOVE studio ────────────────────────────
         this.params = {
             duration:       0.55,  // segundos del one-shot completo
             impactPhase:    0.28,  // fracción del tiempo en la fase de impacto

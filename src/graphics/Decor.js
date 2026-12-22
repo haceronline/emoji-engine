@@ -45,37 +45,16 @@ const AGDecor = (function () {
         });
     }
 
-    /** Rows of seats around a ring, with people on them: [stand, group, group, group]. */
-    function stands(R) {
-        return once(`stands|${R}`, () => {
-            const SHIRTS = ['#f07a2b', '#5b7cfa', '#e0529c', '#ffd24a', '#6ee7a8', '#8b5cf6', '#f4f1ea'], SKIN = ['#f1c7a3', '#8d5a3b', '#c98d63', '#5b3a29'];
-            const stand = AGBake.mesh(), people = [0, 1, 2].map(() => AGBake.mesh()), steps = [];
-            for (let s = 0; s < 4; s++) steps.push([R + s * 110, s * 62], [R + s * 110, s * 62 + 62]);
-            stand.part({ shape: 'lathe', p: [[R, -400], ...steps, [R + 470, 248], [R + 470, -400]], n: 56 }, AGBake.place({ y: 196 }), '#6b4a6e');
-            for (let s = 0; s < 4; s++) {
-                const r = R + s * 110 + 55, n = Math.floor(TWO_PI * r / 92), y = 120 - (s + 1) * 62;
-                for (let i = 0; i < n; i++) {
-                    if (rnd(s * 100 + i) < 0.14) continue;
-                    const a = (i + (s % 2) / 2) / n * TWO_PI, m = people[Math.floor(rnd(i * 3 + s) * 3) % 3], at = (h) => AGBake.place({ x: Math.sin(a) * r, y: y - h, z: Math.cos(a) * r }, { y: a + PI });
-                    m.part({ shape: 'round', w: 46, h: 66, d: 30, r: 13 }, at(33), pick(SHIRTS, i + s * 31));
-                    m.part({ shape: 'round', w: 32, h: 36, d: 32, r: 14 }, at(82), pick(SKIN, i * 7 + s));
-                }
-            }
-            for (let i = 0; i < 8; i++) put(stand, 'Torch_1', Math.sin(i / 8 * TWO_PI) * (R - 60), 120, Math.cos(i / 8 * TWO_PI) * (R - 60), 0, 2);
-            return [stand.done(`stand-${R}`), ...people.map((m, i) => m.done(`crowd-${R}-${i}`))];
-        });
-    }
-
     /** Small islands that float beside a path of points. */
-    function islands(key, points, color) {
+    function islands(key, points, color, on, down = 0) {
         return once(`islands|${key}`, () => {
-            const m = AGBake.mesh(), kept = [], ON = [['House_1', 'Tree_1'], ['Pine_1', 'Rock_1'], ['Temple_1'], ['Palm_1', 'Tent_1'], ['Birch_1', 'Bench_1'], ['Tree_2', 'Flower_1'], ['Arch_1', 'Bush_1']];
+            const m = AGBake.mesh(), kept = [], ON = on ? on.map((l) => l.map((n) => `${n}_1`)) : [['House_1', 'Tree_1'], ['Pine_1', 'Rock_1'], ['Temple_1'], ['Palm_1', 'Tent_1'], ['Birch_1', 'Bench_1'], ['Tree_2', 'Flower_1'], ['Arch_1', 'Bush_1']];
             points.forEach((p, i) => [-1, 1].forEach((side) => {
                 const n = i * 2 + (side > 0 ? 1 : 0), x = p.x + side * (850 + rnd(n) * 900), z = p.z + (rnd(n + 50) - 0.5) * 500, y = p.y + 40 + rnd(n + 90) * 420, r = 170 + rnd(n + 20) * 130;
                 if (kept.some((k) => Math.hypot(k.x - x, k.z - z) < 640) || points.some((q) => Math.hypot(q.x - x, q.z - z) < 780)) return;
                 kept.push({ x, z });
-                m.part({ shape: 'lathe', p: [[0.01, 0], [r * 0.32, r * 0.35], [r * 0.7, r * 0.85], [r, r * 1.1], [0.01, r * 1.12]], n: 11 }, AGBake.place({ x, y: y + r * 0.56 + 20, z }), '#9a7b68');
-                m.part({ shape: 'lathe', p: [[0.01, 0], [r * 1.04, 0], [r * 1.02, 24], [0.01, 26]], n: 11 }, AGBake.place({ x, y: y + 13, z }), color);
+                if (down) { m.part({ shape: 'round', w: r * 2, h: down, d: r * 2, r: 8 }, AGBake.place({ x, y: y + down / 2 + 8, z }), ['#8a5f4b', '#6f7c94', '#b98567'][kept.length % 3]); for (let q = 0; q < 5; q++) { m.part({ shape: 'round', w: r * 2 + 6, h: 44, d: r * 1.5, r: 2 }, AGBake.place({ x, y: y + 90 + q * 120, z }), '#ffe2a0'); m.part({ shape: 'round', w: r * 1.5, h: 44, d: r * 2 + 6, r: 2 }, AGBake.place({ x, y: y + 90 + q * 120, z }), '#ffe2a0'); } } else m.part({ shape: 'lathe', p: [[0.01, 0], [r * 0.32, r * 0.35], [r * 0.7, r * 0.85], [r, r * 1.1], [0.01, r * 1.12]], n: 11 }, AGBake.place({ x, y: y + r * 0.56 + 20, z }), '#9a7b68');
+                if (!down) m.part({ shape: 'lathe', p: [[0.01, 0], [r * 1.04, 0], [r * 1.02, 24], [0.01, 26]], n: 11 }, AGBake.place({ x, y: y + 13, z }), color);
                 ON[kept.length % ON.length].forEach((id, j) => put(m, id, x + j * r * 0.55, y, z + (j ? r * 0.35 : 0), rnd(n + 7) * TWO_PI, j ? 0.8 : 0.72));
             }));
             return m.done(`islands-${key}`);
@@ -83,7 +62,7 @@ const AGDecor = (function () {
     }
 
     const draw = (g) => { push(); ambientMaterial(255); AGBake.draw(g); pop(); };
-    return { around, stands, islands, draw };
+    return { around, islands, draw };
 })();
 
 if (typeof window !== 'undefined') window.AGDecor = AGDecor;

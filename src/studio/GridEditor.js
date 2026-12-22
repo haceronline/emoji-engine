@@ -1,5 +1,5 @@
 // src/studio/GridEditor.js
-// The drawing board of MAPS: a map is 8×8 plots, and every plot opens into its
+// The drawing board of MAP: a map is 8×8 plots, and every plot opens into its
 // own 8×8 tiles. Both levels use the same board, brushes and palette.
 //
 //   root    the 8×8 plots of the map
@@ -234,7 +234,7 @@ class GridEditor {
             this._addPaletteBtn(tool.id, tool.icon, tool.name);
         });
 
-        // --- ASSETS: models from AssetRegistry / MODELS studio ---
+        // --- ASSETS: models from AssetRegistry / MODEL studio ---
         // Grouped by category (emoji-keyboard style) when PrefabLibrary metadata
         // is available; otherwise falls back to a single flat ASSETS section.
         if (this.assetCatalog && this.assetCatalog.length > 0) {
@@ -274,7 +274,7 @@ class GridEditor {
         } else {
             const hint = document.createElement('div');
             hint.className = 'ag-panel-note';
-            hint.innerText = 'No models yet. Build some in MODELS.';
+            hint.innerText = 'No models yet. Build some in MODEL.';
             this.toolList.appendChild(hint);
         }
 
@@ -300,7 +300,8 @@ class GridEditor {
         const btn = document.createElement('button');
         btn.className = 'map-tool';
         btn.innerHTML = `<span>${icon}</span>`;
-        btn.append(String(name).replace(/_1$/, ''));
+        btn.title = String(name).replace(/_1$/, '');
+        btn.setAttribute('aria-label', btn.title);
         btn.dataset.id = id;
         btn.onclick = () => {
             this.selectedTool = id;
@@ -772,7 +773,7 @@ class GridEditor {
         if (isNew) this._told();
     }
 
-    /** The map being played, so that MAPS opens where PLAY left off. */
+    /** The map being played, so that MAP opens where PLAY left off. */
     loadState() {
         const mode = (this.game && this.game.activeContext) || 'WALKER', old = mode === 'WALKER' ? MyMaps.importOld() : null;
         const map = MyMaps.find(old || MapService.activeMapId(mode)) || MapPresets.getByMode(mode)[0];

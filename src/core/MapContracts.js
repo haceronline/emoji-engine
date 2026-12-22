@@ -1,5 +1,5 @@
 // src/core/MapContracts.js
-// Canonical MAPS v2 contract values.
+// Canonical MAP v2 contract values.
 
 (function () {
     const MapContracts = Object.freeze({

@@ -164,19 +164,20 @@ const Mannequin = (function () {
         girth = 1;
         const at = (k) => [j.head[0] + up[0] * k, j.head[1] + up[1] * k, j.head[2] + up[2] * k];
         const right = cross(up, front);
-        between(HEAD, at(-13), at(14), 10, 11.8, right);
+        const round = look.face && look.face !== 'none';               // an emoji needs a round head
+        if (round) between(HEAD, at(-14), at(16), 14.6, 14.6, right); else between(HEAD, at(-13), at(14), 10, 11.8, right);
         if (typeof AGLook === 'undefined' || (!look.face && !look.hat)) return;
         const x = unit(right), z = cross(x, up), o = at(1.5);
         push();
         applyMatrix(x[0], -x[1], x[2], 0, -up[0], up[1], -up[2], 0, z[0], -z[1], z[2], 0, o[0], -o[1], o[2], 1);
-        AGLook.face(look.face, [9.8, 12.6, 11.4]);
-        AGLook.hat(look.hat, [10.2, 12.8, 11.8]);
+        AGLook.face(look.face, round ? [14, 14.4, 14] : [9.8, 12.6, 11.4]);
+        AGLook.hat(look.hat, round ? [14.2, 14.6, 14.2] : [10.2, 12.8, 11.8]);
         pop();
     }
 
     // ── From the classic character ──────────────────────────────────────────
     // Its built-in moves have a hand-made twin here; anything else (clips made in
-    // MOVES) is copied limb by limb: same directions, this body's proportions.
+    // MOVE) is copied limb by limb: same directions, this body's proportions.
     const TWINS = { IDLE: 'stand', WALK: 'walk', RUN: 'run', WAVE: 'wave', CELEBRATE: 'cheer', DANCE: 'dance', JUMP: 'jump' };
 
     const rx = (v, a) => [v[0], v[1] * cos(a) - v[2] * sin(a), v[1] * sin(a) + v[2] * cos(a)];

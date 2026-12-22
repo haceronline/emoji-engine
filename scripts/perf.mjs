@@ -18,7 +18,7 @@ function mime(file) {
 function createServer() {
   return http.createServer((req, res) => {
     const reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
-    const clean = reqPath === '/' ? '/index.html' : reqPath;
+    const clean = reqPath.endsWith('/') ? reqPath + 'index.html' : reqPath;
     const filePath = path.normalize(path.join(root, clean));
     if (!filePath.startsWith(root)) {
       res.writeHead(403);

@@ -1,5 +1,5 @@
 // src/tools/MapStudio.js
-// Entry Point for map_studio.html
+// Entry Point for map/
 
 let game;
 let mapEditor;
@@ -94,7 +94,11 @@ function draw() {
         AGStage.lens();
         AGWorld.begin();
         AGWorld.setFog(15000);
+        const gone = AGSeam.gone, middle = { x: view.x, y: 0, z: view.z };       // back from a grid: the world grows out of it
+        if (gone) AGWorld.setGone(gone, middle);
+        AGSeam.melt();
         game.draw();            // the same world PLAY renders
+        if (gone) AGWorld.grid(middle);
         mapEditor.draw();
         AGStage.end();
     } catch (e) {

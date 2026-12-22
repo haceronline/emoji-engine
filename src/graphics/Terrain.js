@@ -9,13 +9,13 @@ const AGTerrain = (function () {
     const N = 64, T = 80, SPAN = N * T;
     const COLOR = { '.': [160, 156, 148], ',': [104, 162, 80], ':': [208, 176, 118], w: [168, 122, 80], r: [70, 74, 84], '~': [48, 158, 196] };
     const WALK = [178, 174, 166], KERB = [132, 129, 122], LINE = [236, 232, 218], WATER = 16;
-    const BASE = { city: '.', hills: ',', desert: ':', sea: ':' };
+    const BASE = { city: '.', hills: ',', desert: ':', sea: ':', snow: ',' }, SNOW = { ',': [236, 242, 250], '~': [150, 206, 232], '.': [196, 202, 212] };
     const EDGE = 200;                       // how far past the map you can walk
     const h2 = (x, y, k) => MapZones.hash(x, y, k);
 
     /** Ground mesh of a `__ground__` prop. `race` paints the kerbs red and white. */
     function ground(prop, id, race) {
-        const m = AGBake.mesh(), { tiles, plots, around } = prop, X = prop.pos.x, Z = prop.pos.z, base = BASE[around] || ',';
+        const m = AGBake.mesh(), { tiles, plots, around } = prop, X = prop.pos.x, Z = prop.pos.z, base = BASE[around] || ',', snow = around === 'snow';
         const plot = (x, y) => (plots[y] || '')[x];
         const kind = (i, j) => { const c = (tiles[j] || '')[i]; return c === undefined ? null : c === ' ' ? base : c; };
         const road = (x, y) => plot(x, y) === 'r';
@@ -25,7 +25,7 @@ const AGTerrain = (function () {
 
         for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
             const c = kind(i, j), x = X + i * T, z = Z + j * T, a = i & 7, b = j & 7, px = i >> 3, py = j >> 3;
-            let color = COLOR[c] || COLOR['.'], shade = 1 + (h2(i, j, 1) - 0.5) * 0.05, y = 0;
+            let color = (snow && SNOW[c]) || COLOR[c] || COLOR['.'], shade = 1 + (h2(i, j, 1) - 0.5) * 0.05, y = 0;
             if (c === '.') shade *= (i + j) & 1 ? 0.965 : 1.02;
             if (c === 'w') shade *= j & 1 ? 0.95 : 1.02;
             if (c === ',') shade *= 0.97 + 0.06 * Math.sin(i * 0.35) * Math.cos(j * 0.3);
@@ -53,14 +53,14 @@ const AGTerrain = (function () {
                 }
             }
             m.flat(x, z, T, T, y, color, shade);
-            if (c === ',') grass(m, i, j, x, z);
+            if (c === ',' && snow) { if (h2(i, j, 5) > 0.93) pebble(m, x + 40, z + 40, 16 + h2(i, j, 6) * 14, '#ffffff'); } else if (c === ',') grass(m, i, j, x, z);
             else if (c === ':' && h2(i, j, 5) > 0.8) pebble(m, x + 20 + h2(i, j, 6) * 40, z + 20 + h2(i, j, 7) * 40, 5 + h2(i, j, 8) * 6, '#c8ab78');
         }
 
         for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (road(x, y)) lines(m, X + x * 640, Z + y * 640, [joins(x, y, 0, -1), joins(x, y, 1, 0), joins(x, y, 0, 1), joins(x, y, -1, 0)], (dx, dy) => cross(road, x + dx, y + dy));
 
         // The land beyond, in four pieces around the map.
-        const out = around === 'sea' ? COLOR['~'] : COLOR[base], R = 13000, oy = around === 'sea' ? WATER : 0;
+        const out = around === 'sea' ? COLOR['~'] : (snow && SNOW[base]) || COLOR[base], R = 13000, oy = around === 'sea' ? WATER : 0;
         m.flat(X - R, Z - R, SPAN + 2 * R, R, oy, out);
         m.flat(X - R, Z + SPAN, SPAN + 2 * R, R, oy, out);
         m.flat(X - R, Z, R, SPAN, oy, out);
@@ -149,6 +149,7 @@ const AGTerrain = (function () {
         const list = [], { plots, around } = prop, X = prop.pos.x, Z = prop.pos.z, seed = MapZones.hash(plots.join('').length, plots[3].charCodeAt(2), plots[0].charCodeAt(1));
         const pick = {
             city: ['Bldg', 'Bldg', 'Bldg', 'Bldg', 'House', 'Tree'], hills: ['Pine', 'Tree', 'Pine', 'Birch', 'Tree', 'Boulder', 'House'],
+            snow: ['Pine', 'Pine', 'Pine', 'Boulder', 'Pine', 'House'],
             desert: ['Boulder', 'Cactus', 'Boulder', 'Palm', 'Rock'], sea: []
         }[around] || [];
         const put = (type, x, z, rot, grow = 1) => {

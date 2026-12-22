@@ -610,7 +610,7 @@ class Studio {
         const next = currentVal.copy ? currentVal.copy() : createVector(currentVal.x || 0, currentVal.y || 0, currentVal.z || 0);
         next[axis] = val;
 
-        // MOVES authoring is keyframe-based. Manual inspector edits always key at current frame.
+        // MOVE authoring is keyframe-based. Manual inspector edits always key at current frame.
         this.clip.addKeyframe(this.selection.id, this.currentTime, next);
         return true;
     }

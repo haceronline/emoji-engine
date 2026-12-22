@@ -8,6 +8,19 @@ const RUNNER_ROWS = [                     // [metres from which it appears, lane
     [120, 'nXn'], [120, 'uXu'], [160, 'XnX'], [160, 'nXX'], [160, 'XXu'], [260, 'XuX'], [260, 'nuX'], [260, 'Xun']
 ];
 
+// Every 400 metres, another place. `sides` stand along the road, `wall` fills the
+// X obstacles, `low` the fences. The colours of the ground are road, line and side.
+const RUNNER_PLACES = [
+    { emoji: '🏙️', horizon: 'city', sky: [[62, 138, 222], [226, 238, 248]], road: '#565b72', side: '#b9b4a8', sides: ['Bldg', 'Shop', 'Bldg', 'House', 'Bldg', 'Shop'], near: ['StreetLamp', 'Bench', 'Hydrant', 'Tree', 'Mailbox', 'Vending'], wall: ['Vending', 'Container', 'Kiosk'], low: 'Barrier' },
+    { emoji: '🏖️', horizon: 'sea', sky: [[40, 150, 220], [255, 226, 186]], road: '#c79a62', side: '#efd39a', sides: ['Palm', 'Kiosk', 'Palm', 'Tent', 'Palm', 'Boulder'], near: ['Palm', 'Rock', 'Barrel', 'Bench', 'Flower', 'Palm'], wall: ['Kiosk', 'Boulder', 'Container'], low: 'Log' },
+    { emoji: '🌲', horizon: 'hills', sky: [[116, 170, 176], [220, 234, 214]], road: '#8d6f52', side: '#6fae5c', sides: ['Pine', 'Tree', 'Pine', 'Birch', 'House', 'Pine'], near: ['Bush', 'Mushroom', 'Log', 'Tree', 'Flower', 'Birch'], wall: ['Boulder', 'Tent', 'Boulder'], low: 'Log' },
+    { emoji: '🏜️', horizon: 'desert', sky: [[222, 120, 84], [255, 220, 156]], road: '#b98a5a', side: '#e3bd80', sides: ['Boulder', 'Cactus', 'Temple', 'Cactus', 'Boulder', 'Arch'], near: ['Cactus', 'Rock', 'Skull', 'Cactus', 'Barrel', 'Torch'], wall: ['Boulder', 'Container', 'Boulder'], low: 'Log' },
+    { emoji: '🌃', horizon: 'city', sky: [[12, 10, 44], [150, 44, 134]], road: '#2e3150', side: '#3f3f6b', sides: ['Bldg', 'Bldg', 'Shop', 'Bldg', 'Arch', 'Bldg'], near: ['StreetLamp', 'Arcade', 'Lantern', 'Vending', 'StreetLamp', 'Balloon'], wall: ['Arcade', 'Vending', 'Container'], low: 'Barrier', night: true }
+];
+const RUNNER_PLACE = 400;                 // metres
+// What an emoji on the road gives: a heart, a magnet for gems, or nothing can stop you.
+const RUNNER_GIFTS = { Love: ['❤️', 0], Robot: ['🧲', 9], Cool: ['😎', 7] };
+
 class RunnerGame extends Game {
     constructor() {
         super();
@@ -47,7 +60,7 @@ class RunnerGame extends Game {
         this.far = 0; this.vy = 0; this.y = 0; this.x = 0;
         this.pace = 0; this.hearts = 3; this.safe = 0; this.slide = 0;
         this.combo = 0; this.best = 0; this.got = 0;
-        this.rows = []; this.gems = [];
+        this.rows = []; this.gems = []; this.gifts = []; this.power = null; this.powerFor = 0; this._gift = 90; this._zone = 0;
         this._next = 1100; this._last = null; this._told = 0;
         this._stick = 0; this._swipe = null;
         this.body.place(0, 0, 0, 0);
@@ -61,7 +74,7 @@ class RunnerGame extends Game {
     hud() {
         return {
             stats: [['Metres', String(this.metres)], ['Gems', String(this.got)]], hearts: [this.hearts, 3],
-            note: this.combo > 1 ? `${this.combo} in a row` : ''
+            note: this.power ? `${RUNNER_GIFTS[this.power][0]} ${Math.ceil(this.powerFor)}` : this.combo > 1 ? `${this.combo} in a row` : ''
         };
     }
 
@@ -79,6 +92,11 @@ class RunnerGame extends Game {
         if (Math.random() < 0.62) {
             const kind = lanes[way];
             for (let i = -1; i <= 1; i++) this.gems.push({ x: this.lanes[way], y: kind === 'n' ? -(i ? 78 : 108) : 0, z: z + i * 85, low: kind === 'u' });
+        }
+        if (m > this._gift) {
+            this._gift = m + 150 + Math.random() * 120;
+            const kinds = this.hearts < 3 ? ['Love', 'Robot', 'Cool', 'Love'] : ['Robot', 'Cool'];
+            this.gifts.push({ kind: kinds[Math.floor(Math.random() * kinds.length)], x: this.lanes[Math.floor(Math.random() * 3)], z: z + 300 });
         }
         // Time to react shrinks slowly, never under 0.85 s.
         const pace = 420 + Math.min(1, m / 1500) * 480;
@@ -122,6 +140,17 @@ class RunnerGame extends Game {
 
         while (this._next < this.far + 4200) this._addRow();
         this._meet();
+        this.powerFor -= dt;
+        if (this.powerFor <= 0) this.power = null;
+        this.gifts = this.gifts.filter((g) => {
+            if (g.z < this.far - 200) return false;
+            if (Math.abs(g.z - this.far) > 50 || Math.abs(g.x - this.x) > 62 || this.y < -150) return true;
+            const [emoji, secs] = RUNNER_GIFTS[g.kind];
+            if (secs) { this.power = g.kind; this.powerFor = secs; } else this.hearts = Math.min(3, this.hearts + 1);
+            this.sound('objective'); this.fx.burst(g.x, -70, g.z, '#ffd24a', 18, 340); this.fx.pop(emoji, this.x, -240, this.far, true);
+            return false;
+        });
+        if (this.power === 'Robot') this.gems.forEach((g) => { const d = g.z - this.far; if (d < 620 && d > -80) { const k = 1 - Math.exp(-9 * dt); g.x += (this.x - g.x) * k; g.y += (this.y - g.y) * k; g.z += (this.far + 30 - g.z) * k * 0.6; } });
         this.gems = this.gems.filter((g) => {
             if (g.z < this.far - 300) return false;
             if (Math.abs(g.z - this.far) > 45 || Math.abs(g.x - this.x) > 52 || Math.abs(g.y - this.y) > 72) return true;
@@ -131,6 +160,8 @@ class RunnerGame extends Game {
         });
         const mark = Math.floor(this.metres / 100);
         if (mark > this._told) { this._told = mark; this.sound('objective'); this.fx.pop(`${mark * 100} m`, this.x, -230, this.far, true); }
+        const zone = Math.floor(this.metres / RUNNER_PLACE);
+        if (zone > this._zone) { this._zone = zone; this.sound('victory'); this.fx.pop(RUNNER_PLACES[zone % 5].emoji, this.x, -260, this.far, true); }
         this._pose(dt, (this.x - before) / Math.max(dt, 0.001));
     }
 
@@ -141,6 +172,7 @@ class RunnerGame extends Game {
             const kinds = new Set([0, 1, 2].filter((i) => Math.abs(this.lanes[i] - this.x) < 74).map((i) => row.lanes[i]));
             const hit = kinds.has('X') || (kinds.has('n') && this.y > -46) || (kinds.has('u') && this.slide <= 0);
             if (!hit) { this.combo += 1; this.best = Math.max(this.best, this.combo); if (this.combo % 10 === 0) this.fx.pop(`${this.combo} in a row!`, this.x, -230, this.far, true); continue; }
+            if (this.power === 'Cool') { this.sound('hit'); this.fx.shake = Math.max(this.fx.shake, 8); this.fx.burst(this.x, -70, row.z, '#ffd24a', 16, 420, 12); row.gone = true; continue; }      // straight through
             if (this.safe > 0) continue;
             this.combo = 0; this.hearts -= 1; this.safe = 1.5; this.pace *= 0.45;
             this.sound('hit');
@@ -182,52 +214,72 @@ class RunnerGame extends Game {
 
     // ── Drawing ─────────────────────────────────────────────────────────────
     draw() {
-        // The day goes by: a new sky every 500 metres.
-        const skies = [[[255, 150, 110], [255, 214, 170], '#d9825f'], [[70, 60, 140], [230, 120, 160], '#7a5a9c'], [[16, 20, 52], [58, 74, 140], '#3f4a80'], [[90, 170, 230], [220, 240, 250], '#5fa3b8']];
-        const t = this.metres / 500, i = Math.floor(t) % 4, k = constrain((t % 1 - 0.8) * 5, 0, 1), a = skies[i], b = skies[(i + 1) % 4];
-        const mix = (p, q) => p.map((v, n) => v + (q[n] - v) * k);
-        const low = mix(a[1], b[1]);
+        // The place changes on the way, a little at a time.
+        const t = this.metres / RUNNER_PLACE, i = Math.floor(t) % 5, k = constrain((t % 1 - 0.85) / 0.15, 0, 1), a = RUNNER_PLACES[i], b = RUNNER_PLACES[(i + 1) % 5];
+        const mix = (p, q) => p.map((v, n) => v + (q[n] - v) * k), low = mix(a.sky[1], b.sky[1]);
+        this.backdrop.theme = (k > 0.5 ? b : a).horizon;
         background(...low);
-        this._drawBackdropGradient(mix(a[0], b[0]), low);
+        this._drawBackdropGradient(mix(a.sky[0], b.sky[0]), low);
         this.applyShake();
-        ambientLight(120, 112, 124);
-        directionalLight(255, 230, 200, -0.45, 0.8, 0.35);
-        const z0 = this.far, side = lerpColor(color(a[2]), color(b[2]), k);
-        this.block(0, 0, z0 + 1500, 430, 40, 4400, '#565b72', 6);
-        this.block(0, 8, z0 + 1500, 3200, 30, 4400, side, 4);
-        for (let n = Math.floor((z0 - 400) / 160); n < (z0 + 3400) / 160; n++) {
-            [-62, 62].forEach((x) => this.block(x, -1.5, n * 160, 6, 3, 80, '#8a90aa', 1));
+        const dark = (a.night ? 1 - k : 0) + (b.night ? k : 0);
+        if (typeof AGWorld !== 'undefined') AGWorld.setFog(4600);
+        ambientLight(112 - dark * 30, 110 - dark * 30, 122);
+        directionalLight(255 - dark * 80, 236 - dark * 50, 206 + dark * 40, -0.45, 0.8, 0.35);
+        const z0 = this.far, size = RUNNER_PLACE * 40, from = Math.floor((z0 - 700) / size), to = Math.floor((z0 + 4200) / size);
+        for (let n = Math.max(0, from); n <= to; n++) {              // the ground of each place, up to where the next begins
+            const p = RUNNER_PLACES[n % 5], z1 = Math.max(n * size, z0 - 700), z2 = Math.min((n + 1) * size, z0 + 4200), len = z2 - z1, mid = (z1 + z2) / 2;
+            if (len <= 0) continue;
+            this._slab(0, 0, mid, 430, len, p.road); this._slab(0, 7, mid, 9000, len, p.side);
+            [-207, 207].forEach((x) => this._slab(x, -7, mid, 22, len, p.night ? '#e0529c' : '#f4efe4'));
         }
-        for (let n = Math.floor((z0 - 300) / 420); n < (z0 + 3600) / 420; n++) this._scenery(n, side);
-        this.rows.forEach((r) => [0, 1, 2].forEach((l) => this._obstacle(r.lanes[l], this.lanes[l], r.z)));
+        if (from < 0) { this._slab(0, 0, -400, 430, 800, RUNNER_PLACES[0].road); this._slab(0, 7, -400, 9000, 800, RUNNER_PLACES[0].side); }
+        for (let n = Math.floor((z0 - 400) / 160); n < (z0 + 3000) / 160; n++) [-62, 62].forEach((x) => this.block(x, -1.5, n * 160, 6, 3, 80, '#e8e6da', 1));
+        for (let n = Math.floor((z0 - 600) / 1600); n <= Math.floor((z0 + 3900) / 1600); n++) this._street(n);
+        this.rows.forEach((r, n) => { if (r.z > z0 - 300 && !r.gone) [0, 1, 2].forEach((l) => this._obstacle(r.lanes[l], this.lanes[l], r.z, l)); });
         this.gems.forEach((g) => { if (g.z < z0 + 2600) this.drawGem(g.x, g.y + (g.low ? 6 : 0), g.z, 0.8); });
+        const s = millis() / 1000;
+        this.gifts.forEach((g) => { this.prop(g.kind, g.x, -26 - Math.sin(s * 4) * 10, g.z, 96, s * 2.4); this.ring(g.x, 0, g.z, 54, '#ffd24a', 6); });
         if (this.y < 0) this.blob(this.x, 0, this.far, 34, 110);
+        if (this.power === 'Cool') this.ring(this.x, this.y - 4, this.far, 60 + Math.sin(s * 14) * 6, '#ffd24a', 9);
+        if (this.power === 'Robot') this.ring(this.x, this.y - 4, this.far, 60 + Math.sin(s * 14) * 6, '#6fd3ff', 9);
         if (this.safe <= 0 || this.over || Math.floor(this.safe * 12) % 2 === 0) this.body.draw();
         this.fx.draw();
     }
 
-    _scenery(n, side) {
-        const r = (k) => { const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };
-        [-1, 1].forEach((s, k) => {
-            const h = 160 + Math.floor(r(k) * 7) * 70, w = 150 + Math.floor(r(k + 5) * 3) * 50,   // few sizes: each one is built once
-                x = s * (430 + r(k + 9) * 260), z = n * 420 + r(k + 3) * 180;
-            this.block(x, -h, z, w, h, w, lerpColor(side, color('#20243a'), 0.25 + r(k + 7) * 0.4), 8);
-            this.block(x, -h - 10, z, w * 0.7, 12, w * 0.7, '#ffd9a0', 4);
-        });
+    _slab(x, y, z, w, d, c) {
+        push(); noStroke(); fill(c); ambientMaterial(c); translate(x, y, z); rotateX(HALF_PI); plane(w, d); pop();
     }
 
-    _obstacle(kind, x, z) {
+    // 1600 units of what stands on both sides, baked once for each place and variant.
+    _street(n) {
+        const zone = Math.max(0, Math.floor((n * 1600 + 800) / (RUNNER_PLACE * 40))) % 5, v = ((n % 2) + 2) % 2, key = `${zone}|${v}`;
+        const set = RunnerGame.streets || (RunnerGame.streets = {});
+        if (!set[key]) {
+            const p = RUNNER_PLACES[zone], m = AGBake.mesh(), rnd = (q) => { const x = Math.sin(q * 91.7 + zone * 17 + v * 53) * 43758.5; return x - Math.floor(x); };
+            const put = (id, x, z, turn, grow) => { const def = AGBake.definition(`${id}_1`); if (def) { const s = MapZones.sizeOf(id) * grow; m.model(def.model, AGBake.place({ x, y: 7, z }, { y: turn }, { x: s, y: s, z: s }), 0.94 + rnd(x + z) * 0.12); } };
+            [-1, 1].forEach((side, q) => {
+                for (let i = 0; i < 3; i++) { const id = p.sides[(i + q * 3 + v) % 6], big = /^(Bldg|House|Shop|Temple)$/.test(id); put(id, side * (id === 'Bldg' ? 720 : big ? 660 : 520 + rnd(i + q * 9) * 220), 270 + i * 533, big || id === 'Kiosk' || id === 'Arch' ? -side * HALF_PI : rnd(i + 30) * 6, big ? 0.95 : 1 + rnd(i + 60) * 0.3); }
+                for (let i = 0; i < 4; i++) put(p.near[(i + q * 2 + v * 3) % 6], side * (292 + rnd(i + q * 5) * 60), 90 + i * 400 + rnd(i + 80) * 120, -side * HALF_PI, 0.9);
+            });
+            set[key] = m.done(`runner-${key}`);
+        }
+        push(); translate(0, 0, n * 1600); ambientMaterial(255); AGBake.draw(set[key]); pop();
+    }
+
+    _obstacle(kind, x, z, lane) {
+        if (kind === '.') return;
+        const p = RUNNER_PLACES[Math.floor(z / (RUNNER_PLACE * 40)) % 5];
         if (kind === 'n') {
-            this.block(x, -46, z, 112, 14, 14, '#ffd24a', 4);
-            this.block(x, -26, z, 112, 9, 10, '#ffffff', 3);
-            [-48, 48].forEach((d) => this.block(x + d, -50, z, 11, 50, 16, '#3a3f55', 3));
+            this.prop(p.low, x, 0, z, [116, 48, 34]);
+            this.block(x, -53, z, 112, 7, 12, '#ffd24a', 3);
         } else if (kind === 'u') {
-            this.block(x, -178, z, 124, 88, 22, '#5b7cfa', 7);
-            this.block(x, -96, z, 124, 9, 25, '#dfe6ff', 3);
-            [-60, 60].forEach((d) => this.block(x + d, -178, z, 9, 178, 12, '#3a3f55', 3));
-        } else if (kind === 'X') {
-            this.block(x, -172, z, 114, 172, 62, '#e0525f', 9);
-            this.block(x, -118, z - 32, 82, 34, 5, '#ffffff', 4);
+            this.block(x, -186, z, 124, 92, 24, p.night ? '#e0529c' : '#5b7cfa', 7);
+            this.block(x, -150, z - 13, 74, 18, 4, '#ffffff', 2);
+            this.block(x, -97, z, 124, 9, 27, '#ffd24a', 3);
+            [-60, 60].forEach((d) => this.block(x + d, -186, z, 9, 186, 12, '#3a3f55', 3));
+        } else {
+            this.prop(p.wall[(lane + Math.floor(z / 90)) % 3], x, 0, z + 20, [116, 178, 80], PI, lane);
+            this.block(x, -4, z - 26, 116, 5, 10, '#e0525f', 2);
         }
     }
 }

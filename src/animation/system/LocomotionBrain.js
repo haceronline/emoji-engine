@@ -224,8 +224,8 @@ class LocomotionBrain {
         return this.additiveLayer.apply(basePose, this.config);
     }
 
-    // ── Compatibilidad con AnimationClipRegistry (MOVES studio) ───────────
-    // Permite que clips authored desde MOVES studio coexistan con los
+    // ── Compatibilidad con AnimationClipRegistry (MOVE studio) ───────────
+    // Permite que clips authored desde MOVE studio coexistan con los
     // clips procedurales del brain sin colisión.
     registerClip(name, clip) {
         if (this.animator) this.animator.addClip(name, clip);

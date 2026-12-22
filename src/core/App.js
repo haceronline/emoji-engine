@@ -132,7 +132,14 @@ class App {
             // game throws, or the next frame would record twice.
             const world = (typeof AGWorld !== 'undefined') ? AGWorld : null;
             if (world) world.begin();
-            try { this.activeGame.draw(); }
+            const g = this.activeGame, p = g.playerPosition || (g.character && g.character.position) || { x: 0, y: 0, z: 0 };
+            const gone = world && typeof AGSeam !== 'undefined' ? AGSeam.gone : 0;       // back from a grid: the world grows
+            if (gone) world.setGone(gone, p);
+            if (typeof AGSeam !== 'undefined') AGSeam.melt();
+            try {
+                g.draw();
+                if (gone && g.environment) world.grid(p);
+            }
             finally { if (world) world.end(); }
         } else {
             // Fallback if no game loaded yet (shouldn't happen with auto-load)

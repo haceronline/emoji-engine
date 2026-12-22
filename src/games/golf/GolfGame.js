@@ -2,15 +2,28 @@
 // Golf: pull back from the ball and let go, or aim with A / D and hold Space.
 //
 // Holes: 'T' tee, 'H' hole, '#' wall, '.' grass, 's' sand (slow), 'w' water (one
-// stroke more), 'o' bumper, 'M' windmill, ' ' nothing.
+// stroke more), 'o' bumper, 'M' windmill, '^v<>' pushes that way, '1' '2' pairs of
+// holes that lead to each other, 'X' a wall that slides sideways, ' ' nothing.
+
+const GOLF_WORLDS = {
+    park: { sky: [[70, 156, 230], [216, 242, 250]], land: '#8fcb74', green: ['#5bbd62', '#64c86b'], wall: '#f4ead6', theme: 'hills', near: ['Bush', 'Flower', 'Bench', 'Mushroom', 'Flower'], far: ['Tree', 'House', 'Birch', 'Tree', 'Pine'] },
+    beach: { sky: [[36, 146, 216], [206, 240, 246]], land: '#efd39a', green: ['#63c18a', '#6ecb94'], wall: '#ffffff', theme: 'sea', near: ['Rock', 'Barrel', 'Flower', 'Tent', 'Rock'], far: ['Palm', 'Palm', 'Kiosk', 'Boulder', 'Palm'] },
+    desert: { sky: [[210, 116, 84], [255, 220, 160]], land: '#e3bd80', green: ['#8fb35a', '#9abd64'], wall: '#a8643f', theme: 'desert', near: ['Cactus', 'Rock', 'Skull', 'Barrel', 'Cactus'], far: ['Boulder', 'Cactus', 'Temple', 'Palm', 'Boulder'] },
+    snow: { sky: [[120, 162, 216], [238, 244, 252]], land: '#eef4fb', green: ['#a9d9e4', '#b6e2ec'], wall: '#7d95c4', theme: 'hills', near: ['Rock', 'Bush', 'Crystal', 'Log', 'Rock'], far: ['Pine', 'Pine', 'House', 'Pine', 'Pine'] },
+    night: { sky: [[12, 10, 44], [150, 44, 134]], land: '#34345c', green: ['#2f8f86', '#36a096'], wall: '#e0529c', theme: 'city', near: ['Arcade', 'Lantern', 'Vending', 'Balloon', 'Bench'], far: ['Bldg', 'Shop', 'Bldg', 'Arch', 'Bldg'] }
+};
 
 const GOLF_HOLES = [
-    { name: 'Warm up', par: 2, map: ['#######', '#..H..#', '#.....#', '#.....#', '#.....#', '#..T..#', '#######'] },
-    { name: 'The corner', par: 3, map: ['#########', '#......H#', '#.......#', '#...#####', '#...#    ', '#...#    ', '#.T.#    ', '#####    '] },
-    { name: 'The pond', par: 3, map: ['#######', '#..H..#', '#.....#', '#.www.#', '#.www.#', '#.....#', '#.....#', '#..T..#', '#######'] },
-    { name: 'Windmill', par: 3, map: ['#######', '#..H..#', '#.....#', '##...##', ' #.M.# ', '##...##', '#.....#', '#.....#', '#..T..#', '#######'] },
-    { name: 'Pinball', par: 4, map: ['#########', '#H.s...o#', '#..s....#', '#sso..o.#', '#....o..#', '#.o....s#', '#....o.s#', '#######.#', '      #.#', '      #T#', '      ###'] },
-    { name: 'Grand tour', par: 5, map: ['#########', '#H..#...#', '#...#...#', '#ss...o.#', '#####...#', '    #.M.#', '#####...#', '#ww.....#', '#.......#', '#.T.....#', '#########'] }
+    { name: 'Warm up', emoji: '🌼', world: 'park', par: 2, map: ['#######', '#..H..#', '#.....#', '#.o.o.#', '#.....#', '#.....#', '#..T..#', '#######'] },
+    { name: 'The corner', emoji: '↩️', world: 'park', par: 3, map: ['##########', '#.......H#', '#..o.....#', '#...######', '#...#     ', '#.s.#     ', '#.s.#     ', '#...#     ', '#.T.#     ', '#####     '] },
+    { name: 'Windmill', emoji: '🌀', world: 'park', par: 3, map: ['#########', '#...H...#', '#.......#', '###...###', '  #.M.#  ', '###...###', '#.s...s.#', '#.......#', '#...T...#', '#########'] },
+    { name: 'The pond', emoji: '🌊', world: 'beach', par: 3, map: ['#########', '#...H...#', '#.......#', '#.wwwww.#', '#.wwwww.#', '#.ww.ww.#', '#...o...#', '#.......#', '#...T...#', '#########'] },
+    { name: 'Tide', emoji: '🏝️', world: 'beach', par: 4, map: ['###########', '#H..>>>...#', '#.........#', '#wwwwwww..#', '#wwwwwww..#', '#...^.....#', '#..ss.o...#', '#..ss.....#', '#.........#', '#...T.....#', '###########'] },
+    { name: 'Two doors', emoji: '🚪', world: 'desert', par: 3, map: ['###########', '#1..#....H#', '#...#.o...#', '#...#..s..#', '#.o.#..s..#', '#...#....1#', '#...#######', '#.T.#      ', '#####      '] },
+    { name: 'Canyon', emoji: '🏜️', world: 'desert', par: 4, map: ['###########', '#....X....#', '#.........#', '#..#####..#', '#..#   #..#', '#..#   #.H#', '#..#   ####', '#^.#       ', '#..#       ', '#.T#       ', '####       '] },
+    { name: 'Ice rink', emoji: '⛸️', world: 'snow', par: 4, map: ['###########', '#H...#....#', '#....#.o..#', '#..o.#....#', '#....X....#', '#.o..#..o.#', '#....#....#', '######..T.#', '     ######'] },
+    { name: 'Pinball', emoji: '🎰', world: 'night', par: 4, map: ['##########', '#H..s...o#', '#...s....#', '#ss...o..#', '#.....o..#', '#..o.....#', '#.....o.<#', '########^#', '       #^#', '       #.#', '       #T#', '       ###'] },
+    { name: 'Grand tour', emoji: '🎡', world: 'night', par: 6, map: ['############', '#H...#.....#', '#....#..o..#', '#ss....M...#', '#####......#', '    #..1...#', '#####.######', '#1....^..ww#', '#........ww#', '#.o..X.....#', '#..........#', '#.T........#', '############'] }
 ];
 
 class GolfGame extends Game {
@@ -22,6 +35,7 @@ class GolfGame extends Game {
         this.body = new Body(this.character);
         this.playerPosition = this.body.pos;
         this.cell = 120;
+        this.slow = 250;
         this.r = 11;                 // ball
         this.cup = 23;
         this.top = 1050;
@@ -29,10 +43,14 @@ class GolfGame extends Game {
         this._build();
     }
 
-    levels() { return GOLF_HOLES.map((h) => ({ name: h.name, note: `Par ${h.par}` })); }
+    levels() { return GOLF_HOLES; }
 
     _build() {
-        const { map } = GOLF_HOLES[this.level];
+        const { map, world } = GOLF_HOLES[this.level];
+        this.world = GOLF_WORLDS[world];
+        this.backdrop = { theme: this.world.theme, ground: 40 };
+        this.slow = world === 'snow' ? 150 : 250;             // ice: it rolls and rolls
+        this.doors = {}; this.sliders = [];
         this.map = map; this.rows = map.length; this.cols = map[0].length;
         this.bumpers = []; this.mills = [];
         map.forEach((line, y) => [...line].forEach((c, x) => {
@@ -40,6 +58,8 @@ class GolfGame extends Game {
             if (c === 'T') this.tee = p;
             if (c === 'H') this.hole = p;
             if (c === 'o') this.bumpers.push({ ...p, r: 34, press: 0 });
+            if (c === '1' || c === '2') (this.doors[c] = this.doors[c] || []).push(p);
+            if (c === 'X') this.sliders.push({ ...p, ox: p.x, w: 96, d: 34 });
             if (c === 'M') this.mills.push({ ...p, len: 150, a: 0 });
         }));
     }
@@ -55,6 +75,21 @@ class GolfGame extends Game {
         this.camera.radius = 640;
         const s = this._stance();
         this.body.place(s.x, 0, s.z, s.a);
+    }
+
+    /** Squares from the ball to the hole, going round walls and water. */
+    stepsLeft() {
+        const id = (x, y) => y * this.cols + x, at = (p) => [Math.round((this.cols - 1) / 2 - p.x / this.cell), Math.round((this.rows - 1) / 2 - p.z / this.cell)];
+        if (this._wayFor !== this.map) {
+            this._wayFor = this.map; this._way = { [id(...at(this.hole))]: 0 };
+            const q = [at(this.hole)];
+            while (q.length) {
+                const [x, y] = q.shift(), next = this._way[id(x, y)] + 1, c = this.map[y][x], twin = this.doors[c] && this.doors[c].map(at).find(([i, j]) => i !== x || j !== y);
+                [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1], ...(twin ? [twin] : [])].forEach(([i, j]) => { const k = (this.map[j] || '')[i]; if (!k || '# w'.includes(k) || this._way[id(i, j)] !== undefined) return; this._way[id(i, j)] = next; q.push([i, j]); });
+            }
+        }
+        const s = this._way[id(...at(this.ball))];
+        return s === undefined ? 60 : s;
     }
 
     _towardsHole() { return Math.atan2(this.hole.x - this.ball.x, this.hole.z - this.ball.z); }
@@ -117,16 +152,34 @@ class GolfGame extends Game {
             b.x += b.vx * h; b.z += b.vz * h;
             this._bounce();
             const c = this._char(b.x, b.z), now = Math.hypot(b.vx, b.vz);
-            const slow = Math.max(0, now - (c === 's' ? 1000 : 250) * h) / (now || 1);
+            const slow = Math.max(0, now - (c === 's' ? 1000 : this.slow) * h) / (now || 1);
             b.vx *= slow; b.vz *= slow;
             const dx = this.hole.x - b.x, dz = this.hole.z - b.z, d = Math.hypot(dx, dz);
             if (d < this.cup) {
                 if (now < 430) { this._sink(); return; }
                 b.vx += dx / d * 900 * h; b.vz += dz / d * 900 * h;      // too fast: it only bends
             }
+            const push = { '^': [0, 1], v: [0, -1], '<': [1, 0], '>': [-1, 0] }[c];
+            if (push) { b.vx += push[0] * 1500 * h; b.vz += push[1] * 1500 * h; if (!this._pushed) { this._pushed = true; this.sound('dash'); } } else this._pushed = false;
+            if ('12'.includes(c) && c !== ' ' && this._through(c)) continue;
             if (c === 'w') { this._water(); return; }
         }
         if (Math.hypot(b.vx, b.vz) < 6) { b.vx = b.vz = 0; this.rolling = false; this._ready(); }
+    }
+
+    // In through one door and out of the other, with the same speed.
+    _through(c) {
+        const b = this.ball, [p, q] = this.doors[c];
+        const here = Math.hypot(b.x - p.x, b.z - p.z) < 40 ? p : q && Math.hypot(b.x - q.x, b.z - q.z) < 40 ? q : null;
+        if (!here) { if (this._door && Math.hypot(b.x - this._door.x, b.z - this._door.z) > 46) this._door = null; return false; }
+        if (this._door === here || !q) return false;
+        const out = here === p ? q : p;
+        this.fx.burst(b.x, -12, b.z, '#c084fc', 12, 240);
+        this._door = out; b.x = out.x; b.z = out.z;
+        const v = Math.hypot(b.vx, b.vz), least = 170;
+        if (v < least) { const a = v > 1 ? least / v : 0; b.vx *= a; b.vz *= a; }
+        this.sound('collect'); this.fx.burst(b.x, -12, b.z, '#c084fc', 12, 240);
+        return true;
     }
 
     _reflect(nx, nz, keep) {
@@ -147,6 +200,13 @@ class GolfGame extends Game {
             b.x = qx + dx / d * r; b.z = qz + dz / d * r;
             if (this._reflect(dx / d, dz / d, 0.72) > 60) { this.sound('step'); this.fx.dust(b.x, 0, b.z, 2); }
         }
+        this.sliders.forEach((o) => {
+            const qx = constrain(b.x, o.x - o.w / 2, o.x + o.w / 2), qz = constrain(b.z, o.z - o.d / 2, o.z + o.d / 2), dx = b.x - qx, dz = b.z - qz, d = Math.hypot(dx, dz);
+            if (d >= r) return;
+            const nx = d ? dx / d : 0, nz = d ? dz / d : Math.sign(b.z - o.z) || 1;
+            b.x = qx + nx * r; b.z = d ? qz + nz * r : o.z + nz * (o.d / 2 + r);
+            if (this._reflect(nx, nz, 0.72) > 60) this.sound('step');
+        });
         this.bumpers.forEach((o) => {
             const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz);
             if (d >= o.r + r || d === 0) return;
@@ -216,6 +276,8 @@ class GolfGame extends Game {
 
     _scene(dt) {
         this.mills.forEach((m) => { m.a += dt * 0.9; });
+        this.clock = (this.clock || 0) + dt;
+        this.sliders.forEach((o) => { o.x = o.ox + Math.sin(this.clock * 1.5) * 120; });
         this.bumpers.forEach((o) => { o.press = Math.max(0, o.press - dt * 4); });
         if (this.sunk) this.sunk = Math.min(1, this.sunk + dt * 4);
     }
@@ -256,21 +318,34 @@ class GolfGame extends Game {
 
     // ── Drawing ─────────────────────────────────────────────────────────────
     draw() {
-        background(160, 214, 240);
-        this._drawBackdropGradient([92, 170, 232], [214, 240, 246]);
+        const W = this.world, t = millis() / 1000, c = this.cell, b = this.ball, h = this.hole;
+        background(...W.sky[1]);
+        this._drawBackdropGradient(...W.sky);
         this.applyShake();
         ambientLight(70, 78, 84);
         directionalLight(224, 214, 188, -0.45, 0.85, -0.35);
-        const c = this.cell, b = this.ball, h = this.hole;
-        this.block(0, 26, 0, this.cols * c + 5200, 30, this.rows * c + 5200, '#8fcb74', 4);
-        AGDecor.draw(AGDecor.around('golf', { w: this.cols * c, d: this.rows * c, y: 26, gap: 720, count: 60, near: ['Bush_1', 'Flower_1', 'Rock_1', 'Mushroom_1', 'Flower_1'], far: ['Tree_1', 'Pine_1', 'Birch_1', 'Tree_1', 'House_1', 'Pine_1'] }));
+        this.block(0, 26, 0, this.cols * c + 5200, 30, this.rows * c + 5200, W.land, 4);
+        const list = (l) => l.map((n) => `${n}_1`);
+        AGDecor.draw(AGDecor.around(`golf${this.level}`, { w: this.cols * c, d: this.rows * c, y: 26, gap: 720, count: 64, near: list(W.near), far: list(W.far) }));
         this.map.forEach((line, y) => [...line].forEach((ch, x) => {
             if (ch === ' ') return;
             const p = this._at(x, y);
-            if (ch === '#') { this.block(p.x, -34, p.z, c, 60, c, '#f4ead6', 5); return; }
-            if (ch === 'w') { this.block(p.x, 9, p.z, c, 20, c, '#3f9fd8', 1); return; }
-            this.block(p.x, 0, p.z, c, 26, c, ch === 's' ? '#ecd28e' : (x + y) % 2 ? '#5bbd62' : '#64c86b', 1);
+            if (ch === '#') { this.block(p.x, -34, p.z, c, 60, c, W.wall, 5); return; }
+            if (ch === 'w') { this.block(p.x, 9 + Math.sin(t * 2 + x + y) * 1.5, p.z, c, 20, c, '#3f9fd8', 1); return; }
+            this.block(p.x, 0, p.z, c, 26, c, ch === 's' ? '#ecd28e' : W.green[(x + y) % 2], 1);
+            const turn = { '^': 0, v: PI, '<': HALF_PI, '>': -HALF_PI }[ch];
+            if (turn !== undefined) [0, 1].forEach((i) => {
+                const go = ((t * 1.4 + i / 2) % 1 - 0.5) * 84;
+                push(); noStroke(); translate(p.x, -2, p.z); rotateY(turn); translate(0, 0, go); rotateX(-HALF_PI); fill('#ffd24a'); emissiveMaterial('#ffd24a');
+                [-1, 1].forEach((s) => { push(); translate(s * 17, 0, 0); AGShapes.draw({ shape: 'prism', p: s < 0 ? [[17, 20], [-17, -8], [-17, -20], [17, 6]] : [[-17, 20], [-17, 6], [17, -20], [17, -8]], d: 3 }); pop(); }); pop();
+            });
         }));
+        Object.values(this.doors).forEach((d, k) => d.forEach((p) => {
+            const ink = ['#c084fc', '#6fd3ff'][k % 2];
+            push(); noStroke(); translate(p.x, -0.8, p.z); fill('#1d1430'); ambientMaterial('#1d1430'); cylinder(36, 1.6, 28, 1); pop();
+            this.ring(p.x, 0, p.z, 40 + Math.sin(t * 4) * 2, ink, 7); this.ring(p.x, 0, p.z, 18 + (t * 26) % 20, ink, 3);
+        }));
+        this.sliders.forEach((o) => { this.block(o.x, -36, o.z, o.w, 36, o.d, '#ff9d5c', 8); this.block(o.x, -38, o.z, o.w * 0.6, 4, o.d * 0.4, '#ffffff', 2); });
         push(); noStroke(); translate(h.x, -0.6, h.z); fill('#16301c'); ambientMaterial('#16301c'); cylinder(this.cup, 1.4, 28, 1); pop();
         const near = constrain((190 - Math.hypot(b.x - h.x, b.z - h.z)) / 100, 0, 1) * 130;      // the flag lifts when the ball is near
         push(); noStroke(); translate(h.x, -near, h.z); fill(255); ambientMaterial(255);
@@ -278,8 +353,8 @@ class GolfGame extends Game {
         fill('#ff5c5c'); ambientMaterial('#ff5c5c'); translate(24, -142, 0); rotateY(Math.sin(millis() / 300) * 0.2); box(46, 30, 2.5); pop();
         this.bumpers.forEach((o) => {
             push(); noStroke(); translate(o.x, -20, o.z); scale(1 + Math.sin(o.press * PI) * 0.16);
-            fill('#ff7d9a'); ambientMaterial('#ff7d9a'); cylinder(o.r, 40, 28, 1);
-            translate(0, -22, 0); fill(255); ambientMaterial(255); cylinder(o.r * 0.66, 5, 28, 1); pop();
+            fill('#ff7d9a'); ambientMaterial('#ff7d9a'); cylinder(o.r, 40, 28, 1); pop();
+            this.prop(o.press > 0 ? 'Surprised' : 'Grin', o.x, -40, o.z, 58 + o.press * 12, this.camera.theta);
         });
         this.mills.forEach((m) => {
             push(); translate(m.x, -20, m.z); rotateY(m.a); noStroke();

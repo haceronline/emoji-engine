@@ -824,7 +824,7 @@ class StudioOverlay {
         item.className = 'lib-item' + (e.name === this.studio.currentClipName ? ' active' : '');
 
                 const name = document.createElement('div');
-        name.className = 'lib-name';
+        name.className = 'lib-name' + (e.kind === 'builtin' ? '' : ' lib-own');
         name.textContent = e.kind === 'builtin' ? e.name[0] + e.name.slice(1).toLowerCase() : e.name;
         item.appendChild(name);
 

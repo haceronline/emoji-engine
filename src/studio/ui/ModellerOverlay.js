@@ -143,7 +143,10 @@ class ModellerOverlay {
         };
         const item = (icon, label, fn) => {
             const b = this._createBtn('', () => { fn(); menu.close(); }, 'std-btn');
-            b.innerHTML = `<span>${icon}</span><span>${label}</span>`;
+            b.innerHTML = `<span>${icon}</span>`;
+            b.title = label;
+            b.setAttribute('aria-label', label);
+            b.classList.add('mod-thing');
             menu.list.appendChild(b);
         };
 
@@ -202,7 +205,7 @@ class ModellerOverlay {
         // Keyboard hint footer
         const hint = document.createElement('div');
         hint.className = 'mod-hint';
-        hint.innerText = 'Saved models appear in MAPS. Drag to turn, scroll to zoom.';
+        hint.innerText = 'Saved models appear in MAP. Drag to turn, scroll to zoom.';
         panel.appendChild(hint);
 
         this.container.appendChild(panel);

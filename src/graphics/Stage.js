@@ -1,7 +1,6 @@
 // src/graphics/Stage.js
-// The set every studio is filmed on: the world of PLAY around the subject (see
-// Place.js), or a plain floor when there is none; wheel zoom, and a view that stays centred in the space the
-// panels leave free. Needs WorldLight.js.
+// The set of MODEL, MOVE and ME: an endless grid, wheel zoom, and a view that stays
+// centred in the space the panels leave free. Needs WorldLight.js.
 
 const AGStage = (function () {
     'use strict';
@@ -93,28 +92,31 @@ const AGStage = (function () {
             [cam.projMatrix.mat4, _renderer.uPMatrix.mat4].forEach((m) => { m[8] = -sx; m[9] = -sy; });
         },
 
-        /** Start a frame. The camera must already be placed. */
+        /** Start a frame. The camera must already be placed. The set is an endless
+         *  grid; coming from PLAY or MAP, their world dissolves and leaves it. */
         begin(options = {}) {
             const world = typeof AGWorld !== 'undefined' && AGWorld.ready;
-            if (world && typeof AGPlace !== 'undefined' && AGPlace.ready) {        // the world of the game, around the subject
+            const gone = typeof AGSeam === 'undefined' ? 1 : AGSeam.gone, top = [13, 15, 23], bottom = [38, 43, 58];
+            if (typeof AGSeam !== 'undefined') AGSeam.melt();
+            if (world && gone < 1 && typeof AGPlace !== 'undefined' && AGPlace.ready) {
                 AGWorld.begin();
-                AGPlace.draw(options);
+                AGPlace.draw({ ...options, gone, top, bottom });
                 return;
             }
-            const top = options.top || [15, 16, 20], bottom = options.bottom || [52, 55, 64];
             if (!world) background(bottom[0], bottom[1], bottom[2]);
             else {
                 AGWorld.begin();
-                AGWorld.setFog(options.fog || 1500);
+                AGWorld.setFog(9000);
                 AGWorld.sky(top, bottom);
+                AGWorld.grid();
             }
-            ambientLight(110, 114, 126);
-            directionalLight(255, 246, 232, -0.45, 0.8, -0.5);
+            ambientLight(104, 108, 124);
+            directionalLight(255, 246, 226, -0.5, 0.85, -0.4);
             directionalLight(120, 150, 210, 0.7, 0.3, 0.4);
-            if (options.floor === false) return;
+            if (world && AGWorld.lit) return;
             push();
             noStroke();
-            fill(44, 46, 53);
+            fill(40, 44, 58);
             translate(0, 1.5, 0);
             rotateX(Math.PI / 2);
             plane(24000, 24000);

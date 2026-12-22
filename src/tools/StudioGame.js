@@ -74,7 +74,7 @@ class StudioGame extends Game {
         // Simpler: methods in Game classes to drawOnlyCharacter?
 
         if (this.showEnvironment === false) {
-            // Character-focused studios (MOVES) draw the character at the ORIGIN,
+            // Character-focused studios (MOVE) draw the character at the ORIGIN,
             // with our own camera: the inner game's one follows its spawn point.
             const middle = OrbitCamera.characterRenderHeight(CONFIG) * 0.5;
             const delta = this.sharedInput ? this.sharedInput.getMouseDelta() : createVector(0, 0);

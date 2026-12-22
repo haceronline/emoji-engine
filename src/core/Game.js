@@ -25,6 +25,7 @@ class Game {
         this.started = false;         // false until the player touches something
         this.over = false;
         this.level = 0;
+        this.lives = null;             // [left, of], in games with hearts
     }
 
     // ── The round ───────────────────────────────────────────────────────────
@@ -161,6 +162,32 @@ class Game {
         translate(x, y + h / 2, z);
         AGShapes.draw({ shape: 'round', w, h, d, r });
         pop();
+    }
+
+    /** A model from MODEL, `tall` high (or `tall` = [w, h, d] to fill a box). */
+    prop(id, x, y, z, tall, turn = 0, shade = 0, roll = 0) {
+        const def = AGBake.definition(`${id}_1`);
+        if (!def) return;
+        const s = Game.sizes[id] || (Game.sizes[id] = AGShapes.size(def.model)), box = Array.isArray(tall);
+        push();
+        noStroke(); fill(255); ambientMaterial(255);
+        translate(x, y, z);
+        if (turn) rotateY(turn);
+        if (roll) rotateZ(roll);
+        if (box) scale(tall[0] / s.w, tall[1] / s.h, tall[2] / s.d); else scale(tall / s.h);
+        model(AGBake.asset(`${id}_1`, shade));
+        pop();
+    }
+
+    /** Leaves, rocks and posts between the camera and the player are not drawn. */
+    clearView(p) {
+        const cam = _renderer._curCamera, ex = cam.eyeX, ez = cam.eyeZ, L = Math.hypot(p.x - ex, p.z - ez) || 1, ux = (p.x - ex) / L, uz = (p.z - ez) / L;
+        this.environment.skip = (o) => {
+            const dx = o.pos.x - ex, dz = o.pos.z - ez;
+            if (dx * dx + dz * dz > 1.6e6 || !/^(Tree|Pine|Birch|Palm|Cactus|Boulder|StreetLamp|Sign|Tank|Bush|TrafficLight|Balloon)_/.test(o.assetId)) return false;
+            const r = o._reach * 0.55, along = dx * ux + dz * uz;
+            return along > -r && along < L - 50 && Math.abs(dx * uz - dz * ux) < r + 30;
+        };
     }
 
     /** Dark spot under someone in the air: it shows where they will land. */
@@ -306,6 +333,8 @@ class Game {
         window.game = instance;
     }
 }
+
+Game.sizes = {};
 
 const AGStageLocked = () => typeof AGStage !== 'undefined' && AGStage.locked;
 

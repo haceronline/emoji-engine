@@ -167,7 +167,7 @@ class MapEditor {
         this.assetSelect.innerHTML = '';
         if (this.assets.length === 0) {
             let opt = document.createElement('option');
-            opt.innerText = "No Models (Go to MODELS)";
+            opt.innerText = "No Models (Go to MODEL)";
             this.assetSelect.appendChild(opt);
             return;
         }
@@ -357,7 +357,7 @@ class MapEditor {
             MapService.freezePlaytestSnapshot(mode, snapshot);
             console.log(`[MapEditor] Playtest snapshot frozen for ${mode}. Objects: ${snapshot.length}`);
         }
-        AGSeam.go('index.html');
+        AGSeam.go('./');
     }
 
     summarizeLevel() {

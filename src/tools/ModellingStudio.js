@@ -1,5 +1,5 @@
 // src/tools/ModellingStudio.js
-// Entry Point for modelling_studio.html
+// Entry Point for model/
 
 let game;
 let modeller;

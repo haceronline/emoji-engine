@@ -8,19 +8,17 @@
 class Feed {
     constructor() {
         this.cards = [
-            { id: 'WALKER', icon: '🏃', title: 'A tiny city, all yours', line: 'Grab the gems. Reach the flag.' },
-            { id: 'DRIFT', icon: '🚗', title: 'Drift at midnight', line: 'Slide, boost, win.' },
-            { id: 'ME', icon: '😎', title: 'Be anyone', line: 'Your face, your colors, your dance.', button: 'Make my character', href: 'customization.html' },
-            { id: 'ARENA', icon: '⚔️', title: 'Last one standing', line: 'Push them off the ring.' },
-            { id: 'MAPS', icon: '🗺️', title: 'Build your own city', line: 'Tap a square. Get a whole block.', button: 'Make a map', href: 'map_studio.html' },
-            { id: 'RUNNER', icon: '💨', title: 'Do not stop', line: 'Dodge, jump, slide.' },
-            { id: 'SCENES', icon: '🎬', title: 'Shoot a movie', line: 'You act. You film. You post it.', button: 'Make a movie', href: 'scene_studio.html' },
-            { id: 'PLATFORM', icon: '🦘', title: 'Do not look down', line: 'Jump all the way to the flag.' },
-            { id: 'MOVES', icon: '🕺', title: 'Invent a dance', line: 'Pose it. Play it. Use it in the games.', button: 'Make a move', href: 'animation_studio.html' },
-            { id: 'GOLF', icon: '⛳', title: 'Pocket golf', line: 'Drag, aim, sink it.' },
-            { id: 'MODELS', icon: '🧊', title: 'Make any thing', line: 'Stack shapes. Paint them. Put them in your map.', button: 'Make a thing', href: 'modelling_studio.html' },
-            { id: 'STEALTH', icon: '🕵️', title: 'Nobody saw you', line: 'Stay out of the light.' },
-            { id: 'PUZZLE', icon: '🧩', title: 'Just one more box', line: 'Push every box onto its mark.' }
+            { id: 'WALKER', icon: '🏃', title: 'Explorer' },
+            { id: 'DRIFT', icon: '🚗', title: 'Drift' },
+            { id: 'ME', icon: '🙂', title: 'Be anyone', href: 'me/' },
+            { id: 'PLATFORM', icon: '🦘', title: 'Platform' },
+            { id: 'MAP', icon: '🗺️', title: 'Build a city', href: 'map/' },
+            { id: 'RUNNER', icon: '💨', title: 'Runner' },
+            { id: 'SCENES', icon: '🎬', title: 'Shoot a movie', href: 'scenes/' },
+            { id: 'GOLF', icon: '⛳', title: 'Golf' },
+            { id: 'MOVE', icon: '🕺', title: 'Invent a dance', href: 'move/' },
+            { id: 'PUZZLE', icon: '🧩', title: 'Puzzle' },
+            { id: 'MODEL', icon: '🧊', title: 'Make anything', href: 'model/' }
         ];
         this.at = 0;
         this._build();
@@ -31,12 +29,12 @@ class Feed {
     _build() {
         const root = document.createElement('section');
         root.id = 'ag-feed';
-        root.setAttribute('aria-label', 'ProceduralEngine');
+        root.setAttribute('aria-label', 'Emoji Engine');
         root.innerHTML = `
             <div class="fd-bars"><i></i><i></i><b>● REC</b></div>
-            <div class="fd-card"><h2></h2><p></p><div><button class="fd-play std-btn std-btn-primary"></button></div></div>
+            <div class="fd-card"><div class="fd-emoji" aria-hidden="true"></div><h2></h2><div><button class="fd-play std-btn std-btn-primary" aria-label="Play">▶</button></div></div>
             <div class="fd-rail">${this.cards.map((c, i) => `<button data-i="${i}">${c.icon}</button>`).join('')}</div>
-            <button class="fd-next" aria-label="Next"><span>Swipe up</span><svg width="22" height="14" viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 9 9 9-9"/></svg></button>`;
+            <button class="fd-next" aria-label="Next"><svg width="22" height="14" viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 9 9 9-9"/></svg></button>`;
         document.body.appendChild(root);
         this.root = root;
         this.text = root.querySelector('.fd-card');
@@ -105,8 +103,7 @@ class Feed {
     _write() {
         const c = this.cards[this.at];
         this.text.querySelector('h2').textContent = AGI18n.t(c.title);
-        this.text.querySelector('p').textContent = AGI18n.t(c.line);
-        this.text.querySelector('button').textContent = AGI18n.t(c.button || 'Play');
+        this.text.querySelector('.fd-emoji').textContent = c.icon;
         this.text.classList.remove('away');
         this.root.dataset.card = c.id;
         this.root.querySelectorAll('.fd-rail button').forEach((b, i) => {

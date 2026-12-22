@@ -1,16 +1,16 @@
-# ProceduralEngine
+# Emoji Engine
 
 > **A small, opinionated, p5.js-native 3D engine for people who'd rather sketch than configure.**
 
-A 3D world-builder for the browser that scales from a 60-second sketch to a multi-hour interactive experience — without ever leaving the editor.
+Every tree, building, character and emoji is made of WebGL primitives: no imported 3D models, no textures. A 3D world-builder for the browser that scales from a 60-second sketch to a multi-hour interactive experience — without ever leaving the editor.
 
-**▶ [Play it in your browser](https://haceronline.github.io/procedural-engine/)** (desktop or phone, nothing to install)
+**▶ [Play it in your browser](https://haceronline.github.io/emoji-engine/)** (desktop or phone, nothing to install)
 
-![The front page: every game, playing by itself](docs/screenshot.png)
+![Six of the games: Explorer, Drift, Platform, Runner, Golf and Puzzle](docs/screenshot.png)
 
-![MAPS: 8 × 8 squares, and 8 × 8 more inside each](docs/maps.png)
+![MAP: 8 × 8 squares, and 8 × 8 more inside each](docs/maps.png)
 
-ProceduralEngine is a sub-project of **[vidao.ai](https://vidao.ai)**, open source under the [MIT license](LICENSE). The interface is in English and Spanish (`EN | ES`, top right).
+Emoji Engine is a sub-project of **[vidao.ai](https://vidao.ai)**, open source under the [MIT license](LICENSE). The interface is in English and Spanish (`EN | ES`, top right).
 
 📜 **[VISION.md](docs/VISION.md)** — the conceptual manifesto
 🏛️ **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** — the technical map
@@ -20,15 +20,15 @@ ProceduralEngine is a sub-project of **[vidao.ai](https://vidao.ai)**, open sour
 
 ## What you get
 
-Six integrated modules that all write into the same scene model:
+Five integrated modules that all write into the same scene model:
 
 | Module | What you do |
 |---|---|
-| **MODELS** | Build assets from primitives & procedural prefabs |
-| **MOVES**  | Author animation clips on a rigged skeleton |
-| **MAPS**   | Paint a city on an 8 × 8 grid, then go inside any square and furnish it on another 8 × 8 |
+| **MODEL** | Build assets from primitives & procedural prefabs |
+| **MOVE**  | Author animation clips on a rigged skeleton |
+| **MAP**   | Paint a city on an 8 × 8 grid, then go inside any square and furnish it on another 8 × 8 |
 | **ME**     | Create the character (and car) you play as, everywhere |
-| **PLAY**   | 9 games: Explorer, Drift, Platform, Stealth, Runner, Golf, Puzzle, Arena, and Scenes, where you act a take, film it and export your movie |
+| **PLAY**   | 7 games: Explorer, Drift, Platform, Runner, Golf, Puzzle, and Scenes, where you act a take, film it and export your movie |
 
 …all in vanilla JavaScript, p5.js as the only runtime, no build step.
 
@@ -37,8 +37,8 @@ Six integrated modules that all write into the same scene model:
 ## Quick start
 
 ```bash
-git clone https://github.com/haceronline/procedural-engine.git
-cd procedural-engine
+git clone https://github.com/haceronline/emoji-engine.git
+cd emoji-engine
 npm install
 npx serve . -p 5500   # then open http://localhost:5500/
 ```
@@ -47,12 +47,12 @@ Open `index.html` and you're walking around in 10 seconds.
 
 | Surface | URL |
 |---|---|
-| Play (8 modes)        | `/index.html` |
-| Scene creator         | `/scene_studio.html` |
-| Modeller              | `/modelling_studio.html` |
-| Animation             | `/animation_studio.html` |
-| Map editor            | `/map_studio.html` |
-| Me                    | `/customization.html` |
+| Play (6 games)        | `/index.html` |
+| Scene creator         | `/scenes/` |
+| Modeller              | `/model/` |
+| Animation             | `/move/` |
+| Map editor            | `/map/` |
+| Me                    | `/me/` |
 | Strategic dashboard   | `/dashboard/` |
 
 ---
@@ -73,12 +73,12 @@ See [`VISION.md`](docs/VISION.md) for the full rationale.
 
 ## Roadmap
 
-A proposal, open to discussion in [issues](https://github.com/haceronline/procedural-engine/issues). Also in the app, under **Info**.
+A proposal, open to discussion in [issues](https://github.com/haceronline/emoji-engine/issues). Also in the app, under **Info**.
 
-- **Ready** — nine games, one of them a movie set, and four studios with shared light and shadows · scenes from a video · your character and saved moves come with you into the game · English and Spanish
-- **Now** — one set of controls across every module · a five-minute guided tutorial
-- **Next** — scenes that follow a moving camera, and hands and faces · variation per model (one tree, a whole forest) · bigger worlds that stay smooth on phones
-- **Later** — plug in your own games, moves and models · reference and examples for developers
+- **Ready** — seven games with worlds, missions, rivals and enemies · four editors that feed the games · scenes from a video · English and Spanish
+- **Now** — the same controls in every module · a five-minute guided tutorial
+- **Next** — share a map, a model or a character with a link · scenes that follow a moving camera, and hands and faces · variations of every model · bigger worlds that stay smooth on phones
+- **Later** — play with friends · plug in your own games · reference and examples for developers
 
 To add a language or fix a translation, see [`src/core/I18n.js`](src/core/I18n.js).
 
@@ -149,10 +149,9 @@ See [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full module map.
 
 ## Status
 
-Validated locally on **2026-12-21**:
+Validated locally on **2026-12-22**:
 - `npm run smoke` — PASS
-- All 8 modes at 60 fps on an Apple M3 Ultra
-- `npm run perf` renders in software (no GPU) and lands at 18–21 fps, below its 24 fps target
+- `npm run perf` — PASS (Explorer 41 fps, Drift 26 fps, target 24)
 - 12 strategic initiatives identified by multi-expert audit (see dashboard)
 
 ---
@@ -165,5 +164,5 @@ Validated locally on **2026-12-21**:
 
 ---
 
-*ProceduralEngine is built around one product rule:*
+*Emoji Engine is built around one product rule:*
 > **Minimize inputs, maximize outputs.** Every control should produce immediate, visible, reusable impact.

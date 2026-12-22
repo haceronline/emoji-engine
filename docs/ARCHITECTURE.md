@@ -1,4 +1,4 @@
-# ProceduralEngine — Architecture
+# Emoji Engine — Architecture
 
 > A map of the moving parts. Read this once and you can navigate the codebase.
 
@@ -42,11 +42,11 @@
 Six HTML entry points, each a thin shell that loads scripts in order:
 
 - `index.html` — PLAY
-- `scene_studio.html` — Scenes, the game of PLAY with a page of its own (`src/scenes/`: mannequins, starter scenes, video capture, the studio)
-- `modelling_studio.html` — MODELS
-- `animation_studio.html` — MOVES
-- `map_studio.html` — MAPS
-- `customization.html` — ME
+- `scenes/` — Scenes, the game of PLAY with a page of its own (`src/scenes/`: mannequins, starter scenes, video capture, the studio)
+- `model/` — MODEL
+- `move/` — MOVE
+- `map/` — MAP
+- `me/` — ME
 
 What makes them feel like one place:
 
@@ -172,7 +172,7 @@ The `docs/release/` folder has the playbook: `MOBILE_FIRST.md`, `RELEASE_CHECKLI
 
 ## Glossary
 
-- **Studio** — A surface for authoring (MODELS, MOVES, MAPS, ME).
+- **Studio** — A surface for authoring (MODEL, MOVE, MAP, ME).
 - **Context** — A runtime game mode (WALKER, DRIFT).
 - **Prop** — A renderable object: `{id, type, pos, rot, scale, color, children, metadata, collision}`.
 - **Asset** — A reusable model in the registry: `{id, name, emoji, model, tags}`.

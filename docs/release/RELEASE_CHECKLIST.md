@@ -1,4 +1,4 @@
-# Release Checklist (Procedural Engine)
+# Release Checklist (Emoji Engine)
 
 ## 1. Calidad técnica (bloqueante)
 - [ ] `npm run smoke` en verde.

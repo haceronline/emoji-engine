@@ -6,14 +6,14 @@ const CONFIG = {
     // 1. Color System & Themes
     colors: {
         background: '#121212',
-        limb: '#2A2A2A',
-        body: '#EEEEEE',
-        belly: '#E0E0E0',
-        chest: '#F5F5F5',
-        shoulder: '#333333',
-        neck: '#D0D0D0',
-        head: '#FFFFFF',
-        shoes: '#2A2A2A',
+        limb: '#33406b',
+        body: '#f4f6fb',
+        belly: '#f4f6fb',
+        chest: '#f4f6fb',
+        shoulder: '#f4f6fb',
+        neck: '#ffc93c',
+        head: '#ffc93c',
+        shoes: '#ffffff',
         // Atmospheric backdrop (golden-hour twilight) — drives WalkerGame._drawSky
         sky: { topR: 62, topG: 118, topB: 204, botR: 242, botG: 222, botB: 204 },
         // Ground discs — drives Environment._drawFloorGrid
@@ -21,6 +21,10 @@ const CONFIG = {
     },
     // Themes Preset Data
     themes: {
+        'Smiley': {
+            background: '#121212', limb: '#33406b', body: '#f4f6fb', belly: '#f4f6fb',
+            chest: '#f4f6fb', shoulder: '#f4f6fb', neck: '#ffc93c', head: '#ffc93c', shoes: '#ffffff'
+        },
         'Clay': {
             background: '#121212', limb: '#f07a2b', body: '#f07a2b', belly: '#f07a2b',
             chest: '#f07a2b', shoulder: '#f07a2b', neck: '#f07a2b', head: '#f07a2b', shoes: '#f07a2b'
@@ -58,7 +62,7 @@ const CONFIG = {
     meta: {
         height: 0.5,
         build: 0.5,
-        skin: 'classic'          // 'classic' | 'mannequin'
+        skin: 'mannequin'        // 'mannequin' | 'classic'
     },
     anatomy: {
         thighLength: 80,
@@ -96,15 +100,15 @@ const CONFIG = {
         stabilize: false
     },
     face: {
-        eyeColor: '#111111',
+        eyeColor: '#3b2a12',
         eyeSize: 5,
         eyeSpacing: 12,
         eyeHeight: -2,
-        mouthColor: '#333333',
-        mouthWidth: 12,
+        mouthColor: '#3b2a12',
+        mouthWidth: 17,
         mouthHeight: 3,
         mouthY: 12,
-        smile: 0.5,
+        smile: 1,
         noseColor: '#FFAAAA',
         noseSize: 6,
         noseY: 4,
@@ -180,6 +184,10 @@ const CONFIG = {
                     return raw ? JSON.parse(raw) : null;
                 })()
                 : null);
+
+        // Who never chose a look gets the smiling mannequin too.
+        const c = data && data.colors;
+        if (c && data.meta && data.meta.skin !== 'mannequin' && c.head === '#FFFFFF' && c.body === '#EEEEEE' && c.limb === '#2A2A2A') { delete data.colors; delete data.meta; delete data.face; }
 
         if (data) {
             try {

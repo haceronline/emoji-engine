@@ -90,9 +90,9 @@ class SceneStudio {
         if (this.act) return this.act.wait > 0 ? String(Math.ceil(this.act.wait)) : `● ${(this.act.dur - this.act.t).toFixed(1)}`;
         if (this.playing || this.recorder || g.over || d.wrapped) return '';
         const touch = matchMedia('(pointer: coarse)').matches;
-        if (!d.act) return touch ? '1/3 · Act a take: tap Act' : '1/3 · Act a take: press T';
-        if (!d.camera) return '2/3 · Drag the picture to place the camera';
-        return touch ? '3/3 · Tap ▶ and watch your movie' : '3/3 · Press Space and watch your movie';
+        if (!d.act) return touch ? '1/3 🎭' : '1/3 🎭 T';
+        if (!d.camera) return '2/3 👆 🎥';
+        return '3/3 ▶ 🍿';
     }
 
     _wrap() {
@@ -103,7 +103,7 @@ class SceneStudio {
         AGAudio.play('victory');
         const next = g.level + 1;
         window.dispatchEvent(new CustomEvent('ag-round-over', { detail: {
-            mode: 'SCENES', win: true, level: `SCENES/${g.level}`, title: 'That’s a wrap!', stats: [['Shots', this.scene.shots.length], ['Seconds', this.length.toFixed(1)]],
+            mode: 'SCENES', win: true, level: `SCENES/${g.level}`, emoji: '🍿', stats: [['Shots', this.scene.shots.length], ['Seconds', this.length.toFixed(1)]],
             goals: [['Act a take', true], ['Place the camera yourself', !!d.camera], ['Use 3 shots or more', this.scene.shots.length >= 3]],
             again: ['Keep editing', () => { g.over = false; }], extra: ['Save the video', () => { g.over = false; this.exportVideo(); }],
             next: next < SceneTemplates.list.length ? () => g.loadLevel(next) : null
@@ -1068,7 +1068,9 @@ class SceneStudio {
 
     _tile(icon, name, on) {
         const b = this._el('button', 'map-tool', null, on);
-        b.append(this._el('span', '', icon), document.createTextNode(name));
+        b.append(this._el('span', '', icon));
+        b.title = name;
+        b.setAttribute('aria-label', name);
         return b;
     }
 

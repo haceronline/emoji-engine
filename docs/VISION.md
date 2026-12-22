@@ -1,4 +1,4 @@
-# ProceduralEngine — Vision
+# Emoji Engine — Vision
 
 > **A 3D world-builder for the browser, built on p5.js, that scales from a 60-second sketch to a multi-hour interactive experience — without ever leaving the editor.**
 
@@ -6,13 +6,13 @@
 
 ## What this is
 
-ProceduralEngine is a **browser-native, p5.js-rooted 3D engine** designed around five integrated studios that author *one shared scene model*:
+Emoji Engine is a **browser-native, p5.js-rooted 3D engine** designed around five integrated studios that author *one shared scene model*:
 
 | Studio | What you do | Output |
 |---|---|---|
-| **MODELS** | Build assets from primitives & procedural prefabs | A registry of reusable 3D models |
-| **MOVES**  | Author animation clips on a rigged skeleton          | Reusable motion clips |
-| **MAPS**   | Paint 2D grids that become 3D worlds with collision  | Playable level data |
+| **MODEL** | Build assets from primitives & procedural prefabs | A registry of reusable 3D models |
+| **MOVE**  | Author animation clips on a rigged skeleton          | Reusable motion clips |
+| **MAP**   | Paint 2D grids that become 3D worlds with collision  | Playable level data |
 | **ME**     | Tune procedural variation (DNA) & global style       | Per-asset variant ranges |
 | **PLAY**   | Run the experience in WALKER or DRIFT context        | The actual game loop |
 
@@ -28,7 +28,7 @@ Most 3D web engines force a choice:
 - **Sketch tools** (p5.js, Processing) — instant creativity but you build the whole stack each time.
 - **Game makers** (Unity Web, Godot) — full-featured but you leave the browser, the workflow, the language.
 
-ProceduralEngine occupies the gap: **the creative-coding ergonomics of p5.js, the structure of a real engine, the immediacy of a notebook**. You can:
+Emoji Engine occupies the gap: **the creative-coding ergonomics of p5.js, the structure of a real engine, the immediacy of a notebook**. You can:
 
 - Open `index.html` and walk around in 10 seconds
 - Build a tree from primitives in the inspector in 2 minutes
@@ -84,7 +84,7 @@ A first-time visitor can:
 
 - Land on the public demo URL → understand what this is in 10 seconds
 - Walk through the urban map with the keyboard in 30 seconds
-- Open MODELS, drag a primitive, see it in PLAY immediately in 2 minutes
+- Open MODEL, drag a primitive, see it in PLAY immediately in 2 minutes
 - Read VISION.md + ARCHITECTURE.md and feel oriented in 10 minutes
 - Read ONE module's source and want to contribute
 

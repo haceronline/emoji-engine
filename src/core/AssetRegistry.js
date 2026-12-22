@@ -1,5 +1,5 @@
 // src/core/AssetRegistry.js
-// Shared asset catalog used by MODELS and MAPS.
+// Shared asset catalog used by MODEL and MAP.
 
 (function () {
     const KEY = 'asset_registry';
@@ -96,7 +96,7 @@
         },
 
         // Bring the ready-made models up to date once per library version, so
-        // PLAY and MAPS have them all before MODELS is ever opened. Models the
+        // PLAY and MAP have them all before MODEL is ever opened. Models the
         // user has edited are left alone, and ones they delete stay deleted.
         ensureDefaults() {
             if (typeof PrefabLibrary === 'undefined' || !PrefabLibrary.buildDefaultAssets) return;

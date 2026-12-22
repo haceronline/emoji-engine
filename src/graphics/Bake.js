@@ -91,7 +91,7 @@ const AGBake = (function () {
             return this;
         }
 
-        /** A model from MODELS (its own position is ignored). */
+        /** A model from MODEL (its own position is ignored). */
         model(object, matrix = null, shade = 1, paint = null) {
             const walk = (o, m, root) => {
                 if (o.visible === false) return;

@@ -1,17 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-page="map">
 
 <head>
+    <base href="../">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Models — ProceduralEngine</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9v14l-13 7L3 23V9z' fill='%235b7cfa'/%3E%3Cpath d='M16 16 29 9v14l-13 7z' fill='%233a55c4'/%3E%3Cpath d='M16 16 3 9l13-7 13 7z' fill='%239db1ff'/%3E%3C/svg%3E">
-    <link rel="prefetch" href="index.html">
-    <link rel="prefetch" href="scene_studio.html">
-    <link rel="prefetch" href="map_studio.html">
-    <link rel="prefetch" href="animation_studio.html">
-    <link rel="prefetch" href="customization.html">
+    <title>Map — Emoji Engine</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1.5 29.5 9v14L16 30.5 2.5 23V9z' fill='%23ffc93c'/%3E%3Cpath d='M16 1.5 29.5 9 16 16.5 2.5 9z' fill='%23ffe28a'/%3E%3Cpath d='M29.5 9v14L16 30.5v-14z' fill='%23f0a92b'/%3E%3Cpath d='M6.2 15.2v3.2M11.6 18.2v3.2' stroke='%233b2a12' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M5.8 21.3q3 5 6.4 3.6' stroke='%233b2a12' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="prefetch" href="./">
+    <link rel="prefetch" href="scenes/">
+    <link rel="prefetch" href="model/">
+    <link rel="prefetch" href="move/">
+    <link rel="prefetch" href="me/">
     <link rel="stylesheet" href="src/studio/ui/studio.css">
 
     <style>
@@ -26,10 +27,12 @@
     <script src="src/core/I18n.js"></script>
     <script src="src/core/DataModel.js"></script>
     <script src="src/core/Contracts.js"></script>
+    <script src="src/core/MapContracts.js"></script>
     <script src="src/core/MapService.js"></script>
     <script src="src/core/MapZones.js"></script>
     <script src="src/core/MapPresets.js"></script>
     <script src="src/core/MyMaps.js"></script>
+    <script src="src/core/EmojiMapSpec.js"></script>
     <script src="src/core/AssetRegistry.js"></script>
     <script src="src/core/Config.js"></script>
     <script src="src/core/InputManager.js"></script>
@@ -52,26 +55,21 @@
     <script src="src/graphics/Terrain.js"></script>
     <script src="src/graphics/Backdrop.js"></script>
     <script src="src/graphics/Place.js"></script>
-    <script src="src/games/urban_explorer/NPC.js"></script>
-    <script src="src/studio/GridAuthoringCatalog.js"></script>
-    <script src="src/studio/GridTilePropFactory.js"></script>
     <script src="src/graphics/SceneRenderer.js"></script>
     <script src="src/core/Environment.js"></script>
 
-    <!-- Physics & Logic (Needed for Game loop even if not fully used yet) -->
-    <!-- Physics & Logic (Needed for Game loop even if not fully used yet) -->
+    <!-- Physics & Logic -->
     <script src="src/physics/PhysicsEngine.js"></script>
     <script src="src/games/urban_explorer/Character.js"></script> <!-- Updated Path -->
-    <!-- Include WalkerGame as it is likely what the Modeller expects (characters, environment) -->
+
+    <script src="src/games/urban_explorer/NPC.js"></script>
     <script src="src/games/urban_explorer/StreetLife.js"></script>
-    <script src="src/games/urban_explorer/WalkerGame.js"></script>
+    <script src="src/games/urban_explorer/WalkerGame.js"></script> <!-- Include WalkerGame -->
     <script src="src/games/neon_drift/Car.js"></script>
     <script src="src/games/neon_drift/DriftGame.js"></script>
     <script src="src/tools/StudioGame.js"></script>
-    <!-- We might need Animation/IK scripts if Game.js initializes character automatically. 
-         Checking Game.js would be prudent, but for now including them to be safe/consistent with animation_studio.html 
-         Optimisation: We can remove these later if Modelling Module doesn't use Character at all.
-    -->
+
+    <!-- Animation (Required if Game.js instantiates Character) -->
     <script src="src/animation/InverseKinematics.js"></script>
     <script src="src/animation/AnimationController.js"></script>
     <script src="src/animation/clips/AnimationClip.js"></script>
@@ -85,19 +83,16 @@
     <script src="src/animation/clips/PickupClip.js"></script>
     <script src="src/animation/clips/DanceClip.js"></script>
 
-
-    <!-- Tools -->
-    <script src="src/tools/Raycaster.js"></script>
-    <script src="src/tools/Gizmo.js"></script>
-    <!-- Keeping Raycaster class avail just in case, though handled via UI now -->
-
-    <!-- Modelling Specifics -->
+    <!-- Map Studio Specifics -->
     <script src="src/studio/PrefabLibrary.js"></script>
     <script src="src/studio/Modeller.js"></script>
-    <script src="src/studio/ui/InspectorHelpers.js"></script>
-    <script src="src/studio/ui/AssetManager.js"></script>
-    <script src="src/studio/ui/ModellerOverlay.js"></script>
-    <script src="src/tools/ModellingStudio.js"></script>
+    <script src="src/studio/GridTilePropFactory.js"></script>
+    <script src="src/studio/GridMigration.js"></script>
+    <script src="src/studio/GridAuthoringCatalog.js"></script>
+    <script src="src/studio/GridEditor.js"></script>
+    <script src="src/studio/MapPresetsPanel.js"></script>
+    <script src="src/studio/MapEditor.js"></script>
+    <script src="src/tools/MapStudio.js"></script>
 
 </head>
 

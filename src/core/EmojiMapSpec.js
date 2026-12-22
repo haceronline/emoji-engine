@@ -1,6 +1,6 @@
 // src/core/EmojiMapSpec.js
 // GameSpec v1 — LLM-facing map authoring: an emoji grid compiles into the
-// same preset shape MapPresetsPanel (MAPS) and MapSelector (PLAY) already
+// same preset shape MapPresetsPanel (MAP) and MapSelector (PLAY) already
 // consume, so a spec written by another LLM becomes a playable 3D map with
 // zero extra plumbing.
 //
@@ -230,7 +230,7 @@
 
     // ── One-shot apply ───────────────────────────────────────────────────
     // Compiles a spec text and loads it into whichever surface is present:
-    // MAPS studio grid (editable) or PLAY (playable). Returns a report.
+    // MAP studio grid (editable) or PLAY (playable). Returns a report.
     function apply(text) {
         const spec = parse(text);
         const { preset, errors, warnings } = compile(spec);
@@ -247,7 +247,7 @@
             }
         }
         if (!surface) {
-            return { ok: false, errors: ['Ninguna superficie activa (abre PLAY o MAPS).'], warnings, preset };
+            return { ok: false, errors: ['Ninguna superficie activa (abre PLAY o MAP).'], warnings, preset };
         }
         return { ok: true, surface, cells: preset.cells.length, warnings, preset };
     }

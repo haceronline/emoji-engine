@@ -18,7 +18,7 @@ function mime(file) {
 function createServer() {
   return http.createServer((req, res) => {
     const reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
-    const clean = reqPath === '/' ? '/index.html' : reqPath;
+    const clean = reqPath.endsWith('/') ? reqPath + 'index.html' : reqPath;
     const filePath = path.normalize(path.join(root, clean));
     if (!filePath.startsWith(root)) {
       res.writeHead(403);
@@ -101,7 +101,7 @@ async function main() {
   const results = [];
 
   results.push(
-    await runPage(context, 'play', `${base}/index.html`, [
+    await runPage(context, 'play', `${base}/`, [
       async (page) => ({
         name: 'app-init',
         ok: await page.evaluate(() => !!window.app && !!window.game)
@@ -115,7 +115,7 @@ async function main() {
       // panels" design this check used to assert.
       async (page) => ({
         name: 'play-shell-panels',
-        ok: await page.evaluate(() => !!document.getElementById('play-left-panel') && !!document.getElementById('play-right-panel'))
+        ok: await page.evaluate(() => !!document.getElementById('game-rail') && !!document.getElementById('play-drawer'))
       }),
       async (page) => ({
         name: 'mode-isolated-map-storage',
@@ -398,7 +398,7 @@ async function main() {
   );
 
   results.push(
-    await runPage(context, 'models', `${base}/modelling_studio.html`, [
+    await runPage(context, 'models', `${base}/model/`, [
       async (page) => ({
         name: 'modeller-init',
         ok: await page.evaluate(() => !!window.modeller && !!window.game)
@@ -445,7 +445,7 @@ async function main() {
   );
 
   results.push(
-    await runPage(context, 'moves', `${base}/animation_studio.html`, [
+    await runPage(context, 'moves', `${base}/move/`, [
       async (page) => ({
         name: 'studio-init',
         ok: await page.evaluate(() => !!window.studio && !!window.game)
@@ -498,7 +498,7 @@ async function main() {
   );
 
   results.push(
-    await runPage(context, 'scenes', `${base}/scene_studio.html`, [
+    await runPage(context, 'scenes', `${base}/scenes/`, [
       async (page) => ({
         name: 'scene-init',
         ok: await page.evaluate(() => sceneStudio.scene.people.length > 0 && sceneStudio.scene.shots.length > 0)
@@ -540,7 +540,7 @@ async function main() {
   );
 
   results.push(
-    await runPage(context, 'maps', `${base}/map_studio.html`, [
+    await runPage(context, 'maps', `${base}/map/`, [
       async (page) => ({
         name: 'map-init',
         ok: await page.evaluate(() => !!window.mapEditor && !!window.gridEditor && !!window.game)

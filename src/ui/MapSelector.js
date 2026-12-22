@@ -3,14 +3,14 @@
 //
 // Lists MapPresets for the active mode in the PLAY left panel. Clicking a
 // preset converts its grid cells into 3D prop instances (via the pure
-// GridTilePropFactory — the same transform the MAPS studio uses) and loads
+// GridTilePropFactory — the same transform the MAP studio uses) and loads
 // them into the live game, then resets objectives and the player to spawn.
 //
 // Completed maps (tracked by AGProgress) show a ✓. On first run for a mode
 // with an empty map, the first preset is auto-applied so PLAY is never empty.
 //
 // Degrades gracefully: decorative assets that aren't in AssetRegistry (e.g.
-// when MODELS hasn't been visited) are dropped, but the playable structure
+// when MODEL hasn't been visited) are dropped, but the playable structure
 // (walls, floor, spawn, objective) always loads.
 
 class MapSelector {
@@ -30,11 +30,6 @@ class MapSelector {
         this.render();
     }
 
-    // Real active mode — NOT a WALKER/DRIFT binary. Modes without prebuilt
-    // presets (PLATFORM/STEALTH/RUNNER/GOLF/PUZZLE/ARENA) correctly fall
-    // through to the "No prebuilt maps" empty state below instead of showing
-    // WALKER's maps, which — if clicked — would inject WALKER geometry into
-    // that game's environment (wrong spawn, wrong bounds, reset state).
     _mode() {
         if (typeof PlayPanels !== 'undefined') return PlayPanels.mode();
         return (typeof CONFIG !== 'undefined' && CONFIG.gameMode) ? CONFIG.gameMode : 'WALKER';
@@ -45,33 +40,20 @@ class MapSelector {
         const style = document.createElement('style');
         style.id = 'map-selector-css';
         style.textContent = `
-            #ag-map-selector .ms-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; margin: 0 -4px 2px; border-radius: 10px; cursor: pointer; }
-            #ag-map-selector .ms-item:hover { background: var(--c-surface-2); }
-            #ag-map-selector .ms-item.active { background: #ffffff1f; }
-            #ag-map-selector .ms-emoji { font-size: 20px; }
-            #ag-map-selector .ms-body { flex: 1; min-width: 0; }
-            #ag-map-selector .ms-name { font-size: 13px; font-weight: 500; }
-            #ag-map-selector .ms-desc { margin-top: 1px; font-size: 12px; line-height: 1.4; color: var(--c-text-dim); }
-            #ag-map-selector .ms-stars { flex: none; font-size: 13px; letter-spacing: 1px; color: #ffffff2e; }
-            #ag-map-selector .ms-stars b { font-weight: 400; color: #ffd24a; }
-            #ag-map-selector .ms-num { width: 24px; text-align: center; font-weight: 600; color: var(--c-text-dim); }
-            #ag-map-selector .ms-empty { font-size: 13px; color: var(--c-text-dim); }
+            #play-drawer { display: none; grid-template-columns: repeat(4, 76px); gap: 6px; }
+            body.play-panels-open #play-drawer { display: grid; }
+            .ms-item { display: grid; justify-items: center; gap: 6px; padding: 12px 0 8px; border: 2px solid transparent; border-radius: 16px; background: var(--c-surface-2); cursor: pointer; }
+            .ms-item:hover { background: var(--c-hover); }
+            .ms-item.active { border-color: #fff; }
+            .ms-emoji { font-size: 30px; line-height: 1.1; }
+            .ms-stars { font-size: 13px; letter-spacing: 1px; color: #ffffff2e; }
+            .ms-stars b { font-weight: 400; color: #ffd24a; }
+            @media (max-width: 760px) { #play-drawer { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); } }
         `;
         document.head.appendChild(style);
     }
 
-    _mount() {
-        const left = document.getElementById('play-left-panel');
-        if (!left) return; // PlayPanels not ready yet — retry shortly
-        if (document.getElementById('ag-map-selector')) {
-            this.host = document.getElementById('ag-map-selector');
-            return;
-        }
-        const host = document.createElement('div');
-        host.id = 'ag-map-selector';
-        left.appendChild(host);
-        this.host = host;
-    }
+    _mount() { this.host = document.getElementById('play-drawer'); }
 
     // ── Cell → prop conversion (mirrors GridEditor.syncToGame, no DOM) ───────
     _assetsMap() {
@@ -130,23 +112,22 @@ class MapSelector {
         const g = window.game, levels = g && g.levels && g.levels();
         if (levels) {
             levels.forEach((level, i) => this._row({
-                icon: level.emoji ? `<span class="ms-emoji">${level.emoji}</span>` : `<span class="ms-num">${i + 1}</span>`,
-                name: level.name || `Level ${i + 1}`, note: level.note, active: i === g.level, record: `${g.id}/${i}`, stars: g.id !== 'SCENES'
+                emoji: level.emoji || i + 1, name: level.name || `Level ${i + 1}`, active: i === g.level, record: `${g.id}/${i}`, stars: g.id !== 'SCENES'
             }, () => g.loadLevel(i)));
             return;
         }
         presets.concat(MyMaps.list(mode).map(MyMaps.asPreset)).forEach((preset) => this._row({
-            icon: `<span class="ms-emoji">${preset.emoji || '🗺️'}</span>`, name: preset.name, note: preset.description,
+            emoji: preset.emoji || '🗺️', name: preset.name,
             active: preset.id === activeId, record: `${mode}/${preset.id}`, stars: true
         }, () => this.applyPreset(preset)));
     }
 
-    _row({ icon, name, note, active, record, stars }, onclick) {
-        const { stars: got, best } = AGProgress.record(record);
-        const row = document.createElement('div');
+    _row({ emoji, name, active, record, stars }, onclick) {
+        const { stars: got } = AGProgress.record(record), row = document.createElement('button');
         row.className = 'ms-item' + (active ? ' active' : '');
-        row.innerHTML = `${icon}<div class="ms-body"><div class="ms-name">${name}</div>${note ? `<div class="ms-desc">${note}</div>` : ''}</div>
-            ${stars ? `<span class="ms-stars">${[0, 1, 2].map((i) => (got >> i & 1 ? '<b>★</b>' : '★')).join('')}</span>` : ''}`;
+        row.title = name;
+        row.setAttribute('aria-label', name);
+        row.innerHTML = `<span class="ms-emoji">${emoji}</span>${stars ? `<span class="ms-stars" aria-hidden="true">${[0, 1, 2].map((i) => (got >> i & 1 ? '<b>★</b>' : '★')).join('')}</span>` : ''}`;
         row.onclick = onclick;
         this.host.appendChild(row);
     }
@@ -168,7 +149,6 @@ class MapSelector {
 
     dispose() {
         window.removeEventListener('antigravity-game-change', this._onModeChange);
-        if (this.host && this.host.parentNode) this.host.parentNode.removeChild(this.host);
     }
 }
 
@@ -176,11 +156,10 @@ if (typeof window !== 'undefined') {
     window.MapSelector = MapSelector;
 
     window.addEventListener('load', () => {
-        const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        if (!/_studio$|\/customization$/.test(p) || p.endsWith('/scene_studio')) {
-            // Defer slightly so App (window.game) and PlayPanels (#play-left-panel) exist.
+        if (/^(play|scenes)$/.test(document.documentElement.dataset.page)) {
+            // Defer slightly so App (window.game) and PlayPanels (#play-drawer) exist.
             const tryInit = (tries) => {
-                if (window.game && document.getElementById('play-left-panel')) {
+                if (window.game && document.getElementById('play-drawer')) {
                     if (!window.__mapSelector) window.__mapSelector = new MapSelector();
                 } else if (tries > 0) {
                     setTimeout(() => tryInit(tries - 1), 120);

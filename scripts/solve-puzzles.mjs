@@ -7,7 +7,7 @@ const file = new URL('../src/games/puzzle/PuzzleGame.js', import.meta.url);
 const source = fs.readFileSync(file, 'utf8');
 const levels = vm.runInNewContext(source.match(/const PUZZLE_LEVELS = (\[[\s\S]*?\n\]);/)[1]);
 
-export function solve(rows) {
+export function solve(rows, ice) {
     const W = Math.max(...rows.map((r) => r.length)), walls = new Set(), marks = new Set(), boxes = [];
     let me = 0;
     rows.forEach((row, y) => [...row].forEach((c, x) => {
@@ -29,7 +29,9 @@ export function solve(rows) {
             if (box >= 0) {
                 if (walls.has(to + step) || now.includes(to + step)) continue;
                 next = now.slice();
-                next[box] = to + step;
+                let end = to + step;
+                while (ice && !walls.has(end + step) && !now.includes(end + step)) end += step;
+                next[box] = end;
                 next.sort((a, b) => a - b);
             }
             const key = `${to}|${next}`;
@@ -42,8 +44,8 @@ export function solve(rows) {
 }
 
 let bad = 0;
-for (const { name, best, map } of levels) {
-    const moves = solve(map), ok = moves === best;
+for (const { name, best, map, world } of levels) {
+    const moves = solve(map, world === 'ice'), ok = moves === best;
     if (!ok) bad++;
     console.log(`${ok ? '✓' : '✗'} ${name}: ${moves} moves${ok ? '' : ` (says ${best})`}`);
 }

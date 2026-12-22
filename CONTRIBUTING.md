@@ -1,4 +1,4 @@
-# Contributing to ProceduralEngine
+# Contributing to Emoji Engine
 
 Thanks for being here. This document gets you from clone to merged PR.
 
@@ -34,7 +34,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full map. The 30-seco
 - `docs/` — vision, architecture, release playbook
 - `dashboard/` — strategic state and initiative tracker
 
-Five HTML files (`index.html`, `modelling_studio.html`, `animation_studio.html`, `map_studio.html`, `customization.html`) are the entry points. Each loads scripts in order and boots its surface.
+Five HTML files (`index.html`, `model/`, `move/`, `map/`, `me/`) are the entry points. Each loads scripts in order and boots its surface.
 
 ---
 

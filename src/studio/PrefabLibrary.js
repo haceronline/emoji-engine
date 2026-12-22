@@ -258,8 +258,8 @@ const PrefabLibrary = (() => {
 
         /**
          * Build a standalone AssetDefinition for a prefab type WITHOUT a
-         * Modeller — used to seed AssetRegistry so PLAY/MAPS always have the
-         * full prefab catalog even before the MODELS studio is opened.
+         * Modeller — used to seed AssetRegistry so PLAY/MAP always have the
+         * full prefab catalog even before the MODEL studio is opened.
          * @param {string} type
          * @returns {object|null} { id, name, emoji, tags, model }
          */

@@ -25,15 +25,18 @@ class NavBar {
             }
             #nav-logo svg { width: 22px; height: 22px; flex: none; }
             #nav-links {
-                display: flex; gap: 2px; padding: 3px; border-radius: 99px;
+                position: relative; display: flex; gap: 2px; padding: 3px; border-radius: 99px;
                 background: var(--c-surface); border: 1px solid var(--c-border);
             }
+            #nav-pill { position: absolute; left: 0; top: 3px; bottom: 3px; border-radius: 99px; background: #ffffff2b; }
+            #nav-pill.go { transition: transform .3s cubic-bezier(.3,.8,.3,1), width .3s cubic-bezier(.3,.8,.3,1); }
             .nav-link {
+                position: relative; transition: color .2s;
                 display: flex; align-items: center; min-height: 32px; padding: 0 16px; border-radius: 99px;
                 font-size: 13px; font-weight: 500; color: var(--c-text-dim); text-decoration: none; white-space: nowrap;
             }
             .nav-link:hover { color: var(--c-text); }
-            .nav-link.active { background: #ffffff24; color: var(--c-text); }
+            .nav-link.active { color: var(--c-text); }
             #nav-actions { justify-self: end; display: flex; align-items: center; gap: 4px; }
             #nav-actions .ag-lang { margin-left: 6px; }
             .nav-icon-btn {
@@ -57,12 +60,7 @@ class NavBar {
         let existing = document.getElementById('engine-navbar');
         if (existing) existing.remove();
 
-        const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        const isModels  = p.endsWith('/modelling_studio');
-        const isMoves   = p.endsWith('/animation_studio');
-        const isMaps    = p.endsWith('/map_studio');
-        const isMe = p.endsWith('/customization');
-        const isPlay    = !(isModels || isMoves || isMaps || isMe);      // Scenes is one of the games
+        const here = document.documentElement.dataset.page, page = here === 'scenes' ? 'play' : here;      // Scenes is one of the games
 
         const bar = document.createElement('nav');
         bar.id = 'engine-navbar';
@@ -70,27 +68,42 @@ class NavBar {
         // ── Izquierda: logo ──────────────────────────────────────────────
         const logo = document.createElement('a');
         logo.id = 'nav-logo';
-        logo.href = 'index.html#feed';
-        logo.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9v14l-13 7L3 23V9z" fill="var(--c-accent)"/><path d="M16 16 29 9v14l-13 7z" fill="#0004"/><path d="M16 16 3 9l13-7 13 7z" fill="#fff7"/></svg><span>ProceduralEngine</span>`;
-        logo.setAttribute('aria-label', 'ProceduralEngine');
+        logo.href = './#feed';
+        logo.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.5 29.5 9v14L16 30.5 2.5 23V9z" fill="#ffc93c"/><path d="M16 1.5 29.5 9 16 16.5 2.5 9z" fill="#ffe28a"/><path d="M29.5 9v14L16 30.5v-14z" fill="#f0a92b"/><path d="M6.2 15.2v3.2M11.6 18.2v3.2" stroke="#3b2a12" stroke-width="2.2" stroke-linecap="round"/><path d="M5.8 21.3q3 5 6.4 3.6" stroke="#3b2a12" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Emoji Engine</span>`;
+        logo.setAttribute('aria-label', 'Emoji Engine');
         bar.appendChild(logo);
 
         // ── Centro: módulos ────────────────────────────────────────────
         const links = document.createElement('div');
         links.id = 'nav-links';
         const pages = [
-            { label: 'PLAY',    href: 'index.html',            active: isPlay },
-            { label: 'MAPS',    href: 'map_studio.html',       active: isMaps },
-            { label: 'MODELS',  href: 'modelling_studio.html', active: isModels },
-            { label: 'MOVES',   href: 'animation_studio.html', active: isMoves },
-            { label: 'ME',      href: 'customization.html',    active: isMe }
+            ['PLAY', './', 'play'], ['MAP', 'map/', 'map'], ['MODEL', 'model/', 'model'], ['MOVE', 'move/', 'move'], ['ME', 'me/', 'me']
         ];
-        pages.forEach(({ label, href, active }) => {
+        pages.forEach(([label, href, id]) => {
             const a = document.createElement('a');
             a.textContent = label;
             a.href = href;
-            a.className = 'nav-link' + (active ? ' active' : '');
+            a.dataset.page = id;
+            a.className = 'nav-link' + (id === page ? ' active' : '');
+            if (id === page) a.setAttribute('aria-current', 'page');
             links.appendChild(a);
+        });
+        // The highlight is one thing that slides under the names. It leaves with the
+        // click, so by the time the next page opens it is already in its place.
+        const pill = document.createElement('i');
+        pill.id = 'nav-pill';
+        links.prepend(pill);
+        const put = (a) => { pill.style.transform = `translateX(${a.offsetLeft}px)`; pill.style.width = `${a.offsetWidth}px`; };
+        const rest = () => { const a = links.querySelector('.active'); if (a) put(a); };
+        new ResizeObserver(rest).observe(links);
+        window.addEventListener('pageshow', rest);
+        window.addEventListener('ag-leaving', (e) => {
+            const to = [...links.querySelectorAll('a')].find((a) => a.dataset.page === e.detail.page);
+            if (!to) return;
+            links.querySelector('.active').classList.remove('active');
+            to.classList.add('active');
+            pill.classList.add('go');
+            put(to);
         });
         bar.appendChild(links);
 
@@ -100,7 +113,8 @@ class NavBar {
 
         // What this is, roadmap and license
         if (typeof InfoPanel !== 'undefined') {
-            const info = this._iconBtn('Info', 'Info');
+            const info = this._iconBtn('💡', 'About this project');
+            info.classList.add('nav-glyph');
             info.onclick = () => {
                 if (!window.__infoPanel) window.__infoPanel = new InfoPanel();
                 window.__infoPanel.open();
@@ -121,8 +135,8 @@ class NavBar {
 
         // Settings
         if (typeof SettingsPanel !== 'undefined') {
-            const gear = this._iconBtn('⚙', 'Settings');
-        gear.classList.add('nav-glyph');
+            const gear = this._iconBtn('⚙️', 'Settings');
+            gear.classList.add('nav-glyph');
             gear.onclick = () => {
                 if (!window.__settingsPanel) window.__settingsPanel = new SettingsPanel();
                 window.__settingsPanel.toggle();
@@ -142,6 +156,7 @@ class NavBar {
         btn.className = 'nav-icon-btn';
         btn.textContent = glyph;
         btn.title = title;
+        btn.setAttribute('aria-label', title);
         return btn;
     }
 }

@@ -1,5 +1,5 @@
 // src/studio/MapPresetsPanel.js
-// Self-contained preset-map chooser widget for the MAPS studio.
+// Self-contained preset-map chooser widget for the MAP studio.
 // Listens for context changes and rebuilds automatically.
 
 class MapPresetsPanel {

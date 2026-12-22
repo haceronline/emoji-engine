@@ -356,7 +356,7 @@ class CharacterRenderer {
     // Compute the procedural arm pose for a given gameplay state, as the rig
     // rotation channels: { z: abduction, x: pitch, bend, zbend }. This is the
     // single source of truth for state-driven arms — used by displayArm's
-    // fallback AND by the MOVES "bake procedural → keyframe" feature so a baked
+    // fallback AND by the MOVE "bake procedural → keyframe" feature so a baked
     // clip reproduces the arms exactly.
     stateArm(side, time, state) {
         const isLeft = (side === 'Left' || side === 'left');
@@ -466,7 +466,7 @@ class CharacterRenderer {
             finalZBend = !!armData.zbend;
         } else {
             // ── State-driven (legacy). Single source of truth shared with the
-            //    MOVES "bake procedural → keyframe" feature. ────────────────
+            //    MOVE "bake procedural → keyframe" feature. ────────────────
             const sa = this.stateArm(side, time, state);
             finalZ = sa.z;
             finalPitch = sa.x;

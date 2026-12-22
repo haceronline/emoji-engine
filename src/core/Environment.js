@@ -612,7 +612,7 @@ class Environment {
         // Draw collectibles (spinning gems) — skip already-collected ones.
         const gemSpin = (typeof frameCount !== 'undefined' ? frameCount : 0);
         for (let gem of (this._collectibles || [])) {
-            if (gem.metadata && gem.metadata.collected) continue;
+            if (this.hideGems || (gem.metadata && gem.metadata.collected)) continue;
             const pos = gem.pos || { x: 0, y: 0, z: 0 };
             const bob = Math.sin(gemSpin * 0.06 + (pos.x + pos.z) * 0.01) * 10;
             push();

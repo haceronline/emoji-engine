@@ -7,7 +7,8 @@
 const AGSeam = (function () {
     'use strict';
 
-    const KEY = 'ag_seam', FRESH = 20000;
+    const KEY = 'ag_seam', FRESH = 20000, page = document.documentElement.dataset.page || 'play';
+    const bare = (p) => p === 'model' || p === 'move' || p === 'me';       // these have a grid instead of a world
     const still = () => typeof CONFIG !== 'undefined' && CONFIG.settings && CONFIG.settings.reduceMotion;
     let was = null, camera = null, extra = null, tween = null, cover = null;
     try { was = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { was = null; }
@@ -33,7 +34,7 @@ const AGSeam = (function () {
     }
 
     function leave() {
-        const canvas = document.querySelector('canvas.p5Canvas'), now = { at: Date.now(), spot: was && was.spot, round: was && was.round };
+        const canvas = document.querySelector('canvas.p5Canvas'), now = { at: Date.now(), page, spot: was && was.spot, round: was && was.round };
         try {
             if (canvas) {
                 const k = Math.min(1, 1100 / canvas.width), c = document.createElement('canvas');
@@ -50,7 +51,7 @@ const AGSeam = (function () {
     window.addEventListener('pagehide', leave);
 
     // ── Controls: the ones of this panel slide away, the next ones slide in ──
-    const PARTS = ['.ag-shell-panel', '#studio-topbar', '#studio-timeline', '#studio-sidebar-left', '#studio-inspector', '#map-grid-editor', '#me-panel', '#me-moves', '#sc-strip', '#sc-emotes', '#ag-sheets', '#gs-top', '#gs-gems', '#gs-intro', '#play-panels-toggle', '#mobile-controls > *', '.fd-card', '.fd-rail', '.fd-next'].join(',');
+    const PARTS = ['.ag-shell-panel', '#studio-topbar', '#studio-timeline', '#studio-sidebar-left', '#studio-inspector', '#map-grid-editor', '#me-panel', '#me-moves', '#sc-strip', '#sc-emotes', '#ag-sheets', '#gs-top', '#gs-gems', '#gs-intro', '#game-rail', '#mobile-controls > *', '.fd-card', '.fd-rail', '.fd-next'].join(',');
     let going = false;
 
     /** What is on screen, and the nearest edge of each: [element, 'x y']. */
@@ -72,8 +73,10 @@ const AGSeam = (function () {
         if (going) return;
         if (still()) { location.href = href; return; }
         going = true;
-        const away = slide(false);
-        setTimeout(() => { location.href = href; }, 175);
+        const away = slide(false), to = new URL(href, document.baseURI);
+        if (location.protocol === 'file:' && to.pathname.endsWith('/')) to.pathname += 'index.html';
+        window.dispatchEvent(new CustomEvent('ag-leaving', { detail: { page: (/\/(map|model|move|me)\/(index\.html)?$/.exec(to.pathname) || [0, 'play'])[1] } }));
+        setTimeout(() => { location.href = to.href; }, 260);
         // Back through the history, or a page that did not open: everything returns.
         const back = () => { going = false; away.forEach((a) => a.cancel()); };
         window.addEventListener('pageshow', (e) => { if (e.persisted) back(); }, { once: true });
@@ -81,7 +84,7 @@ const AGSeam = (function () {
     }
     document.addEventListener('click', (e) => {
         const a = e.target.closest && e.target.closest('a[href]');
-        if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || !/\.html$/.test(a.pathname)) return;
+        if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || !/(\/|\.html)$/.test(a.pathname)) return;
         e.preventDefault();
         if (a.pathname !== location.pathname || a.hash !== location.hash) go(a.href);
     });
@@ -101,8 +104,22 @@ const AGSeam = (function () {
     const near = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return b + d; };
     ['wheel', 'pointerdown', 'keydown'].forEach((n) => window.addEventListener(n, (e) => { if (n === 'keydown' || (e.target && e.target.tagName === 'CANVAS')) tween = null; }, { passive: true }));
 
+    // ── The world dissolves into the grid, or grows out of it ───────────────
+    const melts = fresh && !still() && was.page && bare(was.page) !== bare(page);
+    let melting = melts ? 0 : 1;
+
     return {
         go,
+        page,
+        /** This panel happens on a grid, with no world around. */
+        bare: bare(page),
+        /** How much of the world is gone right now, 0 to 1. */
+        get gone() {
+            const k = melting < 1 ? melting * melting * (3 - 2 * melting) : 1;
+            return bare(page) ? k : 1 - k;
+        },
+        /** Once per frame. */
+        melt() { if (melting < 1 && typeof frameCount === 'number' && frameCount > 4) melting = Math.min(1, melting + Math.min(0.05, (deltaTime || 16) / 1000) / 1.5); },
         /** What the previous page left: { spot, camera, round }, or null when it is old. */
         last: () => (fresh ? was : null),
         /** Where the player stood the last time PLAY was open in this tab. */

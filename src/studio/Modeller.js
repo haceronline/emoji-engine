@@ -486,7 +486,7 @@ class Modeller {
     }
 
     // Collapse every top-level model group except `keepId`, which stays open.
-    // Gives the MODELS scene tree an accordion feel so only one model's parts
+    // Gives the MODEL scene tree an accordion feel so only one model's parts
     // are visible at a time instead of the whole list expanded at once.
     _collapseTopLevel(keepId = null) {
         let kept = false;

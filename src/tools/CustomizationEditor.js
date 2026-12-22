@@ -3,13 +3,18 @@
 // and a button that takes you into the game as you are. Everything is applied and
 // saved as you touch it.
 
-const ME_EMOJIS = ['😎', '😃', '🤖', '👻', '👽', '🤠', '💀', '🐱', '🐵', '🦊', '🐸', '🐼', '🔥', '⭐', '🌚', '🎃'];
+const ME_EMOJIS = ['😀', '😎', '🥳', '🤖', '👻', '👽', '🤠', '💀', '🐱', '🐵', '🦊', '🐸', '🐼', '🔥', '⭐', '🌚', '🎃'];
 const ME_MOVES = [
     ['IDLE', 'Idle'], ['WALK', 'Walk'], ['RUN', 'Run'], ['JUMP', 'Jump'],
     ['WAVE', 'Wave'], ['DANCE', 'Dance'], ['CELEBRATE', 'Celebrate']
 ];
 // Moves only the mannequin has
 const ME_OWN_MOVES = ['phone', 'talk', 'listen', 'look', 'point', 'crouch', 'sit', 'slide'];
+// What each move looks like in one emoji; your own ones go by their name
+const ME_ICONS = {
+    IDLE: '🧍', WALK: '🚶', RUN: '🏃', JUMP: '🦘', WAVE: '👋', DANCE: '🕺', CELEBRATE: '🎉',
+    'm:phone': '📱', 'm:talk': '💬', 'm:listen': '👂', 'm:look': '👀', 'm:point': '👉', 'm:crouch': '🧎', 'm:sit': '🪑', 'm:slide': '🛝'
+};
 const ME_ACCENTS = ['#5b7cfa', '#8b5cf6', '#e0529c', '#f0692e', '#12a37a'];
 
 class CustomizationEditor {
@@ -124,7 +129,7 @@ class CustomizationEditor {
         if (this.isCar) CONFIG.gameMode = 'DRIFT';
         else if (CONFIG.gameMode === 'DRIFT') CONFIG.gameMode = 'WALKER';
         CONFIG.save();
-        AGSeam.go('index.html');
+        AGSeam.go('./');
     }
 
     // ── Panel ───────────────────────────────────────────────────────────────
@@ -135,9 +140,9 @@ class CustomizationEditor {
         panel.innerHTML = `
             <div id="me-scroll"></div>
             <div id="me-foot">
-                <button class="std-btn std-btn-quiet" data-do="reset">Reset</button>
-                <button class="std-btn" data-do="randomize">Surprise me</button>
-                <button class="std-btn std-btn-primary" data-do="play">Play as me</button>
+                <button class="std-btn std-btn-quiet" data-do="reset" title="Reset" aria-label="Reset">🔄</button>
+                <button class="std-btn" data-do="randomize" title="Surprise me" aria-label="Surprise me">🎲</button>
+                <button class="std-btn std-btn-primary" data-do="play" title="Play as me" aria-label="Play as me">▶</button>
             </div>`;
         panel.addEventListener('click', (e) => {
             const b = e.target.closest('button[data-do]');
@@ -185,12 +190,12 @@ class CustomizationEditor {
         const c = CONFIG.colors, face = CONFIG.face;
         const theme = Object.keys(CONFIG.themes).find((n) => ['body', 'limb', 'head', 'shoes'].every((k) => CONFIG.themes[n][k] === c[k]));
         const seg = (method, options, current) => `<div class="ag-seg">${options.map(([id, label]) =>
-            `<button data-do="${method}" data-arg="${id}" aria-pressed="${id === current}">${label}</button>`).join('')}</div>`;
-        const slider = (label, set, key, min, max) => `<label class="me-row"><span>${label}</span>
+            `<button data-do="${method}" data-arg="${id}" title="${label[1]}" aria-label="${label[1]}" aria-pressed="${id === current}">${label[0]}</button>`).join('')}</div>`;
+        const slider = (icon, label, set, key, min, max) => `<label class="me-row" title="${label}"><span aria-label="${label}">${icon}</span>
             <input type="range" data-set="${set}" data-key="${key}" min="${min}" max="${max}" step="${(max - min) / 100}" value="${CONFIG[set][key]}"></label>`;
         const tile = (method, id, pressed, cost, art, name) => `
-            <button class="me-tile${cost ? ' locked' : ''}" data-do="${method}" data-arg="${id}" aria-pressed="${pressed}">
-                ${art}<span>${cost ? `🔒 ${cost}` : name}</span></button>`;
+            <button class="me-tile${cost ? ' locked' : ''}" data-do="${method}" data-arg="${id}" title="${name}" aria-label="${name}" aria-pressed="${pressed}">
+                ${art}${cost ? `<span>💎 ${cost}</span>` : ''}</button>`;
 
         const themes = Object.keys(CONFIG.themes).map((name) => {
             const t = CONFIG.themes[name];
@@ -201,59 +206,58 @@ class CustomizationEditor {
             `<i class="ico" style="font-style:normal">${h.icon}</i>`, h.name)).join('');
         const faces = Object.entries(AGLook.EXPRESSIONS).concat([['Emoji', { icon: '🤖', name: 'Emoji' }]]).map(([id, f]) =>
             tile('setFace', id, face.style === id, 0, `<i class="ico" style="font-style:normal">${f.icon}</i>`, f.name)).join('');
-        const swatch = (label, set, key, value) => `<label class="me-swatch"><input class="me-color" type="color" data-set="${set}" data-key="${key}" value="${value}"><span>${label}</span></label>`;
+        const swatch = (icon, label, set, key, value) => `<label class="me-swatch" title="${label}"><input class="me-color" type="color" data-set="${set}" data-key="${key}" value="${value}" aria-label="${label}"><span>${icon}</span></label>`;
         const mannequin = CONFIG.meta.skin === 'mannequin';
 
         const gems = (typeof AGProgress !== 'undefined') ? AGProgress.totalGems() : 0;
         const next = (typeof AGProgress !== 'undefined') ? AGProgress.CATALOG.find((i) => i.gemCost > gems) : null;
 
         const walkerOnly = this.isCar ? '' : `
-            <section class="me-section"><h3>Body</h3>
-                ${slider('Height', 'meta', 'height', 0, 1)}${slider('Build', 'meta', 'build', 0, 1)}
+            <section class="me-section">
+                ${slider('📏', 'Height', 'meta', 'height', 0, 1)}${slider('💪', 'Build', 'meta', 'build', 0, 1)}
             </section>
-            <section class="me-section"><h3>Face</h3>
+            <section class="me-section">
                 <div class="me-grid">${faces}</div>
                 ${face.style === 'Emoji'
                 ? `<div class="me-emojis">${ME_EMOJIS.map((e) => `<button data-do="setEmoji" data-arg="${e}" aria-pressed="${e === face.emoji}">${e}</button>`).join('')}</div>`
-                : face.style === 'none' ? '' : `<div style="margin-top:8px">${slider('Eyes', 'face', 'eyeSize', 1, 12)}${slider('Spacing', 'face', 'eyeSpacing', 5, 20)}
-                    ${slider('Height', 'face', 'eyeHeight', -12, 8)}${slider('Mouth', 'face', 'mouthWidth', 1, 26)}
-                    ${face.style === 'Geometric' ? slider('Mood', 'face', 'smile', -1, 1) : ''}
-                    <label class="me-row"><span>Ink</span><input class="me-color" type="color" data-set="ink" value="${face.eyeColor}"></label></div>`}
+                : face.style === 'none' ? '' : `<div style="margin-top:8px">${slider('👀', 'Eyes', 'face', 'eyeSize', 1, 12)}${slider('↔️', 'Spacing', 'face', 'eyeSpacing', 5, 20)}
+                    ${slider('↕️', 'Height', 'face', 'eyeHeight', -12, 8)}${slider('👄', 'Mouth', 'face', 'mouthWidth', 1, 26)}
+                    ${face.style === 'Geometric' ? slider('🙂', 'Mood', 'face', 'smile', -1, 1) : ''}
+                    <label class="me-row" title="Ink"><span aria-label="Ink">✒️</span><input class="me-color" type="color" data-set="ink" value="${face.eyeColor}"></label></div>`}
             </section>
-            <section class="me-section"><h3>Head</h3><div class="me-grid four">${hats}</div>
-                ${CONFIG.accessories.type === 'none' || CONFIG.accessories.type === 'crown' ? '' : `<div class="me-swatches two">${swatch('Main', 'hat', 'color', CONFIG.accessories.color)}
-                    ${CONFIG.accessories.type === 'hair' ? '' : swatch('Detail', 'hat', 'secondaryColor', CONFIG.accessories.secondaryColor)}</div>`}
+            <section class="me-section"><div class="me-grid four">${hats}</div>
+                ${CONFIG.accessories.type === 'none' || CONFIG.accessories.type === 'crown' ? '' : `<div class="me-swatches two">${swatch('🎨', 'Main', 'hat', 'color', CONFIG.accessories.color)}
+                    ${CONFIG.accessories.type === 'hair' ? '' : swatch('✨', 'Detail', 'hat', 'secondaryColor', CONFIG.accessories.secondaryColor)}</div>`}
             </section>
-            <section class="me-section"><h3>Signature move</h3>
-                <select class="ag-select" style="width:100%" data-set="emote" aria-label="Signature move">
-                    ${this._allMoves().slice(4).map(([id, name]) => `<option value="${id}"${id === CONFIG.settings.emote ? ' selected' : ''}>${name}</option>`).join('')}
+            <section class="me-section">
+                <select class="ag-select" style="width:100%" data-set="emote" aria-label="Signature move" title="Signature move: hold F in the game">
+                    ${this._allMoves().slice(4).map(([id, name]) => `<option value="${id}"${id === CONFIG.settings.emote ? ' selected' : ''}>${ME_ICONS[id] || '⭐'} ${AGI18n.t(name)}</option>`).join('')}
                 </select>
-                <p class="ag-panel-note" style="margin:8px 0 0">Hold F in the game. Create your own in MOVES.</p>
             </section>`;
 
         this.scroll.innerHTML = `
-            ${seg('setCharacterType', [['WALKER', 'On foot'], ['CAR', 'Driving']], CONFIG.characterType)}
-            ${this.isCar ? '' : `<section class="me-section"><h3>Skin</h3><div class="me-grid two">
-                ${tile('setSkin', 'classic', !mannequin, 0, '<i class="ico" style="font-style:normal">🤖</i>', 'Classic')}
-                ${tile('setSkin', 'mannequin', mannequin, 0, '<i class="ico" style="font-style:normal">🧍</i>', 'Mannequin')}</div></section>`}
-            <section class="me-section"><h3>Colors</h3>
+            ${seg('setCharacterType', [['WALKER', ['🧍', 'On foot']], ['CAR', ['🚗', 'Driving']]], CONFIG.characterType)}
+            ${this.isCar ? '' : `<section class="me-section"><div class="me-grid two">
+                ${tile('setSkin', 'mannequin', mannequin, 0, '<i class="ico" style="font-style:normal">🧍</i>', 'Mannequin')}
+                ${tile('setSkin', 'classic', !mannequin, 0, '<i class="ico" style="font-style:normal">🤖</i>', 'Classic')}</div></section>`}
+            <section class="me-section">
                 <div class="me-grid four">${themes}</div>
                 <div class="me-swatches${this.isCar ? ' two' : ''}">${this.isCar
-                ? swatch('Body', 'color', 'limb', c.limb) + swatch('Cabin', 'color', 'body', c.chest)
-                : swatch('Head', 'color', 'head', c.head) + swatch('Top', 'color', 'body', c.body)
-                    + swatch(mannequin ? 'Legs' : 'Limbs', 'color', 'limb', c.limb) + swatch('Shoes', 'color', 'shoes', c.shoes)}</div>
-                <div id="me-gems"><span>💎 <b>${gems}</b></span><span>${next ? `${next.gemCost - gems} more to unlock ${next.label}` : 'Everything unlocked'}</span></div>
+                ? swatch('🚗', 'Body', 'color', 'limb', c.limb) + swatch('🪟', 'Cabin', 'color', 'body', c.chest)
+                : swatch('🙂', 'Head', 'color', 'head', c.head) + swatch('👕', 'Top', 'color', 'body', c.body)
+                    + swatch('👖', mannequin ? 'Legs' : 'Limbs', 'color', 'limb', c.limb) + swatch('👟', 'Shoes', 'color', 'shoes', c.shoes)}</div>
+                <div id="me-gems"><span>💎 <b>${gems}</b></span><span>${next ? `🔒 ${next.gemCost}` : '🏆'}</span></div>
                 <div class="me-bar"><i style="width:${next ? Math.round(gems / next.gemCost * 100) : 100}%"></i></div>
             </section>
             ${walkerOnly}
-            <section class="me-section" style="padding-bottom:12px"><h3>App color</h3>
+            <section class="me-section" style="padding-bottom:12px">
                 <div class="me-grid">${ME_ACCENTS.map((hex) => `<button class="me-tile" style="min-height:44px" data-do="setAccent" data-arg="${hex}"
                     aria-label="${hex}" aria-pressed="${hex === CONFIG.settings.accentColor}"><i class="me-dot" style="background:${hex}"></i></button>`).join('')}</div>
             </section>`;
 
         this.moves.style.display = this.isCar ? 'none' : '';
         this.moves.innerHTML = this._allMoves().map(([id, name]) =>
-            `<button class="ag-pill" data-move="${id}" aria-pressed="${id === this.move}">${name}</button>`).join('');
+            `<button class="ag-pill" data-move="${id}" title="${name}" aria-label="${name}" aria-pressed="${id === this.move}">${ME_ICONS[id] || name}</button>`).join('');
     }
 
     fit() {

@@ -117,36 +117,31 @@ class SettingsPanel {
                 <div class="sp-body">
                     <div class="sp-row" data-key="showHints">
                         <div>
-                            <div class="sp-label">Control hints</div>
-                            <div class="sp-sub">Show the keys on screen</div>
+                            <div class="sp-label"><span aria-hidden="true">⌨️</span>&ensp;<span data-words>Control hints</span></div>
                         </div>
                         <div class="sw" data-sw="showHints"></div>
                     </div>
                     <div class="sp-row" data-key="showFps">
                         <div>
-                            <div class="sp-label">Frame rate</div>
-                            <div class="sp-sub">Show live performance</div>
+                            <div class="sp-label"><span aria-hidden="true">📈</span>&ensp;<span data-words>Frame rate</span></div>
                         </div>
                         <div class="sw" data-sw="showFps"></div>
                     </div>
                     <div class="sp-row" data-key="reduceMotion">
                         <div>
-                            <div class="sp-label">Reduce motion</div>
-                            <div class="sp-sub">Calmer transitions and effects</div>
+                            <div class="sp-label"><span aria-hidden="true">🐢</span>&ensp;<span data-words>Reduce motion</span></div>
                         </div>
                         <div class="sw" data-sw="reduceMotion"></div>
                     </div>
                     <div class="sp-row" data-key="muted">
                         <div>
-                            <div class="sp-label">Mute sound</div>
-                            <div class="sp-sub">Turn off all sound effects</div>
+                            <div class="sp-label"><span aria-hidden="true">🔇</span>&ensp;<span data-words>Mute sound</span></div>
                         </div>
                         <div class="sw" data-sw="muted"></div>
                     </div>
                     <div class="sp-row" id="sp-row-ratio">
                         <div>
-                            <div class="sp-label">Screen shape</div>
-                            <div class="sp-sub">Proportions of the 3D view</div>
+                            <div class="sp-label"><span aria-hidden="true">🖼️</span>&ensp;<span data-words>Screen shape</span></div>
                         </div>
                         <select id="sp-ratio-select" style="
                             background: var(--c-solid,#1c1e27); color: var(--c-text,#e2e4ed);

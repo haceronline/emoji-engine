@@ -1,6 +1,6 @@
 // src/studio/GridTilePropFactory.js
 // Turns the cells of a map into the props a world is made of. No DOM, no game
-// state: used by MAPS while you edit and by PLAY when it loads a map.
+// state: used by MAP while you edit and by PLAY when it loads a map.
 //
 // A cell covers whole plots (640 units). A ground cell may hold `sub`: things
 // placed on the 8×8 tiles of that plot (80 units each). See MapZones.js.

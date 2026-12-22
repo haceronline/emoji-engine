@@ -2,19 +2,33 @@
 // Info: what this is, where it is going, and the license. Opened from the nav.
 // The roadmap mirrors the initiatives in dashboard/app.js.
 
-const INFO_REPO = 'https://github.com/haceronline/procedural-engine';
+const INFO_REPO = 'https://github.com/haceronline/emoji-engine';
 const INFO_MODULES = [
-    ['PLAY', 'index.html', 'Where it all comes alive'],
-    ['MAPS', 'map_studio.html', 'Where it happens'],
-    ['MODELS', 'modelling_studio.html', 'What the world is made of'],
-    ['MOVES', 'animation_studio.html', 'How you move'],
-    ['ME', 'customization.html', 'Who you are']
+    ['▶️', 'PLAY', 'index.html', 'Seven games, from exploring a city to shooting your own movie. Every map and level can be played right away.'],
+    ['🗺️', 'MAP', 'map/', 'Build a world on a grid of 8 × 8 plots. Open any plot and there are 8 × 8 squares more inside.'],
+    ['🧊', 'MODEL', 'model/', 'Make anything out of simple shapes: move them, paint them, group them. It is saved to the library and ready for your maps.'],
+    ['🕺', 'MOVE', 'move/', 'Pose the skeleton, add keyframes, and your dance can be used in the games.'],
+    ['🙂', 'ME', 'me/', 'Choose a body, a face, a hat, colors and a car. That is who you are in every game.']
+];
+const INFO_STEPS = [
+    ['🔺', 'Shapes', 'Boxes, spheres, tubes, and outlines that are turned or pulled into volume'],
+    ['🌳', 'Models', 'A tree, a taxi or an emoji: from a handful to a few dozen shapes, written as a short recipe'],
+    ['🏘️', 'Plots', 'A park, a street or a harbor: a set of models placed by simple rules'],
+    ['🌍', 'Worlds', '64 plots, plus the light, the sky and a mission']
+];
+const INFO_TECH = [
+    ['🖼️', 'Drawing', 'WebGL 2 through p5.js, with our own shader for sunlight, soft shadows, fog and sky'],
+    ['⚡', 'Speed', 'Each model is baked into one mesh that stays on the graphics card, and only what the camera sees is drawn'],
+    ['🧩', 'Code', 'Plain JavaScript with no build step: open a file, change it, reload'],
+    ['💾', 'Data', 'The modules share one library. Everything you make is kept in this browser, with no account and no server'],
+    ['🎥', 'Video', 'Scenes can read the people in a video with MediaPipe. It runs on your device: the video is never uploaded'],
+    ['🌐', 'Hosting', 'A static site on GitHub Pages. It runs on computers and phones, with nothing to install']
 ];
 const INFO_ROADMAP = [
-    ['Ready', ['Nine games, one of them a movie set, and four studios', 'Your character and saved moves come with you into the game', 'Scenes from a video: people become mannequins, cuts become shots', 'English and Spanish']],
-    ['Now', ['One set of controls across every module', 'A five-minute guided tutorial']],
-    ['Next', ['Scenes that follow a moving camera, and hands and faces', 'Variation per model: one tree, a whole forest', 'Bigger worlds that stay smooth on phones']],
-    ['Later', ['Plug in your own games, moves and models', 'Reference and examples for developers']]
+    ['✅', 'Ready', ['Seven games, with worlds, missions, rivals and enemies', 'Four editors that feed the games', 'Scenes from a video: people become mannequins, cuts become shots', 'English and Spanish']],
+    ['🔨', 'Now', ['The same controls in every module', 'A five-minute guided tutorial']],
+    ['🔜', 'Next', ['Share a map, a model or a character with a link', 'Scenes that follow a moving camera, and hands and faces', 'One tree, a whole forest: variations of every model', 'Bigger worlds that stay smooth on phones']],
+    ['🔭', 'Later', ['Play with friends', 'Plug in your own games', 'Reference and examples for developers']]
 ];
 
 class InfoPanel {
@@ -29,32 +43,39 @@ class InfoPanel {
             #ag-info h3 { margin: 32px 0 12px; font-size: 16px; font-weight: 600; }
             #ag-info p { margin: 0; color: var(--c-text-dim); }
             #ag-info a:not(.std-btn) { color: var(--c-text); text-underline-offset: 3px; }
-            #ag-info .mods, #ag-info .road { display: grid; grid-template-columns: 96px 1fr; gap: 8px 16px; margin: 24px 0 0; }
-            #ag-info .road { margin: 0; gap: 14px 16px; }
+            #ag-info dl { display: grid; grid-template-columns: 28px 84px 1fr; gap: 12px 8px; margin: 0; }
+            #ag-info dl > i { font-style: normal; font-size: 18px; line-height: 1.2; }
             #ag-info dt { font-weight: 600; }
             #ag-info dt a { text-decoration: none; }
             #ag-info dd { margin: 0; color: var(--c-text-dim); }
             #ag-info dd div + div { margin-top: 4px; }
-            #ag-info .now { color: var(--c-accent); }
+            #ag-info p + dl, #ag-info dl + p { margin-top: 14px; }
+            #ag-info .logo { font-size: 44px; line-height: 1; margin-bottom: 14px; }
             #ag-info .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
             #ag-info .links a { display: inline-flex; align-items: center; min-height: 40px; text-decoration: none; }
-            #ag-info .x { position: sticky; float: right; top: 16px; margin: 16px 16px 0 0; }
-            @media (max-width: 560px) { #ag-info .in { padding: 24px 20px 28px; } #ag-info .mods, #ag-info .road { grid-template-columns: 78px 1fr; } }
+            #ag-info .x { position: sticky; float: right; top: 16px; margin: 16px 16px 0 0; background: var(--c-solid); }
+            @media (max-width: 560px) { #ag-info .in { padding: 24px 20px 28px; } #ag-info dl { grid-template-columns: 24px 1fr; } #ag-info dd { grid-column: 2; margin-top: -10px; } }
         `;
         document.head.appendChild(style);
 
-        const row = (term, body) => `<dt>${term}</dt><dd>${body}</dd>`;
+        const row = (icon, term, body) => `<i aria-hidden="true">${icon}</i><dt>${term}</dt><dd>${body}</dd>`, list = (rows) => `<dl data-words>${rows.map((r) => row(...r)).join('')}</dl>`;
         this.el = document.createElement('dialog');
         this.el.id = 'ag-info';
         this.el.innerHTML = `
             <button class="btn-icon x" aria-label="Close">✕</button>
             <div class="in">
-                <h2>A 3D world-builder that lives in your browser</h2>
-                <p>ProceduralEngine is a sub-project of <a href="https://vidao.ai" target="_blank" rel="noopener">vidao.ai</a>. Six connected modules: what you make in one appears in the others, and all of it ends up in the game.</p>
-                <dl class="mods">${INFO_MODULES.map(([name, href, what]) => row(`<a href="${href}">${name}</a>`, what)).join('')}</dl>
+                <div class="logo" aria-hidden="true">🧊🙂</div>
+                <h2>A 3D engine you can play</h2>
+                <p>Emoji Engine is a place to make small 3D worlds and play in them, all inside the browser. What you make in one module shows up in the others, and all of it ends up in the game. It is a sub-project of <a href="https://vidao.ai" target="_blank" rel="noopener">vidao.ai</a>.</p>
+                <h3>What you can do</h3>
+                ${list(INFO_MODULES.map(([icon, name, href, what]) => [icon, `<a href="${href}">${name}</a>`, what]))}
+                <h3>Everything is made of simple shapes</h3>
+                <p>No 3D files and no pictures are loaded. Every tree, building, character and emoji is made with code from basic shapes, drawn with WebGL, the part of the browser that talks to your graphics card.</p>
+                ${list(INFO_STEPS)}
+                <h3>How it works inside</h3>
+                ${list(INFO_TECH)}
                 <h3>Roadmap</h3>
-                <dl class="road">${INFO_ROADMAP.map(([when, items]) =>
-                    row(`<span class="${when === 'Now' ? 'now' : ''}">${when}</span>`, items.map((i) => `<div>${i}</div>`).join(''))).join('')}</dl>
+                ${list(INFO_ROADMAP.map(([icon, when, items]) => [icon, when, items.map((i) => `<div>${i}</div>`).join('')]))}
                 <h3>Open source</h3>
                 <p>Free to use, change and share, also commercially, under the MIT license. Ideas, bug reports and code are welcome.</p>
                 <div class="links">

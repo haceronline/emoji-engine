@@ -18,6 +18,30 @@ const AGShell = (function () {
     const touch = () => matchMedia('(pointer: coarse)').matches || !!window.__forceMobile;
     const calm = () => typeof CONFIG !== 'undefined' && CONFIG.settings.reduceMotion;
 
+    // On screen, an emoji says it; the words stay for tooltips and screen readers.
+    const ICONS = {
+        Time: '⏱️', Falls: '🪂', Strokes: '🏌️', Par: '⛳', Moves: '👣', 'In place': '📦', Metres: '📏', Gems: '💎', Lap: '🏁', Drift: '🌀', Score: '🌀', Flags: '🚩', Place: '🏆', 'Win the race': '🥇', 'Deliver every box': '📦', 'Take everyone to the party': '🎉', 'Keep all your hearts': '❤️', 'Do not fall': '🪂 0', 'Best lap': '⚡', 'Best streak': '🔥', Coins: '🪙',
+        Boost: '⚡', 'To the flag': '🚩', Power: '💪', Checkpoint: '🚩', '+1 stroke': '💦 +1', 'The flag is open!': '🔓🚩', 'Last lap!': '🏁 1', 'E: go in': '🚪 E', 'E: go out': '🚪 E',
+        'Hole in one!': '🤯', 'Under par!': '😎', Par_: '👍', 'In the hole': '⛳', 'Reach the flag': '🚩', 'Collect every gem': '💎', 'Get it in the hole': '⛳', 'Finish the race': '🏁', 'Pass every checkpoint': '🏁', 'Put every box in place': '📦',
+        'Play again': '🔄', 'Try again': '🔄', Next: '▶', Seconds: '⏱️', 'Keep editing': '✏️', 'Save the video': '💾', 'Act it yourself': '🎭', 'Place the camera yourself': '🎥', 'Use 3 shots or more': '🎞️ ≥ 3'
+    };
+    const PATTERNS = [
+        [/^Finish in ([\d.]+) seconds$/, '⏱️ ≤ $1'], [/^Use (\d+) strokes or fewer$/, '🏌️ ≤ $1'], [/^Use (\d+) moves or fewer$/, '👣 ≤ $1'], [/^Use (\d+) or fewer$/, '🏌️ ≤ $1'],
+        [/^Run (\d+) metres$/, '📏 $1'], [/^Score (\d+) sliding$/, '🌀 $1'], [/^Lap (\d+): (.+)$/, '🏁 $2'], [/^(\d+) in a row!?$/, '🔥 $1']
+    ];
+    function icon(text) {
+        if (ICONS[text]) return ICONS[text];
+        for (const [p, out] of PATTERNS) if (p.test(text)) return text.replace(p, out);
+        return text;
+    }
+    /** Shows the emoji, keeps the words. */
+    const say = (node, text) => {
+        const short = icon(text);
+        node.textContent = short;
+        if (short !== text) { node.title = text; node.setAttribute('aria-label', text); }
+        return node;
+    };
+
     let root, stats, hearts, meter, note, gems, intro, result, fps, card;
     let shown = {}, pending = null, resultAt = 0;
 
@@ -51,17 +75,18 @@ const AGShell = (function () {
         const g = window.game, def = definition();
         intro.textContent = '';
         if (!g || !def) return;
-        const levels = g.levels && g.levels();
-        const title = el('b', 'gs-title', def.label);
-        const head = el('div', 'gs-head');
-        head.append(el('span', 'gs-emoji', def.emoji), title);
-        if (levels && def.id !== 'SCENES') head.append(el('span', 'gs-level', levels[g.level].name || `Level ${g.level + 1}`));
-        intro.append(head, el('div', 'gs-goal', (levels && levels[g.level].goal) || def.goal));
+        const goal = el('div', 'gs-goal', g.icons || def.icons);
+        goal.setAttribute('role', 'img');
+        goal.setAttribute('aria-label', g.goal || def.goal);
+        goal.title = g.goal || def.goal;
+        intro.append(goal);
         if (touch() || !CONFIG.settings.showHints) return;
         const keys = el('div', 'gs-keys');
-        (def.keys || []).forEach(([key, what]) => {
+        (def.keys || []).forEach(([key, emoji, what]) => {
             const k = el('span');
-            k.append(el('kbd', '', key), el('span', '', what));
+            k.title = what;
+            k.setAttribute('aria-label', `${key}: ${what}`);
+            k.append(el('kbd', '', key), document.createTextNode(emoji));
             keys.append(k);
         });
         intro.append(keys);
@@ -76,25 +101,25 @@ const AGShell = (function () {
         const list = h.stats || [];
         put('stats', JSON.stringify(list.map((s) => s[0])), () => {
             stats.textContent = '';
-            list.forEach(([label]) => { const s = el('div'); s.append(el('b'), el('span', '', label)); stats.append(s); });
+            list.forEach(([label]) => { const s = el('div'); s.append(say(el('span'), label), el('b')); stats.append(s); });
             shown.values = {};
         });
         list.forEach(([, value], i) => {
             if (shown.values[i] === value) return;
             shown.values[i] = value;
-            const b = stats.children[i] && stats.children[i].firstChild;
+            const b = stats.children[i] && stats.children[i].lastChild;
             if (b) b.textContent = value;
         });
         put('hearts', h.hearts ? h.hearts.join() : '', () => { hearts.textContent = h.hearts ? '❤️'.repeat(Math.max(0, h.hearts[0])) + '🖤'.repeat(Math.max(0, h.hearts[1] - h.hearts[0])) : ''; });
         put('meter', h.meter ? 'on' : '', (v) => { meter.style.display = v ? '' : 'none'; });
         if (h.meter) {
-            put('meterName', h.meter.label, (v) => { meter.firstChild.textContent = v; });
+            put('meterName', h.meter.label, (v) => say(meter.firstChild, v));
             meter.lastChild.style.setProperty('--v', Math.max(0, Math.min(1, h.meter.value)).toFixed(3));
             put('meterColor', h.meter.color || '', (v) => meter.lastChild.style.setProperty('--ink', v || 'var(--c-accent)'));
         }
-        put('note', h.note || '', (v) => { note.textContent = v; note.style.display = v ? '' : 'none'; });
+        put('note', h.note || '', (v) => { say(note, v); note.style.display = v ? '' : 'none'; });
         put('card', !!(list.length || h.hearts || h.meter || h.note), (v) => { card.style.display = v ? '' : 'none'; });
-        put('gems', h.gems && h.gems[1] ? `💎 ${h.gems[0]} / ${h.gems[1]}` : '', (v) => { gems.textContent = v; gems.style.display = v ? '' : 'none'; bump(gems); });
+        put('gems', h.gems && h.gems[1] ? `${h.gems[2] || '💎'} ${h.gems[0]}/${h.gems[1]}` : '', (v) => { gems.textContent = v; gems.style.display = v ? '' : 'none'; bump(gems); });
         put('intro', !!g && !g.started && !g.over && !result.classList.contains('show'), (v) => intro.classList.toggle('show', v));
     }
 
@@ -103,7 +128,7 @@ const AGShell = (function () {
     /** Words that float up from a point of the screen. */
     function pop(text, x, y, big) {
         if (!root || root.querySelectorAll('.gs-pop').length > 8) return;
-        const p = el('div', 'gs-pop' + (big ? ' big' : ''), text);
+        const p = el('div', 'gs-pop' + (big ? ' big' : ''), icon(text));
         p.style.left = `${Math.max(60, Math.min(innerWidth - 60, x))}px`;
         p.style.top = `${Math.max(90, Math.min(innerHeight - 60, y))}px`;
         root.append(p);
@@ -120,13 +145,12 @@ const AGShell = (function () {
         const show = (v) => (score.time ? clock(v) : String(Math.round(v)));
         const box = el('div', 'gs-box');
         const x = el('button', 'btn-icon gs-x', '✕'); x.title = 'Close'; x.onclick = () => { close(); if (g.resume) g.resume(); };
-        box.append(x, el('h2', '', r.title || (r.win ? 'Level complete' : 'Try again')));
-        if (r.text) box.append(el('p', '', r.text));
+        box.append(x, el('h2', '', r.emoji || (r.win ? '🏆' : '😵')));
         if (score) {
             const s = el('div', 'gs-score');
-            s.append(el('b', '', show(score.value)), el('span', '', score.label));
+            s.append(el('b', '', show(score.value)), say(el('span'), score.label));
             box.append(s);
-            const best = saved.isBest && !saved.first ? 'New record' : `Best: ${show(saved.best)}`;
+            const best = `🥇 ${show(saved.best)}`;
             box.append(el('div', 'gs-best' + (saved.isBest && !saved.first ? ' new' : ''), best));
         }
         if (r.goals.length) {
@@ -134,20 +158,19 @@ const AGShell = (function () {
             r.goals.forEach(([text, now], i) => {
                 const had = !!(saved.stars >> i & 1), row = el('div', now ? 'on' : had ? 'had' : '');
                 row.style.setProperty('--i', i);
-                row.append(el('i', '', '★'), el('span', '', text));
+                row.append(el('i', '', '★'), say(el('span'), text));
                 list.append(row);
             });
             box.append(list);
         }
         if (r.stats.length) {
             const s = el('div', 'gs-facts');
-            r.stats.forEach(([label, value]) => { const d = el('div'); d.append(el('b', '', String(value)), el('span', '', label)); s.append(d); });
+            r.stats.forEach(([label, value]) => { const d = el('div'); d.append(say(el('span'), label), el('b', '', String(value))); s.append(d); });
             box.append(s);
         }
         if (saved.fresh) box.append(el('div', 'gs-prize', `+${saved.fresh * 2} 💎`));
         const actions = el('div', 'gs-actions');
-        const button = (text, main, run) => { const b = el('button', 'std-btn' + (main ? ' std-btn-primary' : ''), text); b.onclick = run; actions.append(b); return b; };
-        if (!r.extra) button('Other games', false, () => { close(); if (window.__playPanels) window.__playPanels.setOpen(true); });
+        const button = (text, main, run) => { const b = el('button', 'std-btn' + (main ? ' std-btn-primary' : '')); say(b, text); b.onclick = run; actions.append(b); return b; };
         if (r.extra) button(r.extra[0], false, () => { close(); r.extra[1](); });
         const again = r.again ? button(r.again[0], !r.next, () => { close(); r.again[1](); }) : button(r.win ? 'Play again' : 'Try again', !r.next || !r.win, () => { close(); g.begin(); });
         result._main = again;

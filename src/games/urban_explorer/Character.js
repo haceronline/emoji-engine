@@ -31,7 +31,7 @@ class Character {
         if (typeof PickupClip !== 'undefined') this.animator.addClip('PICKUP', new PickupClip(config));
         if (typeof DanceClip !== 'undefined') this.animator.addClip('DANCE', new DanceClip(config));
 
-        // Moves saved in MOVES
+        // Moves saved in MOVE
         if (typeof AnimationClipRegistry !== 'undefined') AnimationClipRegistry.installInto(this.animator, { anatomy: config.anatomy });
 
         // Set Active

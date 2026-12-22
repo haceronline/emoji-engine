@@ -1,6 +1,6 @@
 # Release Notes Template
 
-## Procedural Engine - vX.Y.Z
+## Emoji Engine - vX.Y.Z
 **Fecha:** YYYY-MM-DD
 **Tipo de release:** Major / Minor / Patch
 

@@ -1,5 +1,6 @@
 // src/graphics/Place.js
-// The world of the game, behind every panel. ME, MOVES, MODELS and SCENES happen
+// The world of the game around something that is not a game: the set of SCENES, and
+// what dissolves on the way to MODEL, MOVE and ME (see Stage.js). It all happens
 // where the player is standing in the Explorer map: the world is moved and turned
 // so that this spot is the origin and the way they look is +z.
 
@@ -62,19 +63,20 @@ const AGPlace = (function () {
 
         /** Sky, light and world. The camera must be placed. `space`: radius kept empty around the origin.
          *  `size`: how much larger than drawn the subject is in this world (see MapZones.SIZE). */
-        draw({ space = 0, fog = 5200, size = 1 } = {}) {
+        draw({ space = 0, fog = 5200, size = 1, gone = 0, top: endTop, bottom: endBottom } = {}) {
             near += (1 / size - near) * 0.12;
-            const f = spot.facing, sky = CONFIG.colors.sky, top = [sky.topR, sky.topG, sky.topB], bottom = [sky.botR, sky.botG, sky.botB];
+            const f = spot.facing, mood = MapPresets.now('WALKER').mood, fade = (a, b) => (b ? a.map((v, i) => v + (b[i] - v) * gone) : a), top = fade(mood.top, endTop), bottom = fade(mood.low, endBottom);
             const cam = _renderer._curCamera, [ex, ez] = turned(cam.eyeX, cam.eyeZ, f);
             eye = { x: spot.x + ex / near, z: spot.z + ez / near };
             clear = space / near;
             env.shrink = near;
             AGWorld.setFog(fog);
             AGWorld.sky(top, bottom);
-            AGBackdrop.draw(top, bottom, { theme: (env._ground || {}).around || 'hills', turn: -f });
+            AGBackdrop.draw(top, bottom, { theme: (env._ground || {}).around || 'hills', turn: -f, fade: gone });
+            if (gone) { AGWorld.setGone(gone, { x: 0, y: 0, z: 0 }); AGWorld.grid(); AGWorld.setGone(gone); }
             const sun = turned(-0.5, -0.35, -f), fill2 = turned(0.6, 0.5, -f);
-            ambientLight(95, 100, 118);
-            directionalLight(255, 244, 214, sun[0], 0.85, sun[1]);
+            ambientLight(...mood.shade);
+            directionalLight(...mood.sun, sun[0], 0.85, sun[1]);
             directionalLight(120, 150, 200, fill2[0], 0.4, fill2[1]);
             push();
             scale(near);
@@ -87,6 +89,7 @@ const AGPlace = (function () {
                 street.draw(eye);
             }
             pop();
+            if (gone) AGWorld.setGone(0);
         }
     };
 })();

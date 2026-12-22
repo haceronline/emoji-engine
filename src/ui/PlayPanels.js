@@ -1,101 +1,74 @@
 // src/ui/PlayPanels.js
-// La píldora con el juego actual y el cajón que abre: qué juego (GameRegistry es
-// la fuente de verdad) y en qué nivel. Es el mismo en PLAY y en SCENES, que es
-// un juego más aunque viva en su propia página. Mientras está abierto, hay pausa.
+// The bar of emojis on the left: one per game (GameRegistry is the source of
+// truth), and below them the levels of this game, start over, and edit the map.
+// Names live in tooltips and labels. It is the same in PLAY and in SCENES, which is
+// one more game although it has its own page. While the levels are open, it pauses.
 
 class PlayPanels {
-    constructor(app) {
-        this.app = app;
-        this.leftPanel  = null;
-        this.rightPanel = null;
-        this.modeLabel  = document.createElement('span');  // compat legacy
-        this.charLabel  = document.createElement('span');  // compat legacy
-
+    constructor() {
         this._injectCSS();
-        this._injectModeCardsCSS();
         this._createDOM();
         this.update();
     }
 
     _injectCSS() {
-        if (document.getElementById('studio-css')) return;
-        const link = document.createElement('link');
-        link.id = 'studio-css'; link.rel = 'stylesheet';
-        link.href = 'src/studio/ui/studio.css';
-        document.head.appendChild(link);
-    }
-
-    _injectModeCardsCSS() {
-        if (document.getElementById('mode-cards-css')) return;
         const s = document.createElement('style');
-        s.id = 'mode-cards-css';
+        s.id = 'game-rail-css';
         s.textContent = `
-            .ag-mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-            .ag-mode-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 78px; box-sizing: border-box;
-                padding: 6px 2px; border: 1px solid transparent; border-radius: 10px; background: var(--c-surface-2); color: var(--c-text-dim);
-                font-size: 12px; cursor: pointer; }
-            .ag-mode-card:hover { background: var(--c-hover); color: var(--c-text); }
-            .ag-mode-card.active { border-color: var(--c-accent); color: var(--c-text); }
-            .ag-mode-card__stars { font-size: 11px; color: #ffd24a; min-height: 13px; }
-            .ag-mode-card--soon { opacity: .45; cursor: default; }
-            .ag-mode-card__emoji { font-size: 22px; line-height: 1; }
-            #play-mode-desc { margin: 12px 0 20px; }
-            .ag-session-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
-            .ag-session-actions a { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+            #game-rail { position: absolute; top: var(--ag-side-top); left: 12px; z-index: 950; display: flex; flex-direction: column; gap: 2px; padding: 5px; box-sizing: border-box;
+                max-height: calc(100dvh - var(--ag-side-top) - 16px); overflow-y: auto; scrollbar-width: none; border-radius: 28px; background: #101217d1; border: 1px solid var(--c-border); }
+            #game-rail::-webkit-scrollbar { display: none; }
+            #game-rail button, #game-rail a { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none;
+                font-size: 22px; line-height: 1; text-decoration: none; cursor: pointer; transition: background .2s, transform .2s; }
+            #game-rail :is(button, a):hover { background: var(--c-hover); transform: scale(1.1); }
+            #game-rail .active, #game-rail [aria-expanded=true] { background: #ffffff33; }
+            #game-rail .active { box-shadow: inset 0 0 0 2px #fff; }
+            #game-rail hr { width: 24px; margin: 4px auto; border: 0; border-top: 1px solid var(--c-border); flex: none; }
+            #play-drawer { position: absolute; z-index: 940; top: var(--ag-side-top); left: 80px; display: none; max-height: calc(100dvh - var(--ag-side-top) - 32px); overflow-y: auto; padding: 10px; }
+            body.play-panels-open #play-drawer { display: block; }
+            @media (max-width: 760px) {
+                #game-rail { left: 6px; padding: 3px; max-height: calc(100dvh - var(--ag-side-top) - 176px); }
+                #game-rail button, #game-rail a { width: 38px; height: 38px; font-size: 19px; }
+                #play-drawer { left: 60px; right: 8px; }
+            }
         `;
         document.head.appendChild(s);
     }
 
+    _button(emoji, name, run) {
+        const b = document.createElement('button');
+        b.textContent = emoji;
+        b.title = name;
+        b.setAttribute('aria-label', name);
+        b.onclick = () => { run(); b.blur(); };
+        this.rail.appendChild(b);
+        return b;
+    }
+
     _createDOM() {
-        if (document.getElementById('play-left-panel') || document.getElementById('play-right-panel')) return;
+        this.rail = document.createElement('nav');
+        this.rail.id = 'game-rail';
+        this.rail.setAttribute('aria-label', 'Games');
+        GameRegistry.getAll().forEach((def) => {
+            const b = this._button(def.emoji, def.label, () => this._switchMode(def.id));
+            b.dataset.mode = def.id;
+        });
+        this.rail.appendChild(document.createElement('hr'));
+        this._toggle = this._button('🗺️', 'Levels', () => this.setOpen(!document.body.classList.contains('play-panels-open')));
+        this._again = this._button('🔄', 'Start over', () => { this.setOpen(false); if (window.game) window.game.begin(); });
+        this._edit = document.createElement('a');
+        this._edit.href = 'map/';
+        this._edit.textContent = '✏️';
+        this._edit.title = 'Edit this map';
+        this._edit.setAttribute('aria-label', 'Edit this map');
+        this.rail.appendChild(this._edit);
 
-        // Un solo cajón: qué juego, en qué mapa. Cerrado, la escena es todo.
-        const drawer = document.createElement('div');
-        drawer.id = 'play-drawer';
-        drawer.className = 'ag-shell-panel';
-        document.body.appendChild(drawer);
+        this.levels = document.createElement('div');              // filled by MapSelector
+        this.levels.id = 'play-drawer';
+        this.levels.className = 'ag-shell-panel';
+        document.body.append(this.rail, this.levels);
 
-        this.rightPanel = document.createElement('div');
-        this.rightPanel.id = 'play-right-panel';
-        this.rightPanel.innerHTML = `<h3 class="ag-shell-header">Game</h3>`;
-        this._modeGrid = document.createElement('div');
-        this._modeGrid.className = 'ag-mode-grid';
-        this._buildModeCards();
-        this.rightPanel.appendChild(this._modeGrid);
-        this._modeDesc = document.createElement('div');
-        this._modeDesc.id = 'play-mode-desc';
-        this._modeDesc.className = 'ag-panel-note';
-        this.rightPanel.appendChild(this._modeDesc);
-        drawer.appendChild(this.rightPanel);
-
-        this.leftPanel = document.createElement('div');
-        this.leftPanel.id = 'play-left-panel';
-        this.leftPanel.innerHTML = `<h3 class="ag-shell-header">Maps</h3>`;
-        drawer.appendChild(this.leftPanel);
-
-        const actions = document.createElement('div');
-        actions.className = 'ag-session-actions';
-        const resetBtn = document.createElement('button');
-        resetBtn.className = 'std-btn';
-        resetBtn.textContent = 'Restart';
-        resetBtn.onclick = () => { this.setOpen(false); if (window.game) window.game.begin(); };
-        actions.appendChild(resetBtn);
-        this._editLink = document.createElement('a');
-        this._editLink.className = 'std-btn';
-        this._editLink.href = 'map_studio.html';
-        this._editLink.textContent = 'Edit this map';
-        actions.appendChild(this._editLink);
-        drawer.appendChild(actions);
-
-        this._toggle = document.createElement('button');
-        this._toggle.id = 'play-panels-toggle';
-        this._toggle.className = 'ag-pill';
-        this._toggle.title = 'Change game';
-        this._toggle.addEventListener('click', () => { this.setOpen(!document.body.classList.contains('play-panels-open')); this._toggle.blur(); });
-        document.body.appendChild(this._toggle);
-        this.setOpen(false);
-
-        this.leftPanel.addEventListener('click', (e) => { if (e.target.closest('.ms-item')) this.setOpen(false); });
+        this.levels.addEventListener('click', (e) => { if (e.target.closest('.ms-item')) this.setOpen(false); });
         document.addEventListener('pointerdown', (e) => { if (e.target.tagName === 'CANVAS') this.setOpen(false); });
         window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open], #settings-backdrop.open')) this.setOpen(!document.body.classList.contains('play-panels-open')); });
         window.addEventListener('antigravity-game-change', () => this.update());
@@ -103,90 +76,45 @@ class PlayPanels {
     }
 
     setOpen(open) {
+        if (PlayPanels.mode() === 'RUNNER') open = false;          // it never ends, so it has no levels
         document.body.classList.toggle('play-panels-open', open);
-        if (open) this.update();
+        if (open && window.__mapSelector) window.__mapSelector.render();
         this._toggle.setAttribute('aria-expanded', String(open));
-    }
-
-    _buildModeCards() {
-        this._modeGrid.innerHTML = '';
-        const modes = (typeof GameRegistry !== 'undefined')
-            ? GameRegistry.getAll()
-            : [{ id: 'WALKER', label: 'Explorer', emoji: '🏃', color: '#5b7cfa', factory: true },
-               { id: 'DRIFT',  label: 'Drift',    emoji: '🚗', color: '#f97316', factory: true }];
-
-        const current = PlayPanels.mode();
-
-        modes.forEach((def) => {
-            const isAvailable = typeof def.factory === 'function' || !!def.page || PlayPanels.mode() === 'SCENES';     // from SCENES, a game opens on its own page
-            const isActive    = def.id === current;
-            const card = document.createElement('button');
-            card.className = 'ag-mode-card' +
-                (isActive    ? ' active'          : '') +
-                (!isAvailable ? ' ag-mode-card--soon' : '');
-            card.style.setProperty('--card-accent', def.color || 'var(--c-accent)');
-            card.dataset.mode = def.id;
-            card.innerHTML = `
-                <div class="ag-mode-card__emoji">${def.emoji || '🎮'}</div>
-                <div class="ag-mode-card__label">${def.label || def.id}</div>
-                <div class="ag-mode-card__stars"></div>
-            `;
-            if (isAvailable) {
-                card.onclick = () => this._switchMode(def.id);
-            }
-            this._modeGrid.appendChild(card);
-        });
     }
 
     update() {
         const mode = PlayPanels.mode();
-        const def = (typeof GameRegistry !== 'undefined') ? GameRegistry.getAll().find((d) => d.id === mode) : null;
-        if (def) {
-            this._toggle.innerHTML = `${def.emoji} <span>${def.label}</span> <span aria-hidden="true">▾</span>`;
-            this._modeDesc.textContent = def.description || '';
-        }
-        const hasMaps = mode === 'WALKER' || mode === 'DRIFT';
-        this._editLink.style.display = hasMaps ? '' : 'none';
-        this.leftPanel.firstElementChild.textContent = hasMaps ? 'Maps' : (def && def.levelsTitle) || 'Levels';
-        // Actualizar estado activo de las tarjetas
-        if (this._modeGrid) {
-            this._modeGrid.querySelectorAll('.ag-mode-card').forEach((card) => {
-                card.classList.toggle('active', card.dataset.mode === mode);
-                const stars = AGProgress.starsIn(card.dataset.mode);
-                card.querySelector('.ag-mode-card__stars').textContent = stars ? `★ ${stars}` : '';
-            });
-        }
+        this.rail.querySelectorAll('[data-mode]').forEach((b) => {
+            const on = b.dataset.mode === mode;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', String(on));
+            if (on && this.rail.scrollHeight > this.rail.clientHeight) b.scrollIntoView({ block: 'nearest' });
+        });
+        this._toggle.style.display = mode === 'RUNNER' ? 'none' : '';
+        this._toggle.textContent = mode === 'SCENES' ? '🎞️' : '🗺️';
+        this._edit.style.display = mode === 'WALKER' || mode === 'DRIFT' ? '' : 'none';
+        this._again.style.display = mode === 'SCENES' ? 'none' : '';
     }
 
     /** SCENES lives on its own page; the other games share PLAY. */
     static mode() {
-        if (typeof sceneStudio !== 'undefined' || location.pathname.includes('scene_studio')) return 'SCENES';
+        if (document.documentElement.dataset.page === 'scenes') return 'SCENES';
         return CONFIG.gameMode || 'WALKER';
     }
 
     _switchMode(mode) {
-        if (PlayPanels.mode() === mode) { this.setOpen(false); return; }
+        this.setOpen(false);
+        if (PlayPanels.mode() === mode) return;
         const def = GameRegistry.get(mode);
         if (def.page) { AGSeam.go(def.page); return; }
         CONFIG.gameMode = mode;
         CONFIG.save();
-        if (PlayPanels.mode() === 'SCENES') { AGSeam.go('index.html'); return; }
+        if (PlayPanels.mode() === 'SCENES') { AGSeam.go('./'); return; }
         window.dispatchEvent(new CustomEvent('antigravity-game-change', { detail: { mode } }));
-        this.setOpen(false);
     }
-
-    // Compat: PlayPanels._switchMode era llamado con solo WALKER/DRIFT antes
-    // Mantenemos la firma pública por si algún código externo la usa.
-    get modeToggle() { return this._modeGrid; }
 }
 
-if (typeof window !== 'undefined') {
-    window.PlayPanels = PlayPanels;
-
-    window.addEventListener('load', () => {
-        const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        if (!/_studio$|\/customization$/.test(p) || p.endsWith('/scene_studio')) {      // the site may live in a folder: /procedural-engine/
-            window.__playPanels = new PlayPanels(window.app || null);
-        }
-    });
-}
+window.PlayPanels = PlayPanels;
+window.addEventListener('load', () => {
+    if (/^(play|scenes)$/.test(document.documentElement.dataset.page)) window.__playPanels = new PlayPanels();
+});

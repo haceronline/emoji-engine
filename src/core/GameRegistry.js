@@ -1,5 +1,5 @@
 // src/core/GameRegistry.js
-// Registro central de todos los modos de juego disponibles en ProceduralEngine.
+// Registro central de todos los modos de juego disponibles en Emoji Engine.
 //
 // Cada modo declara:
 //   id         — identificador único (se guarda en CONFIG.gameMode)
@@ -8,7 +8,8 @@
 //   description — una línea de descripción para el selector
 //   character  — 'biped' | 'car' | 'ball'
 //   goal        — qué hay que hacer, en una frase (se muestra al empezar)
-//   keys, touch — controles: [tecla, qué hace] y botones [código, ícono, texto]
+//   icons      — lo mismo en emojis: es lo que se ve
+//   keys, touch — controles: [tecla, emoji, qué hace] y botones [código, emoji, qué hace]
 //   mapMode    — qué clave usa MapService ('WALKER', 'DRIFT', ...)
 //   factory    — función () => new XxxGame()
 //   color      — color de acento para la tarjeta del selector
@@ -64,7 +65,7 @@
         }
     };
 
-    // ── Definiciones de los 8 modos ────────────────────────────────────────
+    // ── Definiciones de los juegos ────────────────────────────────────────
     // Los modos ya implementados tienen factory. Los pendientes la reciben en null
     // y aparecen en el selector como "próximamente".
 
@@ -75,7 +76,8 @@
         description: 'Roam the city, reach the goals, collect gems.',
         character:   'biped',
         goal:        "Collect every gem, then reach the flag.",
-        keys:        [["WASD", "Move"], ["Shift", "Run"], ["Space", "Jump"], ["E", "Doors"], ["F", "Your move"]],
+        icons:       '💎 → 🚩',
+        keys:        [["WASD", "🚶", "Move"], ["Shift", "🏃", "Run"], ["Space", "⤴️", "Jump"], ["E", "🚪", "Doors"], ["F", "🕺", "Your move"]],
         touch:       [["Space", "⤴", "Jump"], ["ShiftLeft", "🏃", "Run"], ["KeyE", "🚪", "Doors"], ["KeyF", "🕺", "Move"]],
         mapMode:     'WALKER',
         color:       '#5b7cfa',
@@ -88,8 +90,9 @@
         emoji:       '🚗',
         description: 'Drive, slide and chain a score.',
         character:   'car',
-        goal:        "Three laps. Slide in the corners to fill the boost.",
-        keys:        [["WASD", "Drive"], ["Space", "Handbrake"], ["Shift", "Boost"]],
+        goal:        "Three laps against three rivals. Slide in the corners to fill the boost.",
+        icons:       '🏎️💨 → 🥇',
+        keys:        [["WASD", "🚗", "Drive"], ["Space", "🌀", "Handbrake"], ["Shift", "⚡", "Boost"]],
         touch:       [["Space", "🌀", "Slide"], ["ShiftLeft", "⚡", "Boost"]],
         mapMode:     'DRIFT',
         color:       '#f97316',
@@ -103,25 +106,12 @@
         description: 'Jump between floating platforms. Do not fall.',
         character:   'biped',
         goal:        "Get to the flag without falling.",
-        keys:        [["WASD", "Move"], ["Space", "Jump; hold for higher"], ["Shift", "Run"]],
+        icons:       '🦘 → 🚩',
+        keys:        [["WASD", "🚶", "Move"], ["Space", "⤴️", "Jump; hold for higher"], ["Shift", "🏃", "Run"]],
         touch:       [["Space", "⤴", "Jump"], ["ShiftLeft", "🏃", "Run"]],
         mapMode:     'PLATFORM',
         color:       '#22c55e',
         factory:     null     // se asigna cuando PlatformGame.js esté cargado
-    });
-
-    GameRegistry.register({
-        id:          'STEALTH',
-        label:        'Stealth',
-        emoji:       '🕵️',
-        description: 'Slip past the guards without being seen.',
-        character:   'biped',
-        goal:        "Reach the exit. Stay out of the light.",
-        keys:        [["WASD", "Move"], ["C", "Crouch behind crates"], ["Shift", "Run, but they hear you"]],
-        touch:       [["KeyC", "🤫", "Crouch"], ["ShiftLeft", "🏃", "Run"]],
-        mapMode:     'STEALTH',
-        color:       '#a855f7',
-        factory:     null
     });
 
     GameRegistry.register({
@@ -131,7 +121,8 @@
         description: 'Run, dodge, get as far as you can.',
         character:   'biped',
         goal:        "Get as far as you can.",
-        keys:        [["A D", "Change lane"], ["Space", "Jump"], ["S", "Slide"]],
+        icons:       '🏃💨 ∞',
+        keys:        [["A D", "↔️", "Change lane"], ["Space", "⤴️", "Jump"], ["S", "🛝", "Slide"]],
         touch:       [["Space", "⤴", "Jump"], ["KeyC", "🛝", "Slide"]],
         mapMode:     'RUNNER',
         color:       '#eab308',
@@ -145,7 +136,8 @@
         description: 'Sink the ball in as few shots as you can.',
         character:   'biped',
         goal:        "Get the ball in the hole in few shots.",
-        keys:        [["Drag the ball", "Aim and shoot"], ["A D", "Aim"], ["Space", "Hold for power"]],
+        icons:       '⚪ → ⛳',
+        keys:        [["🖱️ ⚪", "🎯", "Drag the ball to aim and shoot"], ["A D", "↔️", "Aim"], ["Space", "💪", "Hold for power"]],
         touch:       [["Space", "🏌️", "Power"]],
         mapMode:     'GOLF',
         color:       '#14b8a6',
@@ -159,24 +151,11 @@
         description: 'Push every box onto its mark.',
         character:   'biped',
         goal:        "Push every box onto a mark.",
-        keys:        [["WASD", "Move and push"], ["Z", "Undo"], ["R", "Start over"]],
+        icons:       '📦 → 🎯',
+        keys:        [["WASD", "🚶", "Move and push"], ["Z", "↩️", "Undo"], ["R", "🔄", "Start over"]],
         touch:       [["KeyZ", "↩", "Undo"], ["KeyR", "↺", "Restart"]],
         mapMode:     'PUZZLE',
         color:       '#ec4899',
-        factory:     null
-    });
-
-    GameRegistry.register({
-        id:          'ARENA',
-        label:       'Arena',
-        emoji:       '⚔️',
-        description: 'Survive the waves. Grab power-ups.',
-        character:   'biped',
-        goal:        "Knock them off the ring before they get you.",
-        keys:        [["WASD", "Move"], ["Space", "Dash into them"]],
-        touch:       [["Space", "💥", "Dash"]],
-        mapMode:     'ARENA',
-        color:       '#ef4444',
         factory:     null
     });
 
@@ -187,11 +166,12 @@
         description: 'Act, film and cut your own short movie.',
         character:   'biped',
         goal:        "Act a take, film it, and make your movie.",
-        keys:        [["T", "Act a take"], ["Space", "Play"], ["Drag", "Move the camera, people and things"]],
+        icons:       '🎭 → 🎥 → 🍿',
+        keys:        [["T", "🎭", "Act a take"], ["Space", "▶️", "Play"], ["🖱️", "🎥", "Move the camera, people and things"]],
         touch:       [["Space", "⤴", "Jump"], ["ShiftLeft", "🏃", "Run"]],
         color:       '#8b5cf6',
         levelsTitle: 'Movies',
-        page:        'scene_studio.html',   // it has its own page and tools
+        page:        'scenes/',   // it has its own page and tools
         factory:     null
     });
 

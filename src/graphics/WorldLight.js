@@ -86,7 +86,21 @@ uniform mat4 uShadowMatrix;
 uniform sampler2DShadow uShadowMap;
 uniform float uShadowOn;
 uniform float uFogDistance;
+uniform float uGone;              // how much of the world has dissolved (see Seam.js)
+uniform vec3 uKeep;               // the player stays
+uniform float uGrid;              // 1 while the floor of the studios is drawn
 ${SKY_GLSL}
+
+float grain(vec3 p) {             // one number per little cube of space
+    p = floor(p);
+    return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+
+float lines(vec2 p, float cell, float wide) {
+    vec2 g = abs(fract(p / cell - 0.5) - 0.5) * cell, w = fwidth(p);
+    vec2 a = (1.0 - smoothstep(vec2(wide), vec2(wide) + w * 1.5, g)) * clamp(cell / (w * 14.0), 0.0, 1.0);
+    return max(a.x, a.y);
+}
 
 float sunVisibility(vec3 world, vec3 n) {
     if (uShadowOn < 0.5) return 1.0;
@@ -116,6 +130,28 @@ void main() {
     vec3 eye = uInvView[3].xyz;
     vec3 world = (uInvView * vec4(vView, 1.0)).xyz;
     vec3 dir = normalize(world - eye);
+
+    if (uGrid > 0.5) {
+        float far = length(world.xz - uKeep.xz);
+        vec3 c = mix(skyColor(dir), vec3(0.135, 0.15, 0.2), exp(-far * far / 9000000.0));
+        float a = lines(world.xz, 40.0, 0.5) * 0.10 * exp(-far / 900.0) + lines(world.xz, 320.0, 1.0) * 0.26 * exp(-far / 2600.0);
+        c = mix(c, vec3(0.62, 0.72, 1.0), a);
+        c *= 0.62 + 0.38 * sunVisibility(world, vec3(0.0, -1.0, 0.0));
+        outColor = vec4(c, 1.0);
+        return;
+    }
+    float edge = 0.0;
+    if (uGone > 0.001) {
+        vec2 q = world.xz - uKeep.xz;
+        bool stays = length(q) < 130.0 && world.y < uKeep.y - 2.0 && world.y > uKeep.y - 260.0;
+        if (!stays) {
+            // From the horizon towards the middle, in cubes that get smaller.
+            float when = 0.42 * exp(-length(q) / 1700.0) + 0.36 * grain(world / 90.0 + 0.01) + 0.22 * grain(world / 22.0 + 0.01);
+            float left = when - uGone * 1.02;
+            if (left < 0.0) discard;
+            edge = 1.0 - smoothstep(0.0, 0.07, left);
+        }
+    }
 
     // Immediate-mode shapes carry no usable normal: rebuild it from the surface.
     vec3 n = dot(vNormal, vNormal) > 1e-6 ? vNormal : cross(dFdx(vView), dFdy(vView));
@@ -158,6 +194,7 @@ void main() {
 
     float d = distance(world, eye) / uFogDistance;
     color = mix(color, skyColor(dir), 1.0 - exp(-d * d));
+    color = mix(color, vec3(1.0, 0.82, 0.3), edge * 0.85);
     outColor = vec4(color * base.a, base.a);
 }`;
 
@@ -205,7 +242,7 @@ void main() {}`;
     let sky, flash, depth, vaoScreen, vaoDepth, shadowTex, shadowFbo;
     const shadowSize = 2048;
     let quiet = false, recording = false, uploaded = false, shadowReady = false, shadowsOn = true, enabled = true;
-    let casterCount = 0, fogDistance = 3000;
+    let casterCount = 0, fogDistance = 3000, gone = 0, keep = [0, 0, 0];
     const casters = [];               // pooled { id, m: Float32Array(16) }
     const invView = new Float32Array(16);
     const shadowMatrix = new Float32Array(16);
@@ -360,7 +397,10 @@ void main() {}`;
         const u = shader.agUniforms;
         setSky(u);
         gl.uniformMatrix4fv(u.uShadowMatrix, false, shadowMatrix);
-        gl.uniform1f(u.uShadowOn, shadowsOn && shadowReady ? 1 : 0);
+        gl.uniform1f(u.uShadowOn, shadowsOn && shadowReady && gone < 0.3 ? 1 : 0);
+        gl.uniform1f(u.uGone, gone);
+        gl.uniform3fv(u.uKeep, keep);
+        gl.uniform1f(u.uGrid, 0);
         gl.uniform1f(u.uFogDistance, fogDistance);
         gl.activeTexture(gl.TEXTURE0 + SHADOW_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, shadowTex);
@@ -388,7 +428,7 @@ void main() {}`;
                 shader = new p5.Shader(R, VERT, FRAG);
                 shader.init();
                 shader.agUniforms = {};
-                SKY_NAMES.concat('uShadowMatrix', 'uShadowMap', 'uShadowOn', 'uFogDistance').forEach((n) => {
+                SKY_NAMES.concat('uShadowMatrix', 'uShadowMap', 'uShadowOn', 'uFogDistance', 'uGone', 'uKeep', 'uGrid').forEach((n) => {
                     shader.agUniforms[n] = gl.getUniformLocation(shader._glProgram, n);
                 });
                 R._curShader = null;
@@ -425,6 +465,7 @@ void main() {}`;
             recording = true;
             uploaded = false;
             casterCount = 0;
+            gone = 0;
         },
 
         end() {
@@ -461,6 +502,29 @@ void main() {}`;
             drawScreen();
         },
 
+        /** Part of the world that has dissolved, 0 to 1. `at`: who stays. */
+        setGone(k, at) {
+            gone = k;
+            if (at) keep = [at.x, at.y || 0, at.z];
+            if (uploaded) { shader.useProgram(); gl.uniform1f(shader.agUniforms.uGone, gone); gl.uniform1f(shader.agUniforms.uShadowOn, shadowsOn && shadowReady && gone < 0.3 ? 1 : 0); }
+        },
+        /** The endless floor of the studios. `y`: its height. */
+        grid(at = { x: 0, y: 0, z: 0 }) {
+            if (!recording) return false;
+            const was = quiet;
+            quiet = true;
+            keep = [at.x, at.y || 0, at.z];
+            push(); noStroke(); fill(40, 44, 58); ambientLight(255);
+            shader.useProgram();
+            if (!uploaded) uploadFrame();
+            gl.uniform1f(shader.agUniforms.uGrid, 1); gl.uniform3fv(shader.agUniforms.uKeep, keep);
+            translate(at.x, keep[1] + 1.5, at.z); rotateX(Math.PI / 2); plane(24000, 24000);
+            pop();
+            shader.useProgram();
+            gl.uniform1f(shader.agUniforms.uGrid, 0);
+            quiet = was;
+            return true;
+        },
         /** While on, what is drawn casts no shadow (the ground, far things). */
         quiet(on) { quiet = !!on; },
         /** Distance at which things start melting into the sky. */

@@ -1,7 +1,7 @@
 # GameSpec v1 — Protocolo de diseño de juegos para LLMs
 
 Este documento define cómo **otra conversación / otro LLM** le entrega diseño de
-juego a este engine (ProceduralEngine, prototipado web WebGL). Todo lo que siga
+juego a este engine (Emoji Engine, prototipado web WebGL). Todo lo que siga
 este formato se **compila automáticamente a un mapa 3D jugable**.
 
 ## La idea
@@ -62,8 +62,8 @@ Reglas:
 
 ## Cómo se carga
 
-- **UI**: página MAPS → panel "Preset Maps" → botón **📋 Pegar GameSpec…** → compilar. Queda editable en el grid y jugable con Playtest.
-- **Programático** (para un LLM operando el navegador): `GameSpec.apply(textoDelSpec)` en consola de PLAY o MAPS. Devuelve `{ok, surface, cells, warnings}`.
+- **UI**: página MAP → panel "Preset Maps" → botón **📋 Pegar GameSpec…** → compilar. Queda editable en el grid y jugable con Playtest.
+- **Programático** (para un LLM operando el navegador): `GameSpec.apply(textoDelSpec)` en consola de PLAY o MAP. Devuelve `{ok, surface, cells, warnings}`.
 
 ## Cómo entregar un brief completo (para la otra conversación)
 
@@ -73,8 +73,8 @@ Un brief de juego útil para este engine incluye:
 2. **Modo base**: WALKER o DRIFT (o describir mecánica nueva — se evalúa esfuerzo).
 3. **1-5 mapas en GameSpec** (formato de arriba), con intención de diseño por mapa (1 línea: "el jugador debe descubrir el paso este", etc.).
 4. **Parámetros deseados** si difieren del default: velocidad, # de gemas, timing.
-5. **Animaciones**: la librería tiene WALK/RUN/JUMP/WAVE/IDLE/CELEBRATE/PICKUP/DANCE + clips custom por keyframes (editor MOVES). Pide poses/gestos nuevos en texto y se autorizan aquí.
-6. **Assets nuevos**: descríbelos por primitivas ("torre = 3 cubos apilados + cono"); el editor MODELS los construye.
+5. **Animaciones**: la librería tiene WALK/RUN/JUMP/WAVE/IDLE/CELEBRATE/PICKUP/DANCE + clips custom por keyframes (editor MOVE). Pide poses/gestos nuevos en texto y se autorizan aquí.
+6. **Assets nuevos**: descríbelos por primitivas ("torre = 3 cubos apilados + cono"); el editor MODEL los construye.
 
 Lo que NO hace v1 (pedir como texto, se implementa a mano): mecánicas de gameplay
 nuevas, lógica de NPC custom, múltiples pisos, grids >8×8, modos distintos a

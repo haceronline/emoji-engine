@@ -58,7 +58,7 @@ class MobileControls {
                 background: rgba(22,30,44,0.72); border: 1px solid rgba(120,150,190,0.4);
                 color: #e7eef8; font-size: 11px; font-weight: 700; gap: 2px;
             }
-            .mc-btn .mc-ico { font-size: 20px; line-height: 1; }
+            .mc-btn .mc-ico { font-size: 28px; line-height: 1; }
             .mc-btn.active { background: rgba(60,120,220,0.85); border-color: #cfe0f5; }
             .mc-btn.primary { width: 76px; height: 76px; }
         `;
@@ -137,7 +137,9 @@ class MobileControls {
         defs.forEach((d) => {
             const b = document.createElement('div');
             b.className = 'mc-btn' + (d.primary ? ' primary' : '');
-            b.innerHTML = `<span class="mc-ico">${d.ico}</span><span>${d.label}</span>`;
+            b.innerHTML = `<span class="mc-ico">${d.ico}</span>`;
+            b.setAttribute('role', 'button');
+            b.setAttribute('aria-label', d.label);
             const press = (on) => {
                 b.classList.toggle('active', on);
                 const im = this._input();
@@ -160,8 +162,7 @@ class MobileControls {
 if (typeof window !== 'undefined') {
     window.MobileControls = MobileControls;
     window.addEventListener('load', () => {
-        const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        if ((!/_studio$|\/customization$/.test(p) || p.endsWith('/scene_studio')) && MobileControls.shouldEnable()) {
+        if (/^(play|scenes)$/.test(document.documentElement.dataset.page) && MobileControls.shouldEnable()) {
             if (!window.__mobileControls) window.__mobileControls = new MobileControls();
         }
     });

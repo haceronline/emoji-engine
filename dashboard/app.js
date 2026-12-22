@@ -10,7 +10,7 @@ const engineState = {
     tagline:
       "Un motor 3D browser-nativo, raíz p5.js, que escala de un sketch de 60 segundos a un mundo interactivo completo — sin salir del editor.",
     sub:
-      "La ergonomía creativa de p5.js, la estructura de un engine real, la inmediatez de un notebook. Cinco studios (MODELS · MOVES · MAPS · CUSTOMS · PLAY) que escriben sobre un mismo data spine."
+      "La ergonomía creativa de p5.js, la estructura de un engine real, la inmediatez de un notebook. Cinco studios (MODEL · MOVE · MAP · ME · PLAY) que escriben sobre un mismo data spine."
   },
 
   // ── PILLARS (no se negocian) ───────────────────────────────────────
@@ -235,7 +235,7 @@ const engineState = {
     },
     {
       id: "MODELS",
-      name: "MODELS",
+      name: "MODEL",
       status: "Estable",
       statusDetail:
         "10 prefabs nuevos (Door/Flag/Barrier/Barrel/GasPump/Pine/Palm/Sign/TrashCan/BusStop), prefab dropdown categorizado, snap, paint mode, atajos de teclado, duplicate, reset transform. Camera bug fix.",
@@ -247,7 +247,7 @@ const engineState = {
     },
     {
       id: "MOVES",
-      name: "MOVES",
+      name: "MOVE",
       status: "En progreso",
       statusDetail:
         "Se eliminó el clip fantasma NewClip por default y se estabilizó flujo básico de creación.",
@@ -260,10 +260,10 @@ const engineState = {
     },
     {
       id: "MAPS",
-      name: "MAPS",
+      name: "MAP",
       status: "Estable",
       statusDetail:
-        "Rediseño v2 entregado: tabs 2D/3D, character teleport a spawn, walls thin con AABB rotación-aware, door integrado con MODELS, action panel agrupado (History/Selection/Collision/Generate), preset maps (Sunset Plaza + Neon Speedway), applyPreset con layering inteligente.",
+        "Rediseño v2 entregado: tabs 2D/3D, character teleport a spawn, walls thin con AABB rotación-aware, door integrado con MODEL, action panel agrupado (History/Selection/Collision/Generate), preset maps (Sunset Plaza + Neon Speedway), applyPreset con layering inteligente.",
       backlog: [
         "Grid fractal (sub-grids 8x8 hasta 3 niveles de profundidad — MapContracts ya lo soporta).",
         "Mapa preset adicional por contexto (Walker: interior, Drift: figure-8).",
@@ -287,7 +287,7 @@ const engineState = {
   // ── QUALITY CHECKLIST ─────────────────────────────────────────────
   qualityChecklist: [
     { label: "Smoke suite crítica", value: "PASS", tone: "ok" },
-    { label: "Contrato MAPS→PLAY", value: "Activo", tone: "ok" },
+    { label: "Contrato MAP→PLAY", value: "Activo", tone: "ok" },
     { label: "Lifecycle sin fugas (switch x100)", value: "PASS", tone: "ok" },
     { label: "VISION.md publicado", value: "DONE", tone: "ok" },
     { label: "ARCHITECTURE.md publicado", value: "DONE", tone: "ok" },

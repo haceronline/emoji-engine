@@ -4,15 +4,29 @@
 // '#' wall, '$' box, '.' mark, '@' you, ' ' floor. `best` is the fewest moves
 // that solve it (found by scripts/solve-puzzles.mjs, which also checks them).
 
+// On ice a box does not stop until something is in the way. `way` is one of the
+// shortest solutions (U D L R), for the player that shows how it goes.
+
+const PUZZLE_WORLDS = {
+    garden: { sky: [[120, 182, 232], [232, 244, 236]], land: '#a9d18a', floor: ['#ece3d3', '#e2d7c4'], wall: ['#5fae63', '#6bbb6c'], theme: 'hills', on: ['Flower', 'Mushroom'], near: ['Bush', 'Flower', 'Bench', 'Mushroom', 'Flower', 'Rock'], far: ['Tree', 'Birch', 'House', 'Pine', 'Tree', 'Fountain'] },
+    store: { sky: [[206, 120, 84], [255, 224, 170]], land: '#b9a58c', floor: ['#cfc7b8', '#c5bcab'], wall: ['#b5763f', '#c4854a'], theme: 'city', on: ['Barrel', 'Crate'], near: ['Barrel', 'Crate', 'Pipes', 'Barrier', 'Crate', 'Barrel'], far: ['Bldg', 'Container', 'Tank', 'Bldg', 'Container', 'Shop'] },
+    ice: { sky: [[104, 158, 220], [234, 244, 252]], land: '#eef5fb', floor: ['#c9ecf7', '#d8f3fb'], wall: ['#7fa9d8', '#8db7e4'], theme: 'hills', ice: true, on: ['Crystal', 'Rock'], near: ['Rock', 'Crystal', 'Log', 'Bush', 'Rock', 'Crystal'], far: ['Pine', 'Pine', 'House', 'Pine', 'Boulder', 'Pine'] },
+    space: { sky: [[8, 8, 30], [70, 44, 124]], land: '#4a4388', floor: ['#8d86c9', '#827abf'], wall: ['#4b56a8', '#5763b8'], theme: 'none', on: ['Crystal', 'Lantern'], near: ['Crystal', 'Rock', 'Alien', 'Lantern', 'Rock', 'Crystal'], far: ['Boulder', 'Robot', 'Boulder', 'Tank', 'Crystal', 'Boulder'] }
+};
+
 const PUZZLE_LEVELS = [
-    { name: 'One push', best: 6, map: ['#######', '##  . #', '##   ##', '#     #', '#  $  #', '#  @  #', '#######'] },
-    { name: 'Two of them', best: 12, map: ['########', '#.     #', '#    $ #', '# @$   #', '# #   .#', '#   # ##', '########'] },
-    { name: 'Opposite ways', best: 18, map: ['########', '#    # #', '#  #  .#', '#@ $   #', '#    $ #', '# # #  #', '#.# #  #', '########'] },
-    { name: 'Go around', best: 26, map: ['#########', '#    #  #', '##$   $@#', '#     # #', '#    #  #', '#      .#', '#   . # #', '#########'] },
-    { name: 'Three corners', best: 27, map: ['#########', '#    #  #', '#.  #   #', '##    $.#', '#   $ $@#', '#       #', '#.  # # #', '#########'] },
-    { name: 'Tight group', best: 36, map: ['#########', '# . ##  #', '#   #   #', '##      #', '#  .$ #.#', '#  # $$ #', '#   @ ###', '#       #', '#########'] },
-    { name: 'The columns', best: 44, map: ['##########', '#     . ##', '# #.   # #', '#        #', '# $$###$ #', '#   # #  #', '# @    # #', '#.#    # #', '##########'] },
-    { name: 'Long way home', best: 63, map: ['##########', '#   ##   #', '# $  ##  #', '##  $ #..#', '## ##  @ #', '#    #   #', '#   $.   #', '# ## ##  #', '##########'] }
+    { name: 'One push', emoji: '🌱', world: 'garden', best: 6, way: 'UUULUR', map: ['#######', '##  . #', '##   ##', '#     #', '#  $  #', '#  @  #', '#######'] },
+    { name: 'Two of them', emoji: '🌷', world: 'garden', best: 12, way: 'RRRURDUULLLL', map: ['########', '#.     #', '#    $ #', '# @$   #', '# #   .#', '#   # ##', '########'] },
+    { name: 'Opposite ways', emoji: '🐝', world: 'garden', best: 18, way: 'RRRDRDRUULLLLULDDD', map: ['########', '#    # #', '#  #  .#', '#@ $   #', '#    $ #', '# # #  #', '#.# #  #', '########'] },
+    { name: 'Go around', emoji: '📦', world: 'store', best: 26, way: 'LLLULDDDUUULDDDDRLLDRRURRR', map: ['#########', '#    #  #', '##$   $@#', '#     # #', '#    #  #', '#      .#', '#   . # #', '#########'] },
+    { name: 'Three corners', emoji: '🚚', world: 'store', best: 27, way: 'LRULLDLLURRRDDLLLLULDRUURUL', map: ['#########', '#    #  #', '#.  #   #', '##    $.#', '#   $ $@#', '#       #', '#.  # # #', '#########'] },
+    { name: 'Tight group', emoji: '🏗️', world: 'store', best: 36, way: 'RUULURURRDDDLLULDRDLLDLUUUUURDRRRURD', map: ['#########', '# . ##  #', '#   #   #', '##      #', '#  .$ #.#', '#  # $$ #', '#   @ ###', '#       #', '#########'] },
+    { name: 'First slide', emoji: '🧊', world: 'ice', best: 14, way: 'DRUURULLDLURUL', map: ['#######', '#.  # #', '##    #', '#     #', '#  @$##', '##    #', '#######'] },
+    { name: 'Two on ice', emoji: '⛄', world: 'ice', best: 24, way: 'DDDLLUUULDLDRDRUURULLDLU', map: ['########', '##. #  #', '##    @#', '#  $   #', '#    # #', '# # $  #', '#  .####', '########'] },
+    { name: 'Curling', emoji: '🐧', world: 'ice', best: 41, way: 'DDDLLUULURRRDDLDLUDLUUURRRRDRRUULDRDLLULD', map: ['#########', '#.  #  .#', '# ###   #', '#   @   #', '# $#    #', '#$ $  # #', '#   . # #', '#########'] },
+    { name: 'The columns', emoji: '🛸', world: 'space', best: 44, way: 'RUULRUURRRDRRDDLURULLLLULDLLDDDRRUUULLUURRRR', map: ['##########', '#     . ##', '# #.   # #', '#        #', '# $$###$ #', '#   # #  #', '# @    # #', '#.#    # #', '##########'] },
+    { name: 'Dark side', emoji: '🌙', world: 'space', best: 48, way: 'URRDRRRRUUULLLDLDDRRUULLUURURRRDDDULLLULDRDLLDLU', map: ['#########', '#  .    #', '# #  ## #', '#.#   $ #', '#     #$#', '#   #$ .#', '#@#     #', '#########'] },
+    { name: 'Long way home', emoji: '🚀', world: 'space', best: 63, way: 'LLULULULDDDDRDRRRRDRUULLDLLLULLDRRRRRURRUDDDLUUULLULLULDDDLDRRR', map: ['##########', '#   ##   #', '# $  ##  #', '##  $ #..#', '## ##  @ #', '#    #   #', '#   $.   #', '# ## ##  #', '##########'] }
 ];
 
 class PuzzleGame extends Game {
@@ -33,6 +47,8 @@ class PuzzleGame extends Game {
 
     _build() {
         this.map = PUZZLE_LEVELS[this.level].map;
+        this.world = PUZZLE_WORLDS[PUZZLE_LEVELS[this.level].world];
+        this.backdrop = { theme: this.world.theme, ground: 60 };
         this.rows = this.map.length; this.cols = this.map[0].length;
         this.boxes = []; this.marks = [];
         this.map.forEach((line, y) => [...line].forEach((c, x) => {
@@ -75,9 +91,11 @@ class PuzzleGame extends Game {
         this.pushing = null;
         if (box) {
             box.fx = box.x; box.fy = box.y; box.x += dx; box.y += dy;
+            while (this.world.ice && !this._wall(box.x + dx, box.y + dy) && !this._box(box.x + dx, box.y + dy)) { box.x += dx; box.y += dy; }
             this.pushing = box;
             this.sound('push');
         }
+        this.stepTime = 0.17 + (box ? (Math.abs(box.x - box.fx) + Math.abs(box.y - box.fy) - 1) * 0.05 : 0);
         this.moves += 1; this.k = 0;
         return true;
     }
@@ -170,28 +188,32 @@ class PuzzleGame extends Game {
 
     // ── Drawing ─────────────────────────────────────────────────────────────
     draw() {
-        background(236, 226, 210);
-        this._drawBackdropGradient([176, 198, 226], [246, 232, 212]);
+        const W = this.world;
+        background(...W.sky[1]);
+        this._drawBackdropGradient(...W.sky);
         this.applyShake();
         ambientLight(72, 72, 84);
         directionalLight(224, 212, 190, -0.45, 0.85, -0.35);
         const c = this.cell;
-        this.block(0, 34, 0, this.cols * c + 5200, 30, this.rows * c + 5200, '#a9d18a', 4);
-        AGDecor.draw(AGDecor.around('garden', { w: this.cols * c, d: this.rows * c, y: 34, gap: 330, count: 54, camera: PI, near: ['Bush_1', 'Flower_1', 'Bench_1', 'Mushroom_1', 'Flower_1', 'Rock_1'], far: ['Tree_1', 'Birch_1', 'House_1', 'Pine_1', 'Tree_1', 'Fountain_1'] }));
+        this.block(0, 34, 0, this.cols * c + 5200, 30, this.rows * c + 5200, W.land, 4);
+        const list = (l) => l.map((n) => `${n}_1`);
+        AGDecor.draw(AGDecor.around(`puzzle${this.level}`, { w: this.cols * c, d: this.rows * c, y: 34, gap: 330, count: 54, camera: PI, near: list(W.near), far: list(W.far) }));
         this.map.forEach((line, y) => [...line].forEach((ch, x) => {
             const p = this._at(x, y);
-            if (ch === '#') this.block(p.x, -62, p.z, c - 2, 96, c - 2, (x + y) % 2 ? '#6b7fb0' : '#7388bb', 9);
-            else this.block(p.x, 0, p.z, c, 34, c, (x + y) % 2 ? '#ece3d3' : '#e2d7c4', 4);
+            if (ch === '#') {
+                this.block(p.x, -62, p.z, c - 2, 96, c - 2, W.wall[(x + y) % 2], 9);
+                const n = (x * 7 + y * 13) % 9;
+                if (n < 2 && y < this.rows - 2) this.prop(W.on[n], p.x, -62, p.z, 52, n * 2 + x);
+            } else this.block(p.x, 0, p.z, c, 34, c, W.floor[(x + y) % 2], 4);
         }));
         this.marks.forEach((m) => { const p = this._at(m.x, m.y); this.ring(p.x, 1, p.z, 33, '#f0705c', 6); this.block(p.x, -2, p.z, 24, 4, 24, '#f0705c', 2); });
         this.boxes.forEach((b) => {
             const k = b === this.pushing ? this.k : 1, p = this._at(b.fx + (b.x - b.fx) * k, b.fy + (b.y - b.fy) * k);
             const on = k >= 1 && this._mark(b.x, b.y), s = 1 + Math.sin(b.press * PI) * 0.1;
-            push();
-            translate(p.x, 0, p.z); scale(s);
-            this.block(0, -82, 0, 84, 82, 84, on ? '#6ecf96' : '#d9a15f', 9);
-            this.block(0, -86, 0, 60, 8, 60, on ? '#a5ecc1' : '#efc48b', 4);
-            pop();
+            // Sad until it gets where it wants to be.
+            const t = millis() / 1000 + b.x, hop = on ? Math.abs(Math.sin(t * 4)) * 8 : 0;
+            this.block(p.x, -14, p.z, 78, 14, 78, on ? '#6ecf96' : '#d9a15f', 6);
+            this.prop(on ? 'Grin' : 'Sad', p.x, -14 - hop, p.z, 88 * s, this.camera.theta, 0, on ? Math.sin(t * 4) * 0.08 : 0);
         });
         this.body.draw();
         this.fx.draw();
