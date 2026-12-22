@@ -9,6 +9,8 @@ class KeyframeClip extends AnimationClip {
 
         // Tracks: { "propertyName": [ { t: 0, v: value }, ... ] }
         this.tracks = data ? data.tracks : {};
+        this.marks = (data && data.marks) || [];          // names of the key poses
+        if (data && data.recipe) this.recipe = data.recipe;       // how it was made, while nobody edits it
         this._pathCache = {};
         this._cursorCache = {};
         this._poseCache = this._createPoseCache();
@@ -199,6 +201,12 @@ class KeyframeClip extends AnimationClip {
         const leg = pose[legName];
         const a = this.config.anatomy;
         const has = (joint) => !!(this.tracks[`${legName}.${joint}`] || []).length;
+        this._solveLeg(pose, leg, a, has);
+        // footPitch is the sole against the floor; footAngle is against the shin.
+        if (has('footPitch')) leg.footAngle = leg.footPitch - Math.atan2(leg.anklePos.z - leg.kneePos.z, leg.anklePos.y - leg.kneePos.y);
+    }
+
+    _solveLeg(pose, leg, a, has) {
         if (!has('hipPos')) leg.hipPos.add(pose.bodyPos);
         if (has('kneePos')) return;
         const ik = InverseKinematics.solve(leg.hipPos, leg.anklePos, a.thighLength, a.shinLength, createVector(0, 0, -100));
@@ -377,7 +385,9 @@ class KeyframeClip extends AnimationClip {
             name: this.name,
             duration: this.duration,
             loop: this.loop,
-            tracks: this.tracks
+            tracks: this.tracks,
+            ...(this.marks.length ? { marks: this.marks } : {}),
+            ...(this.recipe ? { recipe: this.recipe } : {})
         };
     }
 }

@@ -25,7 +25,7 @@ Five integrated modules that all write into the same scene model:
 | Module | What you do |
 |---|---|
 | **MODEL** | Build assets from primitives & procedural prefabs |
-| **MOVE**  | Author animation clips on a rigged skeleton |
+| **MOVE**  | An animation desk: walks with attitude, actions, one-tap principles, onion skin, arcs, spacing and lessons |
 | **MAP**   | Paint a city on an 8 × 8 grid, then go inside any square and furnish it on another 8 × 8 |
 | **ME**     | Create who you play as, everywhere: on two legs, on four (eleven animals), or on wheels |
 | **PLAY**   | 7 games: Explorer, Drift, Platform, Runner, Golf, Puzzle, and Cinematic, where you act a take, film it and export your movie |
@@ -75,8 +75,8 @@ See [`VISION.md`](docs/VISION.md) for the full rationale.
 
 A proposal, open to discussion in [issues](https://github.com/haceronline/emoji-engine/issues). Also in the app, under **Info**.
 
-- **Ready** — seven games with worlds, missions, rivals and enemies · four editors that feed the games · people, animals and cars to play as · movies from a video · English and Spanish
-- **Now** — the same controls in every module · a five-minute guided tutorial
+- **Ready** — a road through every game and tool with a crown at the end · an animation desk with walks, actions, principles and lessons · seven games with worlds, missions, rivals and enemies · four editors that feed the games · people, animals and cars to play as · movies from a video · English and Spanish
+- **Now** — the same controls in every module
 - **Next** — your own moves for animals · share a map, a model or a character with a link · Cinematic that follows a moving camera, and hands and faces · variations of every model · bigger worlds that stay smooth on phones
 - **Later** — play with friends · plug in your own games · reference and examples for developers
 
@@ -125,6 +125,8 @@ you already have with `PW_CHANNEL=chrome npm run smoke`.
 | A new kind of ground or map tile | `src/studio/GridAuthoringCatalog.js` | `grass` |
 | A new animal | `src/graphics/Quadruped.js` → `KINDS` | `dog` |
 | A new body for the Runner | `src/games/runner/RunnerGame.js` → `RUNNER_BODIES` | `horse` |
+| A walk or an action for MOVE | `src/animation/Craft.js` → `WALKS`, `ACTIONS` | `strut` |
+| A stop on the road to the crown | `src/core/Quest.js` → `STOPS` | `PLATFORM/0` |
 | A new mannequin move | `src/graphics/Mannequin.js` → `MOVES` | `wave` |
 | A new starter scene | `src/scenes/SceneTemplates.js` | `stairs` |
 | A new puzzle | `src/games/puzzle/PuzzleGame.js` (check it with `node scripts/solve-puzzles.mjs`) | `One push` |

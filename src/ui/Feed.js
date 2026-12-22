@@ -8,6 +8,7 @@
 class Feed {
     constructor() {
         this.cards = [
+            { id: 'QUEST', icon: '👑', title: 'Win the game' },
             { id: 'WALKER', icon: '🏃', title: 'Explorer' },
             { id: 'DRIFT', icon: '🚗', title: 'Drift' },
             { id: 'ME', icon: '🙂', title: 'Be anyone', href: 'me/' },
@@ -32,7 +33,7 @@ class Feed {
         root.setAttribute('aria-label', 'Emoji Engine');
         root.innerHTML = `
             <div class="fd-bars"><i></i><i></i><b>● REC</b></div>
-            <div class="fd-card"><div class="fd-emoji" aria-hidden="true"></div><h2></h2><div><button class="fd-play std-btn std-btn-primary" aria-label="Play">▶</button></div></div>
+            <div class="fd-card"><div class="fd-emoji" aria-hidden="true"></div><h2></h2><div class="fd-road"></div><div><button class="fd-play std-btn std-btn-primary" aria-label="Play">▶</button></div></div>
             <div class="fd-rail">${this.cards.map((c, i) => `<button data-i="${i}">${c.icon}</button>`).join('')}</div>
             <button class="fd-next" aria-label="Next"><svg width="22" height="14" viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 9 9 9-9"/></svg></button>`;
         document.body.appendChild(root);
@@ -106,6 +107,9 @@ class Feed {
         this.text.querySelector('.fd-emoji').textContent = c.icon;
         this.text.classList.remove('away');
         this.root.dataset.card = c.id;
+        const road = this.text.querySelector('.fd-road'), next = AGQuest.next();
+        road.replaceChildren();
+        if (c.id === 'QUEST') { road.append(AGRoad.strip()); if (next) this.text.querySelector('.fd-emoji').textContent = AGQuest.done() ? `👑 › ${next.icon}` : '👑'; }
         this.root.querySelectorAll('.fd-rail button').forEach((b, i) => {
             b.setAttribute('aria-label', AGI18n.t(this.cards[i].title));
             b.setAttribute('aria-current', String(i === this.at));
@@ -119,6 +123,7 @@ class Feed {
         const c = this.cards[this.at];
         try { sessionStorage.setItem('ag_feed', '1'); } catch (e) { /* asks again next time */ }
         if (c.href && !back) { CONFIG.gameMode = this._was; AGSeam.go(c.href); return; }
+        if (c.id === 'QUEST' && !back) { document.body.classList.remove('ag-feed'); CONFIG.gameMode = this._was; if (AGQuest.next()) AGQuest.go(); else { this.play(true); AGRoad.show(); } return; }
         const mode = c.href || back ? this._was : c.id;
         CONFIG.gameMode = mode;
         CONFIG.save();

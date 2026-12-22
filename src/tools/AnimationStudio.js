@@ -83,8 +83,9 @@ function setup() {
         game.camera.floor = 0;
         game.camera.theta = 0.5;
         AGSeam.arrive(game.camera);
-        AGStage.phoneSheets([['#studio-sidebar-left', 'Move library'], ['#studio-inspector', 'Properties']]);
-        if (!studio.isPlaying) studio.togglePlay();     // open in motion
+        AGStage.phoneSheets([['#studio-sidebar-left', '📚'], ['#studio-inspector', '🎛️']]);
+        studio.overlay.showTab('walks');
+        studio.openCraft('Strut', Craft.walk(Craft.WALKS.strut.p, CONFIG.anatomy));     // open in motion
     } catch (e) {
         showError(e);
     }

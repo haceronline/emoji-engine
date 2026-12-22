@@ -78,6 +78,8 @@
                 duration: data.duration,
                 loop: data.loop !== false,
                 tracks: data.tracks || {},
+                ...(data.marks ? { marks: data.marks } : {}),
+                ...(data.recipe ? { recipe: data.recipe } : {}),
                 meta: mergedMeta
             };
             if (idx >= 0) list[idx] = clean; else list.push(clean);

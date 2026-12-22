@@ -454,7 +454,8 @@ async function main() {
         name: 'create-clip',
         ok: await (async () => {
           const before = await page.evaluate(() => Object.keys(window.game.character.animator.clips).length);
-          await page.getByRole('button', { name: 'New' }).click({ timeout: 8000 });
+          await page.evaluate(() => window.studio.overlay.showTab('library'));
+          await page.getByRole('button', { name: 'New', exact: true }).click({ timeout: 8000 });
           await page.waitForTimeout(150);
           const after = await page.evaluate(() => Object.keys(window.game.character.animator.clips).length);
           return after > before;
@@ -484,6 +485,20 @@ async function main() {
           } catch (e) {
             return false;
           }
+        })
+      }),
+      async (page) => ({
+        name: 'moves-craft',
+        ok: await page.evaluate(() => {
+          const s = window.studio, a = CONFIG.anatomy;
+          const all = Object.values(Craft.WALKS).map((w) => Craft.walk(w.p, a)).concat(Object.keys(Craft.ACTIONS).map((id) => Craft.action(id, a)));
+          return all.every((clip) => Object.keys(Craft.TOOLS).every((tool) => {
+            s.openCraft('Check', JSON.parse(JSON.stringify(clip)));
+            const long = s.duration, used = s.craftTool(tool), path = s.motion().path;
+            const good = path.every((j) => Object.values(j).every((v) => v.every(Number.isFinite)));
+            if (used) s.travel(true);
+            return good && Math.abs(s.duration - long) < 1e-6;
+          }));
         })
       }),
       async (page) => ({

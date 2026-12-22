@@ -59,6 +59,7 @@ class CustomizationEditor {
     apply(redraw = true) {
         updateAnatomyFromMeta();
         CONFIG.save();
+        AGQuest.did('me');
         if (typeof this.character.refresh === 'function') this.character.refresh();
         if (redraw) this.render();
     }
@@ -71,6 +72,7 @@ class CustomizationEditor {
         if (this.move.startsWith('m:')) this.move = 'IDLE';
         CONFIG.characterType = type === 'CAR' ? 'CAR' : 'WALKER';
         CONFIG.save();
+        AGQuest.did('me');
         this._makeCharacter();
         this.render();
     }

@@ -137,11 +137,14 @@ const AGShell = (function () {
 
     // ── After ───────────────────────────────────────────────────────────────
     function open(r) {
-        const g = window.game;
+        const g = window.game, stop = AGQuest.of(r.level), before = stop && AGQuest.isDone(stop);
         const score = r.score || null;
         const saved = r.goals.length || score
             ? AGProgress.saveRound(r.level, r.goals.map((q) => q[1]), score ? score.value : null, score && score.best)
             : { fresh: 0, stars: 0 };
+        const reached = stop && !before && AGQuest.isDone(stop) ? stop : null;
+        if (reached) AGQuest.tell(reached);
+        if (reached && reached.final) { AGRoad.ending(); return; }
         const show = (v) => (score.time ? clock(v) : String(Math.round(v)));
         const box = el('div', 'gs-box');
         const x = el('button', 'btn-icon gs-x', '✕'); x.title = 'Close'; x.onclick = () => { close(); if (g.resume) g.resume(); };
@@ -169,12 +172,20 @@ const AGShell = (function () {
             box.append(s);
         }
         if (saved.fresh) box.append(el('div', 'gs-prize', `+${saved.fresh * 2} 💎`));
+        if (reached) box.append(AGRoad.strip(reached));
         const actions = el('div', 'gs-actions');
         const button = (text, main, run) => { const b = el('button', 'std-btn' + (main ? ' std-btn-primary' : '')); say(b, text); b.onclick = run; actions.append(b); return b; };
         if (r.extra) button(r.extra[0], false, () => { close(); r.extra[1](); });
         const again = r.again ? button(r.again[0], !r.next, () => { close(); r.again[1](); }) : button(r.win ? 'Play again' : 'Try again', !r.next || !r.win, () => { close(); g.begin(); });
         result._main = again;
-        if (r.next && r.win) result._main = button('Next', true, () => { close(); r.next(); });
+        const onward = AGQuest.next();
+        if (reached && onward) {                       // the road goes on
+            const b = result._main = el('button', 'std-btn std-btn-primary', `▶ ${onward.icon}`);
+            b.title = onward.name; b.setAttribute('aria-label', onward.name);
+            again.classList.remove('std-btn-primary');
+            b.onclick = () => { close(); AGQuest.go(); };
+            actions.append(b);
+        } else if (r.next && r.win) result._main = button('Next', true, () => { close(); r.next(); });
         box.append(actions);
         result.textContent = '';
         result.append(box);
@@ -226,7 +237,7 @@ const AGShell = (function () {
         /** Something covers the game: it waits. */
         paused() {
             return document.body.classList.contains('play-panels-open')
-                || !!document.querySelector('dialog[open], #settings-backdrop.open')
+                || !!document.querySelector('dialog[open], #settings-backdrop.open, #ag-win')
                 || result && result.classList.contains('show');
         },
         refreshIntro: () => root && showIntro()

@@ -50,6 +50,7 @@ class Studio {
     selectClip(name) {
         if (this.game.character.animator.clips[name]) {
             this.currentClipName = name;
+            if (this.clip !== this.game.character.animator.clips[name]) { this._past = []; this._next = []; }
             this.clip = this.game.character.animator.clips[name];
             if (typeof AGContracts !== 'undefined' && this.clip && typeof this.clip.toJSON === 'function') {
                 AGContracts.assertAnimationClip(this.clip.toJSON(), 'Studio.selectClip');
@@ -265,6 +266,7 @@ class Studio {
     // Persist the current editable clip to the shared AnimationClipRegistry so
     // it shows up in ME (and anywhere else that installs registry clips).
     saveToLibrary() {
+        if (this.clip) this.clip.fresh = false;
         if (!(this.clip instanceof KeyframeClip)) {
             alert('Only editable clips can be saved. Bake a procedural clip or create a new one first.');
             return;
@@ -465,7 +467,7 @@ class Studio {
     }
 
     step(frames) {
-        this.currentTime += frames * (1 / 60);
+        this.currentTime = (Math.round(this.currentTime * 24) + frames) / 24;
         this._clampTime();
         this.isPlaying = false;
     }
@@ -589,12 +591,16 @@ class Studio {
     // ── Dopesheet operations (move/delete all keys at a time) ────────────────
     moveKeysAtTime(from, to) {
         if (!(this.clip instanceof KeyframeClip)) return 0;
+        this.checkpoint();
+        (this.clip.marks || []).forEach((m) => { if (Math.abs(m.t - from) < 0.02) m.t = to; });
         const clamped = Math.max(0, Math.min(this.duration, to));
         return this.clip.moveKeyframesAtTime(from, clamped);
     }
 
     removeKeysAtTime(time) {
         if (!(this.clip instanceof KeyframeClip)) return 0;
+        this.checkpoint();
+        this.clip.marks = (this.clip.marks || []).filter((m) => Math.abs(m.t - time) >= 0.02);
         return this.clip.removeKeyframesAtTime(time);
     }
 
@@ -631,7 +637,8 @@ class Studio {
         }
 
         // Force Animator to specific time
-        this.game.character.animator.currentTime = this.currentTime;
+        const held = this.view && this.view.twos ? Math.floor(this.currentTime * 12 + 1e-6) / 12 : this.currentTime;
+        this.game.character.animator.currentTime = held;
         // Pass zero velocity and ground height 0 for Studio preview to avoid NaN
         this.game.character.animator.update(0, this._zeroVelocity, 0); // Force pose recalculation
 
@@ -649,7 +656,8 @@ class Studio {
             let currentPos = this._getPoseValue(pose, this.selection.id);
             if (currentPos && typeof currentPos.x === 'number') {
                 // Gizmo lives in mesh world space so it sits on the joint.
-                this.gizmo.setPosition(this._poseToWorld(currentPos));
+                const figure = this.figureJoints && this.figureJoints(), on = figure && figure[this.selection.id];
+                this.gizmo.setPosition(on ? createVector(on[0], on[1], on[2]) : this._poseToWorld(currentPos));
             }
         }
 
@@ -663,7 +671,10 @@ class Studio {
         // Joints and gizmo go on top of the body, so they can always be grabbed.
         const gl = drawingContext;
         gl.disable(gl.DEPTH_TEST);
-        this._drawSkeleton(this.game.character.animator.pose);
+        if (this.drawGuides) this.drawGuides();
+        const figure = this.figureJoints && this.figureJoints();
+        if (figure) { if (!this.isPlaying) this.drawFigureRig(figure); }
+        else this._drawSkeleton(this.game.character.animator.pose);
 
         // Draw Gizmo only for viewport joint selections (not numeric channels).
         if (this.selection && !this.selection.channel) {
@@ -682,6 +693,7 @@ class Studio {
         if (this.selection && !this.selection.channel && !this.selection.arm) {
             let axis = this.gizmo.checkHit(mouseX, mouseY, this.game.camera);
             if (axis) {
+                this.checkpoint();
                 this.isDragging = true;
                 this.gizmo.selectedAxis = axis;
                 this.dragStartMouse.set(mouseX, mouseY);
@@ -695,7 +707,10 @@ class Studio {
 
         // 2. Check Joints
         let pose = this.game.character.animator.pose;
-        let hit = this.raycaster.intersectJoints(mouseX, mouseY, pose, (p) => this._poseToWorld(p));
+        const figure = this.figureJoints && this.figureJoints();
+        let hit = figure
+            ? this.raycaster.intersectObjects(mouseX, mouseY, Object.keys(figure).filter((id) => id !== 'neck').map((id) => ({ id, pos: createVector(figure[id][0], figure[id][1], figure[id][2]), radius: 14 })))
+            : this.raycaster.intersectJoints(mouseX, mouseY, pose, (p) => this._poseToWorld(p));
         if (hit) {
             if (hit.id.indexOf('arm.') === 0) {
                 this._beginArmDrag(hit);
@@ -712,6 +727,7 @@ class Studio {
     // The inspector selection is mapped to the matching rotation channel so the
     // numeric editor stays in sync with the viewport handle.
     _beginArmDrag(hit) {
+        this.checkpoint();
         const parts = hit.id.split('.');          // arm.<side>.<joint>
         const side = parts[1], joint = parts[2];
         const isElbow = (joint === 'elbow');

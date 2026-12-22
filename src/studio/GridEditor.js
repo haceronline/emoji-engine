@@ -800,7 +800,7 @@ class GridEditor {
             const draw = this.brushMode === 'RECT' ? GridAuthoringCatalog.applyRectStroke : GridAuthoringCatalog.applyLineStroke;
             draw(from, to, this.gridSize, (x, y) => this.handleCellClick(x, y, tool));
         }
-        if (this._strokeBefore !== JSON.stringify(this._snapshotGrid())) this._commit();
+        if (this._strokeBefore !== JSON.stringify(this._snapshotGrid())) { this._commit(); AGQuest.did('map'); }
         this._strokeBefore = this._strokeStartCell = this._strokeCurrentCell = this._fresh = null;
     }
 

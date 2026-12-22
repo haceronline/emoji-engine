@@ -23,7 +23,8 @@ const PLATFORM_WORLDS = {
     jungle: { top: '#4fae5b', body: '#6c7b58', sky: [[58, 128, 118], [206, 230, 196]], sea: '#3f7f62', foe: 'Alien', on: ['Mushroom', 'Bush', 'Flower'], isle: [['Temple', 'Palm'], ['Palm', 'Bush'], ['Arch', 'Tree'], ['Boulder', 'Palm']], grass: '#4fa055' },
     lava: { top: '#5a4a52', body: '#33282f', sky: [[66, 22, 32], [240, 112, 58]], sea: '#ff6a2b', glow: true, foe: 'Skull', on: ['Rock', 'Torch'], isle: [['Boulder', 'Torch'], ['Skull', 'Rock'], ['Temple', 'Torch'], ['Boulder', 'Rock']], grass: '#4a3b42' },
     candy: { top: '#ff9ccb', body: '#fff0f7', sky: [[150, 120, 230], [255, 206, 232]], sea: '#ffd9ec', foe: 'Love', on: ['Balloon', 'Flower'], isle: [['Balloon', 'Tree'], ['Fountain', 'Balloon'], ['Kiosk', 'Balloon'], ['Arcade', 'Balloon']], grass: '#c7f0d8' },
-    space: { top: '#8f86d8', body: '#3a3568', sky: [[6, 6, 24], [48, 32, 96]], sea: null, moon: true, foe: 'Alien', on: ['Crystal', 'Rock'], isle: [['Crystal', 'Rock'], ['Alien', 'Crystal'], ['Boulder', 'Crystal'], ['Robot', 'Tank']], grass: '#6a62a8' }
+    space: { top: '#8f86d8', body: '#3a3568', sky: [[6, 6, 24], [48, 32, 96]], sea: null, moon: true, foe: 'Alien', on: ['Crystal', 'Rock'], isle: [['Crystal', 'Rock'], ['Alien', 'Crystal'], ['Boulder', 'Crystal'], ['Robot', 'Tank']], grass: '#6a62a8' },
+    crown: { top: '#ffe08a', body: '#7b5bd6', sky: [[86, 52, 168], [255, 190, 150]], sea: '#ffd9b0', foe: 'Skull', on: ['Balloon', 'Crystal', 'Torch'], isle: [['House', 'Tree'], ['Palm', 'Tent'], ['Temple', 'Torch'], ['Balloon', 'Arcade'], ['Pine', 'Pine'], ['Bldg']], grass: '#8fd694' }
 };
 
 const PLATFORM_LEVELS = [
@@ -87,6 +88,14 @@ const PLATFORM_LEVELS = [
             ['b', 0, 0, 280, 280], ['b', 260, 100, 170, 170, { gem: 120 }], ['b', 300, 120, 160, 160, { gem: true, turn: 1 }], ['b', 320, 0, 180, 180, { move: [0, 200, 0, 4.4], gem: true }], ['c', 280, 200, 220, 220],
             ['b', 320, 60, 480, 230, { foe: 2, gem: true }], ['b', 300, 140, 150, 150, { gem: 140, turn: 1 }], ['f', 300, 60, 150, 150, { gem: true }], ['f', 300, 60, 150, 150, { side: 160, gem: true }], ['c', 320, 80, 220, 220, { turn: 1 }],
             ['b', 380, 0, 170, 170, { move: [220, 0, 0, 4], gem: true }], ['b', 340, 60, 300, 300, { spin: 4, gem: true }], ['s', 240, 0, 140, 140, { gem: 420 }], ['b', 200, 480, 200, 200, { gem: true }], ['e', 360, 60, 380, 380]
+        ]
+    },
+    {   // The end of the road (Quest.js): a little of every world, and the crown.
+        name: 'The crown', emoji: '👑', world: 'crown', final: true, blocks: [
+            ['b', 0, 0, 320, 320], ['b', 110, 30, 220, 220, { gem: true }], ['b', 120, 40, 460, 240, { foe: true, gem: true }], ['c', 120, 0, 260, 260, { turn: 1 }],
+            ['b', 200, 0, 190, 190, { move: [150, 0, 0, 4.2], gem: true }], ['c', 200, 0, 260, 260], ['f', 120, 30, 170, 170, { gem: true }], ['f', 120, 30, 170, 170], ['c', 120, 30, 260, 260, { turn: -1 }],
+            ['b', 120, 0, 300, 300, { spin: 5, gem: true }], ['c', 130, 40, 260, 260], ['b', 120, 0, 200, 200, { move: [0, 170, 0, 4.4], gem: true }], ['b', 120, 170, 460, 260, { foe: 2, gem: true, turn: 1 }], ['c', 120, 40, 260, 260],
+            ['s', 100, 0, 170, 170, { gem: 270 }], ['b', 90, 260, 260, 260, { gem: true }], ['s', 100, 0, 170, 170, { gem: 270 }], ['e', 90, 260, 460, 460]
         ]
     }
 ];
@@ -348,7 +357,8 @@ class PlatformGame extends Game {
         }
         if (b.kind === 'f') this.block(x, y - 2, z, b.w * 0.5, 3, 8, '#8a5a44', 1);
         if (b.kind === 's') this.block(b.x, y - 12 + Math.min(10, b.press * 9), b.z, 84, 12, 84, '#ffffff', 5);
-        if (b.kind === 'c' || b.kind === 'e') this._flag(b.x - b.w * 0.36, y, b.z + b.d * 0.36, b.kind === 'e' ? '#ffd24a' : b.i <= this.saved.i && b.i ? '#6ee7a8' : '#9aa0ae', b.kind === 'e' ? 1.5 : 1);
+        if (b.kind === 'e' && this.world === PLATFORM_WORLDS.crown) { this.block(b.x, y - 60, b.z + b.d * 0.2, 110, 60, 110, '#ffffff', 8); this.drawCrown(b.x, y - 74, b.z + b.d * 0.2, 1.5); }
+        else if (b.kind === 'c' || b.kind === 'e') this._flag(b.x - b.w * 0.36, y, b.z + b.d * 0.36, b.kind === 'e' ? '#ffd24a' : b.i <= this.saved.i && b.i ? '#6ee7a8' : '#9aa0ae', b.kind === 'e' ? 1.5 : 1);
         if (b.move) this.block(b.x, y - 2, b.z, 40, 3, 40, '#5b7cfa', 1);
         if (b.kind === 'b' && !light && !b.spin && b.i % 2) {      // something small in two corners
             const on = world.on, k = b.i % on.length, w = b.w / 2 - 30, d = b.d / 2 - 30;

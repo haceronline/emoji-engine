@@ -146,6 +146,7 @@
         },
 
         isHatUnlocked(hatName) {
+            if (hatName === 'crown' && typeof AGQuest !== 'undefined' && AGQuest.won()) return true;     // the prize of the road
             const item = UNLOCK_CATALOG.find(u => u.type === 'hat' && u.value === hatName);
             if (!item) return true;
             return this.totalGems() >= item.gemCost;

@@ -88,7 +88,7 @@ class Game {
         const levels = this.levels();
         this._emit('ag-round-over', {
             mode: this.id, win: true, goals: [], stats: [], level: this.recordId(),
-            next: levels && this.level < levels.length - 1 ? () => this.loadLevel(this.level + 1) : null, ...result
+            next: levels && this.level < levels.length - 1 && !(levels[this.level + 1].final && !AGQuest.open()) ? () => this.loadLevel(this.level + 1) : null, ...result
         });
     }
 
@@ -152,6 +152,28 @@ class Game {
         fill('#ffd24a'); ambientMaterial('#ffd24a');
         push(); translate(0, 13 * size, 0); cone(18 * size, 26 * size, 6, 1); pop();
         push(); translate(0, -7 * size, 0); rotateX(PI); cone(18 * size, 14 * size, 6, 1); pop();
+        pop();
+    }
+
+    /** The crown everybody is after. y = what it stands on. */
+    drawCrown(x, y, z, size = 1) {
+        const t = millis() / 1000, gold = '#ffd24a';
+        push();
+        noStroke();
+        translate(x, y - 46 * size + Math.sin(t * 2) * 8, z);
+        rotateY(t * 1.1); scale(size);
+        fill(gold); ambientMaterial(gold); emissiveMaterial(120, 84, 10);
+        cylinder(46, 26, 24, 1);
+        for (let i = 0; i < 6; i++) {
+            const a = i * TWO_PI / 6;
+            push();
+            translate(Math.sin(a) * 38, -30, Math.cos(a) * 38);
+            push(); rotateX(PI); cone(14, 40, 10, 1); pop();
+            fill(i % 2 ? '#ff5c7a' : '#5bd0ff'); ambientMaterial(i % 2 ? '#ff5c7a' : '#5bd0ff');
+            translate(0, -22, 0); sphere(8, 12, 10);
+            pop();
+            fill(gold); ambientMaterial(gold);
+        }
         pop();
     }
 

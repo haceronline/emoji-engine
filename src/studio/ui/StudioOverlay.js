@@ -83,6 +83,7 @@ class StudioOverlay {
         footer.lastChild.style.gridColumn = '1 / span 2';
         panel.appendChild(footer);
 
+        this._craftTabs(panel, search);
         this.container.appendChild(panel);
     }
 
@@ -150,16 +151,18 @@ class StudioOverlay {
         timeDisp.style.fontVariantNumeric = 'tabular-nums';
         timeDisp.style.whiteSpace = 'nowrap';
         timeDisp.style.marginLeft = '10px';
-        timeDisp.innerText = '000 / 060';
+        timeDisp.innerText = '00 / 48';
         this.timeDisplay = timeDisp;
         controls.appendChild(timeDisp);
 
         let spacer = document.createElement('div');
         spacer.style.flex = '1';
         controls.appendChild(spacer);
+        this._craftBar(controls, null);
 
         // ── Playback speed (slow-mo for reviewing fast clips) ─────────────
         let speedWrap = document.createElement('div');
+        speedWrap.className = 'speed-wrap';
         speedWrap.style.cssText = 'display:flex;align-items:center;gap:6px;margin-right:12px;';
         let speedLabel = document.createElement('span');
         speedLabel.style.cssText = 'font-size:12px;color:var(--c-text-dim);';
@@ -371,15 +374,17 @@ class StudioOverlay {
         if (!this.studio.enabled) return;
 
         // 1. Time display + playhead position
-        const frames = Math.floor(this.studio.currentTime * 60);
-        const totalFrames = Math.floor(this.studio.duration * 60);
-        this.timeDisplay.innerText = `${frames.toString().padStart(3, '0')} / ${totalFrames}`;
+        const frames = Math.floor(this.studio.currentTime * 24 + 0.001);
+        const totalFrames = Math.floor(this.studio.duration * 24 + 0.5);
+        this.timeDisplay.innerText = `${frames.toString().padStart(2, '0')} / ${totalFrames}`;
 
         const pct = this.studio.currentTime / Math.max(0.1, this.studio.duration || 0.1);
         this.timelineScrubber.style.left = (pct * 100) + '%';
 
         // 2. Keyframe diamond markers
         this._refreshKeyframeMarkers();
+        this._drawSpacing();
+        if (!this.studio.isPlaying || frameCount % 30 === 0) this._review();
 
         // 3. Inspector
         this._updateInspector();
@@ -401,7 +406,7 @@ class StudioOverlay {
         const clipKey = this.studio.currentClipName || '';
         const selectedId = this.studio.selection ? this.studio.selection.id : '';
         const procedural = typeof clip.getEditableParams === 'function';
-        const modeKey = `${clipKey}|${selectedId}|${procedural ? 'proc' : 'key'}`;
+        const modeKey = `${clipKey}|${selectedId}|${procedural ? 'proc' : 'key'}|${this.studio.craftRev || 0}`;
         const currentMode = this.inspectorContent.getAttribute('data-mode');
         if (currentMode !== modeKey) {
             this.inspectorContent.setAttribute('data-mode', modeKey);
@@ -438,7 +443,30 @@ class StudioOverlay {
 
             // Rig channel grid — the whole body is reachable here (not just
             // raycaster-pickable leg joints).
+            if (Object.keys(clip.tracks).length) this._craftSections(clip);
+            const whole = this.inspectorContent, joints = document.createElement('details');
+            joints.className = 'craft-joints';
+            joints.open = !!this.studio.selection || !Object.keys(clip.tracks).length;
+            joints.innerHTML = '<summary>Joints</summary>';
+            whole.appendChild(joints);
+            this.inspectorContent = joints;
             this._createChannelGrid();
+            this._jointFields(joints);
+            this.inspectorContent = whole;
+        }
+        if (!procedural && this.studio.selection) {
+            let pose = this.studio.game.character.animator.pose;
+            let val = this.studio._getPoseValue(pose, this.studio.selection.id);
+            if (val != null) {
+                if (this.studio.selection.type === 'scalar') this._updateScalarInput(val);
+                else this._updateVectorInput('pos', val);
+            }
+            this._updateEaseControl();
+        }
+    }
+
+    _jointFields() {
+            const selectedId = this.studio.selection ? this.studio.selection.id : '';
 
             const sel = this.studio.selection;
             if (!sel) {
@@ -462,17 +490,6 @@ class StudioOverlay {
             else this._createVectorInput('Value', selectedId, 'pos');
 
             this._createEaseControl();
-        }
-
-        if (!procedural && this.studio.selection) {
-            let pose = this.studio.game.character.animator.pose;
-            let val = this.studio._getPoseValue(pose, this.studio.selection.id);
-            if (val != null) {
-                if (this.studio.selection.type === 'scalar') this._updateScalarInput(val);
-                else this._updateVectorInput('pos', val);
-            }
-            this._updateEaseControl();
-        }
     }
 
     // Per-key interpolation control + delete, for the selected channel's key at

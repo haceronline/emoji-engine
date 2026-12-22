@@ -73,7 +73,7 @@ function setup() {
 
         // Resizing logic
         updateCanvasSize();
-        AGStage.phoneSheets([['#studio-sidebar-left', 'Your models'], ['#studio-inspector', 'Properties']]);
+        AGStage.phoneSheets([['#studio-sidebar-left', '📚'], ['#studio-inspector', '🎛️']]);
     } catch (e) {
         showError(e);
     }

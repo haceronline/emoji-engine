@@ -192,7 +192,9 @@ const Mannequin = (function () {
         const skull = (v) => chest(rx(ry(rz(v, H.z || 0), H.y || 0), H.x || 0));
         // p5 has y down; the figure has y up.
         const add = (o, d, k) => [o[0] + d[0] * k, o[1] - d[1] * k, o[2] + d[2] * k];
-        const j = {}, hip = [0, 0, 0], up = chest([0, -1, 0]);
+        const size = leg => Math.hypot(leg.kneePos.x - leg.hipPos.x, leg.kneePos.y - leg.hipPos.y, leg.kneePos.z - leg.hipPos.z) + Math.hypot(leg.anklePos.x - leg.kneePos.x, leg.anklePos.y - leg.kneePos.y, leg.anklePos.z - leg.kneePos.z);
+        const B = p.bodyPos || {}, unitOf = (THIGH + SHIN) / (size(p.leftLeg) || 170);
+        const j = {}, hip = [(B.x || 0) * unitOf, 0, (B.z || 0) * unitOf], up = chest([0, -1, 0]);
         j.neck = add(hip, up, SPINE);
         j.head = add(j.neck, skull([0, -1, 0]), 17);
         j.nose = add(j.head, skull([0, 0, 1]), 11);

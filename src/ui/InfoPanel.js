@@ -7,7 +7,7 @@ const INFO_MODULES = [
     ['▶️', 'PLAY', 'index.html', 'Seven games, from exploring a city to shooting your own movie. Every map and level can be played right away.'],
     ['🗺️', 'MAP', 'map/', 'Build a world on a grid of 8 × 8 plots. Open any plot and there are 8 × 8 squares more inside.'],
     ['🧊', 'MODEL', 'model/', 'Make anything out of simple shapes: move them, paint them, group them. It is saved to the library and ready for your maps.'],
-    ['🕺', 'MOVE', 'move/', 'Pose the skeleton, add keyframes, and your dance can be used in the games.'],
+    ['🕺', 'MOVE', 'move/', 'Start from a walk or an action, change its attitude, and apply the principles of animation with one tap: anticipation, weight, overlap, arcs. Your moves work in the games.'],
     ['🙂', 'ME', 'me/', 'Choose a body, a face, a hat, colors and a car. That is who you are in every game.']
 ];
 const INFO_STEPS = [
@@ -25,8 +25,8 @@ const INFO_TECH = [
     ['🌐', 'Hosting', 'A static site on GitHub Pages. It runs on computers and phones, with nothing to install']
 ];
 const INFO_ROADMAP = [
-    ['✅', 'Ready', ['Seven games, with worlds, missions, rivals and enemies', 'Four editors that feed the games', 'People, eleven animals and cars to play as', 'A Runner where you become whoever you meet', 'Movies from a video: people become mannequins, cuts become shots', 'English and Spanish']],
-    ['🔨', 'Now', ['The same controls in every module', 'A five-minute guided tutorial']],
+    ['✅', 'Ready', ['A road through every game and tool, with a crown at the end', 'An animation desk with walks, actions, principles and lessons', 'Seven games, with worlds, missions, rivals and enemies', 'Four editors that feed the games', 'People, eleven animals and cars to play as', 'A Runner where you become whoever you meet', 'Movies from a video: people become mannequins, cuts become shots', 'English and Spanish']],
+    ['🔨', 'Now', ['The same controls in every module']],
     ['🔜', 'Next', ['Your own moves for animals', 'Share a map, a model or a character with a link', 'Cinematic that follows a moving camera, and hands and faces', 'One tree, a whole forest: variations of every model', 'Bigger worlds that stay smooth on phones']],
     ['🔭', 'Later', ['Play with friends', 'Plug in your own games', 'Reference and examples for developers']]
 ];

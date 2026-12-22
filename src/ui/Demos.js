@@ -122,6 +122,15 @@ const AGDemos = (function () {
     const bounce = (k) => (k >= 1 ? 1 : k <= 0 ? 0 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2);
 
     const SHOWS = {
+        QUEST: () => show({
+            camera: (t) => ({ theta: Math.sin(t * 0.3) * 0.6, phi: 1.78, radius: 560, y: -40 }),
+            draw(g, t) {
+                const s = stage(g);
+                push(); translate(s.x, 0, s.z); rotateY(s.f); g.character.display(); pop();
+                g.drawCrown(s.x, -190, s.z, 1.15);
+                [[-120, -60], [120, -60], [-230, -140], [230, -140], [-70, -190], [70, -190]].forEach(([x, z], i) => figure(g, x, z, 0, i % 3 ? 'cheer' : 'dance', t + i * 0.7, i % 6));
+            }
+        }),
         ME: () => show({
             camera: (t) => ({ theta: Math.sin(t * 0.35) * 0.7, phi: 1.72, radius: 430 }),
             draw(g, t) {

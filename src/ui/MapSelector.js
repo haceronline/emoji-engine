@@ -112,7 +112,7 @@ class MapSelector {
         const g = window.game, levels = g && g.levels && g.levels();
         if (levels) {
             levels.forEach((level, i) => this._row({
-                emoji: level.emoji || i + 1, name: level.name || `Level ${i + 1}`, active: i === g.level, record: `${g.id}/${i}`, stars: g.id !== 'SCENES'
+                emoji: level.emoji || i + 1, name: level.name || `Level ${i + 1}`, active: i === g.level, locked: level.final && !AGQuest.open(), record: `${g.id}/${i}`, stars: g.id !== 'SCENES'
             }, () => g.loadLevel(i)));
             return;
         }
@@ -122,13 +122,14 @@ class MapSelector {
         }, () => this.applyPreset(preset)));
     }
 
-    _row({ emoji, name, active, record, stars }, onclick) {
+    _row({ emoji, name, active, record, stars, locked }, onclick) {
         const { stars: got } = AGProgress.record(record), row = document.createElement('button');
         row.className = 'ms-item' + (active ? ' active' : '');
         row.title = name;
         row.setAttribute('aria-label', name);
         row.innerHTML = `<span class="ms-emoji">${emoji}</span>${stars ? `<span class="ms-stars" aria-hidden="true">${[0, 1, 2].map((i) => (got >> i & 1 ? '<b>★</b>' : '★')).join('')}</span>` : ''}`;
-        row.onclick = onclick;
+        if (locked) { row.style.opacity = 0.45; row.querySelector('.ms-emoji').textContent = '🔒'; }
+        row.onclick = locked ? () => AGRoad.show() : onclick;
         this.host.appendChild(row);
     }
 
