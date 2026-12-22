@@ -311,6 +311,7 @@ const AGI18n = (function () {
     let lang = 'en';
     try {
         const asked = new URLSearchParams(location.search).get('lang') || localStorage.getItem(KEY);
+        if (/^(en|es)$/.test(asked)) localStorage.setItem(KEY, asked);      // so the next module opens the same
         if (asked === 'es') lang = 'es';
     } catch (e) { /* storage blocked: stay in English */ }
 
