@@ -31,6 +31,14 @@ class StreetLife {
             const w = walks[Math.floor((i + 0.5) / want * walks.length)];
             this.people.push(new NPC({ id: `walk_${i}`, x: w.x, z: w.z, walk: w, speed: 70 + rnd(i, 3) * 40, color: ['#e0529c', '#5b7cfa', '#ffd24a', '#6ee7a8'][i % 4] }));
         }
+        // Animals: pets in the city, others where there is no street.
+        const greens = [];
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (/[,:]/.test((plots[y] || '')[x] || '')) greens.push([X + x * 640 + 320, Z + y * 640 + 320]);
+        const kinds = want ? ['dog', 'cat', 'bunny', 'fox'] : ['horse', 'cow', 'lion', 'giraffe'];
+        for (let i = 0; i < Math.min(4, greens.length); i++) {
+            const [x, z] = greens[Math.floor((i + 0.5) / 4 * greens.length) % greens.length];
+            this.people.push(new NPC({ id: `pet_${i}`, x, z, patrolRadius: 150, speed: 60 + i * 12, animal: kinds[i] }));
+        }
     }
 
     update(dt, player, walls, height) {

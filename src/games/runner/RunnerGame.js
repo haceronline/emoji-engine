@@ -2,6 +2,8 @@
 // Runner: three lanes that get faster. Every row of obstacles has a way through:
 //   n  low fence, jump it      u  beam, slide under it      X  wall, change lane
 // 40 units are one metre.
+//
+// Whoever waits on the road lends you their body for a while, with their power.
 
 const RUNNER_ROWS = [                     // [metres from which it appears, lanes]
     [0, 'X..'], [0, '..X'], [0, '.X.'], [0, 'nnn'], [40, 'uuu'], [60, 'XX.'], [60, '.XX'], [60, 'X.X'],
@@ -18,8 +20,20 @@ const RUNNER_PLACES = [
     { emoji: '🌃', horizon: 'city', sky: [[12, 10, 44], [150, 44, 134]], road: '#2e3150', side: '#3f3f6b', sides: ['Bldg', 'Bldg', 'Shop', 'Bldg', 'Arch', 'Bldg'], near: ['StreetLamp', 'Arcade', 'Lantern', 'Vending', 'StreetLamp', 'Balloon'], wall: ['Arcade', 'Vending', 'Container'], low: 'Barrier', night: true }
 ];
 const RUNNER_PLACE = 400;                 // metres
-// What an emoji on the road gives: a heart, a magnet for gems, or nothing can stop you.
-const RUNNER_GIFTS = { Love: ['❤️', 0], Robot: ['🧲', 9], Cool: ['😎', 7] };
+// Bodies to borrow. `kind` is an animal of Quadruped.js, `prop` a model `tall` units high.
+//   leap  speed of the jump (your own is 660)   speed  how much faster      low   fits under beams
+//   smash goes through what it hits             pass   nothing touches it   fly   goes over everything
+//   magnet  gems come to it                     roll   turns like a ball
+const RUNNER_BODIES = {
+    bunny: { emoji: '🐰', kind: 'bunny', size: 1.15, secs: 10, leap: 980, low: true },
+    horse: { emoji: '🐴', kind: 'horse', size: 1, secs: 9, leap: 960, speed: 1.35 },
+    dog: { emoji: '🐶', kind: 'dog', size: 1.1, secs: 11, low: true, magnet: true },
+    elephant: { emoji: '🐘', kind: 'elephant', size: 0.95, secs: 8, smash: true },
+    car: { emoji: '🚗', prop: 'Car', tall: 92, secs: 7, speed: 1.55, smash: true },
+    ghost: { emoji: '👻', prop: 'Ghost', tall: 128, secs: 9, pass: true },
+    rock: { emoji: '🪨', prop: 'Boulder', tall: 112, secs: 8, speed: 1.2, smash: true, roll: true },
+    balloon: { emoji: '🎈', prop: 'Balloon', tall: 175, secs: 9, fly: 250 }
+};
 
 class RunnerGame extends Game {
     constructor() {
@@ -60,7 +74,7 @@ class RunnerGame extends Game {
         this.far = 0; this.vy = 0; this.y = 0; this.x = 0;
         this.pace = 0; this.hearts = 3; this.safe = 0; this.slide = 0;
         this.combo = 0; this.best = 0; this.got = 0;
-        this.rows = []; this.gems = []; this.gifts = []; this.power = null; this.powerFor = 0; this._gift = 90; this._zone = 0;
+        this.rows = []; this.gems = []; this.gifts = []; this.form = null; this.formFor = 0; this.been = new Set(); this._bag = []; this._gift = 34; this._zone = 0;
         this._next = 1100; this._last = null; this._told = 0;
         this._stick = 0; this._swipe = null;
         this.body.place(0, 0, 0, 0);
@@ -73,8 +87,8 @@ class RunnerGame extends Game {
 
     hud() {
         return {
-            stats: [['Metres', String(this.metres)], ['Gems', String(this.got)]], hearts: [this.hearts, 3],
-            note: this.power ? `${RUNNER_GIFTS[this.power][0]} ${Math.ceil(this.powerFor)}` : this.combo > 1 ? `${this.combo} in a row` : ''
+            stats: [['Metres', String(this.metres)], ['Gems', String(this.got)], ['Bodies', `${this.been.size}/${Object.keys(RUNNER_BODIES).length}`]], hearts: [this.hearts, 3],
+            note: this.form ? `${this.form.emoji} ${Math.ceil(this.formFor)}` : this.combo > 1 ? `${this.combo} in a row` : ''
         };
     }
 
@@ -94,9 +108,12 @@ class RunnerGame extends Game {
             for (let i = -1; i <= 1; i++) this.gems.push({ x: this.lanes[way], y: kind === 'n' ? -(i ? 78 : 108) : 0, z: z + i * 85, low: kind === 'u' });
         }
         if (m > this._gift) {
-            this._gift = m + 150 + Math.random() * 120;
-            const kinds = this.hearts < 3 ? ['Love', 'Robot', 'Cool', 'Love'] : ['Robot', 'Cool'];
-            this.gifts.push({ kind: kinds[Math.floor(Math.random() * kinds.length)], x: this.lanes[Math.floor(Math.random() * 3)], z: z + 300 });
+            this._gift = m + 110 + Math.random() * 60;
+            if (this.hearts < 3 && Math.random() < 0.4) this.gifts.push({ kind: 'Love', x: this.lanes[way], z: z + 260 });
+            else {                                                      // each body once before any comes back
+                if (!this._bag.length) this._bag = Object.keys(RUNNER_BODIES).sort(() => Math.random() - 0.5);
+                this.gifts.push({ kind: this._bag.pop(), x: this.lanes[way], z: z + 260 });
+            }
         }
         // Time to react shrinks slowly, never under 0.85 s.
         const pace = 420 + Math.min(1, m / 1500) * 480;
@@ -122,15 +139,17 @@ class RunnerGame extends Game {
         this._wantJump = input.tap('Space', 'KeyW', 'ArrowUp') || swipe === 'up' ? 0.14 : (this._wantJump || 0) - dt;
 
         // Speed builds up; a hit costs some of it.
-        const top = 420 + Math.min(1, this.metres / 1500) * 480;
+        const form = this.form || {};
+        const top = (420 + Math.min(1, this.metres / 1500) * 480) * (form.speed || 1);
         this.pace += (top - this.pace) * (1 - Math.exp(-1.6 * dt));
         this.far += this.pace * dt;
 
         const ground = this.y >= 0;
-        if (this._wantJump > 0 && ground) { this.vy = -660; this.y = -1; this.slide = 0; this._wantJump = 0; this.sound('jump'); this.fx.dust(this.x, 0, this.far, 4); }
-        if (down) { if (ground) { this.slide = 0.62; this.sound('dash'); } else this.vy = Math.max(this.vy, 900); this._wantSlide = !ground; }
+        if (form.fly) { this._wantJump = 0; this.vy = 0; this.y += (-form.fly - this.y) * (1 - Math.exp(-4 * dt)); }
+        if (this._wantJump > 0 && ground) { this.vy = -(form.leap || 660); this.y = -1; this.slide = 0; this._wantJump = 0; this.sound('jump'); this.fx.dust(this.x, 0, this.far, 4); }
+        if (down && !form.fly) { if (ground) { this.slide = 0.62; this.sound('dash'); } else this.vy = Math.max(this.vy, 900); this._wantSlide = !ground; }
         this.slide -= dt;
-        if (!ground || this.vy < 0) {
+        if (!form.fly && (!ground || this.vy < 0)) {
             this.vy += 2050 * dt; this.y += this.vy * dt;
             if (this.y >= 0) { this.y = 0; this.vy = 0; this.sound('land'); this.fx.dust(this.x, 0, this.far, 4); if (this._wantSlide) { this.slide = 0.5; this._wantSlide = false; } }
         }
@@ -140,17 +159,17 @@ class RunnerGame extends Game {
 
         while (this._next < this.far + 4200) this._addRow();
         this._meet();
-        this.powerFor -= dt;
-        if (this.powerFor <= 0) this.power = null;
+        if (this.form && (this.formFor -= dt) <= 0) this._become(null);
         this.gifts = this.gifts.filter((g) => {
             if (g.z < this.far - 200) return false;
-            if (Math.abs(g.z - this.far) > 50 || Math.abs(g.x - this.x) > 62 || this.y < -150) return true;
-            const [emoji, secs] = RUNNER_GIFTS[g.kind];
-            if (secs) { this.power = g.kind; this.powerFor = secs; } else this.hearts = Math.min(3, this.hearts + 1);
-            this.sound('objective'); this.fx.burst(g.x, -70, g.z, '#ffd24a', 18, 340); this.fx.pop(emoji, this.x, -240, this.far, true);
+            if (Math.abs(g.z - this.far) > 50 || Math.abs(g.x - this.x) > 62 || (this.y < -150 && !form.fly)) return true;
+            if (g.kind === 'Love') {
+                this.hearts = Math.min(3, this.hearts + 1);
+                this.sound('objective'); this.fx.burst(g.x, -70, g.z, '#ffd24a', 18, 340); this.fx.pop('❤️', this.x, -240, this.far, true);
+            } else this._become(g.kind);
             return false;
         });
-        if (this.power === 'Robot') this.gems.forEach((g) => { const d = g.z - this.far; if (d < 620 && d > -80) { const k = 1 - Math.exp(-9 * dt); g.x += (this.x - g.x) * k; g.y += (this.y - g.y) * k; g.z += (this.far + 30 - g.z) * k * 0.6; } });
+        if (form.magnet) this.gems.forEach((g) => { const d = g.z - this.far; if (d < 620 && d > -80) { const k = 1 - Math.exp(-9 * dt); g.x += (this.x - g.x) * k; g.y += (this.y - g.y) * k; g.z += (this.far + 30 - g.z) * k * 0.6; } });
         this.gems = this.gems.filter((g) => {
             if (g.z < this.far - 300) return false;
             if (Math.abs(g.z - this.far) > 45 || Math.abs(g.x - this.x) > 52 || Math.abs(g.y - this.y) > 72) return true;
@@ -165,14 +184,37 @@ class RunnerGame extends Game {
         this._pose(dt, (this.x - before) / Math.max(dt, 0.001));
     }
 
+    /** Leave this body for another one, or for your own (null). */
+    _become(id) {
+        const was = this.form, f = id ? RUNNER_BODIES[id] : null;
+        this.form = f;
+        this.formFor = f ? f.secs : 0;
+        this._grow = 0;
+        this.slide = 0;
+        this.safe = Math.max(this.safe, f ? 0.6 : 1.3);                     // time to land and look around
+        this.fx.burst(this.x, this.y - 70, this.far + 10, '#ffffff', 16, 420, 11);
+        this.fx.burst(this.x, this.y - 70, this.far + 10, '#ffd24a', 16, 300, 14);
+        this.sound(f ? 'victory' : 'dash');
+        if (!f) return;
+        const fresh = !this.been.has(id);
+        this.been.add(id);
+        this.fx.pop(f.emoji, this.x, this.y - 240, this.far, true);
+        if (fresh && this.been.size === Object.keys(RUNNER_BODIES).length) this.fx.pop('🌍 ∞', this.x, -300, this.far, true);
+        if (f.fly && !(was && was.fly)) {                                // up there, a road of gems
+            const reach = this.pace * f.secs * 0.85;
+            for (let d = 420, n = 0; d < reach; d += 120, n++) this.gems.push({ x: Math.sin(n * 0.32) * 125, y: -f.fly + 30, z: this.far + d });
+        }
+    }
+
     _meet() {
+        const form = this.form || {};
         for (const row of this.rows) {
             if (row.done || row.z > this.far) continue;
             row.done = true;
             const kinds = new Set([0, 1, 2].filter((i) => Math.abs(this.lanes[i] - this.x) < 74).map((i) => row.lanes[i]));
-            const hit = kinds.has('X') || (kinds.has('n') && this.y > -46) || (kinds.has('u') && this.slide <= 0);
+            const hit = !form.pass && !form.fly && ((kinds.has('X') && this.y > -165) || (kinds.has('n') && this.y > -46) || (kinds.has('u') && this.slide <= 0 && this.y > -178 && !(form.low && this.y > -20)));
             if (!hit) { this.combo += 1; this.best = Math.max(this.best, this.combo); if (this.combo % 10 === 0) this.fx.pop(`${this.combo} in a row!`, this.x, -230, this.far, true); continue; }
-            if (this.power === 'Cool') { this.sound('hit'); this.fx.shake = Math.max(this.fx.shake, 8); this.fx.burst(this.x, -70, row.z, '#ffd24a', 16, 420, 12); row.gone = true; continue; }      // straight through
+            if (form.smash) { this.sound('hit'); this.fx.shake = Math.max(this.fx.shake, 8); this.fx.burst(this.x, -70, row.z, '#ffd24a', 16, 420, 12); row.gone = true; continue; }      // straight through
             if (this.safe > 0) continue;
             this.combo = 0; this.hearts -= 1; this.safe = 1.5; this.pace *= 0.45;
             this.sound('hit');
@@ -187,8 +229,8 @@ class RunnerGame extends Game {
         const m = this.metres;
         this.finish({
             win: m >= 300, title: m >= 300 ? 'Great run' : 'Try again',
-            goals: [['Run 300 metres', m >= 300], ['Run 800 metres', m >= 800], ['Run 1500 metres', m >= 1500]],
-            score: { label: 'Metres', value: m, best: 'high' }, stats: [['Gems', this.got], ['Best streak', this.best]]
+            goals: [['Run 300 metres', m >= 300], ['Be 4 different things', this.been.size >= 4], ['Run 1000 metres', m >= 1000]],
+            score: { label: 'Metres', value: m, best: 'high' }, stats: [['Gems', this.got], ['Bodies', [...this.been].map((id) => RUNNER_BODIES[id].emoji).join('') || '0'], ['Best streak', this.best]]
         });
     }
 
@@ -207,7 +249,7 @@ class RunnerGame extends Game {
         c.update(dt, createVector(0, 0, this.pace), 0, b.facing);
         this.camera.theta = PI;
         this.camera.smooth = 30;
-        this.camera.update(createVector(this.x * 0.55, this.y * 0.25, this.far + 90), createVector(0, 0));
+        this.camera.update(createVector(this.x * 0.55, this.y * (this._sky = (this._sky || 0) + ((this.form && this.form.fly ? 0.95 : 0.25) - (this._sky || 0)) * (1 - Math.exp(-4 * dt))), this.far + 90), createVector(0, 0));
     }
 
     idle(dt) { this.pace *= 0.9; this._pose(dt, 0); }
@@ -238,12 +280,45 @@ class RunnerGame extends Game {
         this.rows.forEach((r, n) => { if (r.z > z0 - 300 && !r.gone) [0, 1, 2].forEach((l) => this._obstacle(r.lanes[l], this.lanes[l], r.z, l)); });
         this.gems.forEach((g) => { if (g.z < z0 + 2600) this.drawGem(g.x, g.y + (g.low ? 6 : 0), g.z, 0.8); });
         const s = millis() / 1000;
-        this.gifts.forEach((g) => { this.prop(g.kind, g.x, -26 - Math.sin(s * 4) * 10, g.z, 96, s * 2.4); this.ring(g.x, 0, g.z, 54, '#ffd24a', 6); });
+        this.gifts.forEach((g) => {
+            if (g.z > z0 + 3200) return;
+            this.ring(g.x, 0, g.z, 58 + Math.sin(s * 5) * 5, '#ffd24a', 7);
+            if (g.kind === 'Love') this.prop('Love', g.x, -26 - Math.sin(s * 4) * 10, g.z, 96, s * 2.4);
+            else this._thing(g.kind, g.x, -Math.abs(Math.sin(s * 5)) * 16, g.z, PI, 'cheer', s);
+        });
         if (this.y < 0) this.blob(this.x, 0, this.far, 34, 110);
-        if (this.power === 'Cool') this.ring(this.x, this.y - 4, this.far, 60 + Math.sin(s * 14) * 6, '#ffd24a', 9);
-        if (this.power === 'Robot') this.ring(this.x, this.y - 4, this.far, 60 + Math.sin(s * 14) * 6, '#6fd3ff', 9);
-        if (this.safe <= 0 || this.over || Math.floor(this.safe * 12) % 2 === 0) this.body.draw();
+        if (this.form) this.ring(this.x, this.y - 4, this.far, 60 + Math.sin(s * 14) * 6, this.form.magnet ? '#6fd3ff' : '#ffd24a', 9);
+        if (this.safe <= 0 || this.over || Math.floor(this.safe * 12) % 2 === 0) this._me(s);
         this.fx.draw();
+    }
+
+    // You: your own body, or the borrowed one wearing your hat (or a red cap).
+    _me(s) {
+        const f = this.form, last = f && this.formFor < 1.6 && Math.floor(this.formFor * 9) % 2 === 0;
+        if (!f || last) { this.body.draw(); return; }
+        this._grow = Math.min(1, (this._grow || 0) + deltaTime / 260);
+        const k = this._grow, pop = 1 + Math.sin(k * Math.PI) * 0.45 - (1 - k) * 0.6, id = Object.keys(RUNNER_BODIES).find((n) => RUNNER_BODIES[n] === f);
+        const act = this.over ? 'lie' : !this.started ? 'stand' : this.slide > 0 ? 'lie' : this.y < 0 ? (this.vy > 60 ? 'fall' : 'jump') : 'run';
+        this._thing(id, this.x, this.y, this.far, this.body.facing, act, s, pop, true);
+    }
+
+    _thing(id, x, y, z, turn, act, s, grow = 1, mine = false) {
+        const f = RUNNER_BODIES[id], own = CONFIG.accessories, hat = !mine ? null : own && own.type && own.type !== 'none' ? own : { type: 'cap', color: '#e8443a', secondaryColor: '#ffffff' };
+        push();
+        translate(x, y, z); rotateY(turn); scale(grow);
+        if (f.kind) {
+            scale(f.size);
+            Quadruped.draw(f.kind, act, s, this.far / 260, { face: CONFIG.face, hat, memo: mine ? this._memo || (this._memo = {}) : null });
+        } else {
+            const bob = f.pass ? -14 - Math.sin(s * 6) * 9 : 0, half = f.tall / 2;
+            if (f.roll && mine) { push(); translate(0, -half, 0); rotateX(-this.far / half); this.prop(f.prop, 0, half, 0, f.tall); pop(); }
+            else {
+                if (f.pass || f.fly) rotateZ(Math.sin(s * 3) * 0.08);
+                this.prop(f.prop, 0, bob, 0, f.tall);
+            }
+            if (hat) { const r = f.fly ? 20 : 30; translate(f.fly ? 6 : 0, bob - f.tall + r * (f.fly ? 1.1 : 0.72), 0); AGLook.hat(hat, [r, r, r]); }
+        }
+        pop();
     }
 
     _slab(x, y, z, w, d, c) {

@@ -52,12 +52,15 @@ class Character {
         }
     }
 
+    /** How tall it is, for what goes above the head. */
+    get tall() { const k = OrbitCamera.characterRenderHeight(this.config) / 160; return k * (this.renderer.skin === 'quadruped' ? Quadruped.height(this.config.meta.animal) : 164); }
+
     setState(newState) {
         this.physics.state = newState;
 
         // 'm:phone' = a move only the mannequin knows; the classic body dances.
         const own = newState.startsWith('m:');
-        this.ownMove = own && this.renderer.skin === 'mannequin' ? newState.slice(2) : null;
+        this.ownMove = own && this.renderer.skin !== 'classic' ? newState.slice(2) : null;
         if (own) newState = this.ownMove ? 'IDLE' : 'DANCE';
 
         // Map State to Clip

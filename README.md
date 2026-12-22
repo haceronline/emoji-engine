@@ -27,8 +27,8 @@ Five integrated modules that all write into the same scene model:
 | **MODEL** | Build assets from primitives & procedural prefabs |
 | **MOVE**  | Author animation clips on a rigged skeleton |
 | **MAP**   | Paint a city on an 8 × 8 grid, then go inside any square and furnish it on another 8 × 8 |
-| **ME**     | Create the character (and car) you play as, everywhere |
-| **PLAY**   | 7 games: Explorer, Drift, Platform, Runner, Golf, Puzzle, and Scenes, where you act a take, film it and export your movie |
+| **ME**     | Create who you play as, everywhere: on two legs, on four (eleven animals), or on wheels |
+| **PLAY**   | 7 games: Explorer, Drift, Platform, Runner, Golf, Puzzle, and Cinematic, where you act a take, film it and export your movie |
 
 …all in vanilla JavaScript, p5.js as the only runtime, no build step.
 
@@ -48,7 +48,7 @@ Open `index.html` and you're walking around in 10 seconds.
 | Surface | URL |
 |---|---|
 | Play (6 games)        | `/index.html` |
-| Scene creator         | `/scenes/` |
+| Cinematic             | `/cinematic/` |
 | Modeller              | `/model/` |
 | Animation             | `/move/` |
 | Map editor            | `/map/` |
@@ -75,20 +75,20 @@ See [`VISION.md`](docs/VISION.md) for the full rationale.
 
 A proposal, open to discussion in [issues](https://github.com/haceronline/emoji-engine/issues). Also in the app, under **Info**.
 
-- **Ready** — seven games with worlds, missions, rivals and enemies · four editors that feed the games · scenes from a video · English and Spanish
+- **Ready** — seven games with worlds, missions, rivals and enemies · four editors that feed the games · people, animals and cars to play as · movies from a video · English and Spanish
 - **Now** — the same controls in every module · a five-minute guided tutorial
-- **Next** — share a map, a model or a character with a link · scenes that follow a moving camera, and hands and faces · variations of every model · bigger worlds that stay smooth on phones
+- **Next** — your own moves for animals · share a map, a model or a character with a link · Cinematic that follows a moving camera, and hands and faces · variations of every model · bigger worlds that stay smooth on phones
 - **Later** — play with friends · plug in your own games · reference and examples for developers
 
 To add a language or fix a translation, see [`src/core/I18n.js`](src/core/I18n.js).
 
 ---
 
-## Scenes from a video
+## Movies from a video
 
-![Scene creator](docs/scenes.png)
+![Cinematic](docs/cinematic.png)
 
-In **Scenes** (PLAY), *Use a video…* → *Copy the movement* finds the people in each frame, turns every cut into a shot and frames it like the original. It runs in the browser: the video is never uploaded. The motion reader ([MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker), about 20 MB) is downloaded only when you use it.
+In **Cinematic** (PLAY), *Use a video…* → *Copy the movement* finds the people in each frame, turns every cut into a shot and frames it like the original. It runs in the browser: the video is never uploaded. The motion reader ([MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker), about 20 MB) is downloaded only when you use it.
 
 It reads one camera, so it has limits: up to 30 seconds and five people, a level and still camera within each shot, whole bodies in view, no hands or faces. Hidden limbs are a guess.
 
@@ -123,6 +123,8 @@ you already have with `PW_CHANNEL=chrome npm run smoke`.
 |---|---|---|
 | A new model | `src/studio/PrefabLibrary.js` → a recipe of a few lines | `Pine` |
 | A new kind of ground or map tile | `src/studio/GridAuthoringCatalog.js` | `grass` |
+| A new animal | `src/graphics/Quadruped.js` → `KINDS` | `dog` |
+| A new body for the Runner | `src/games/runner/RunnerGame.js` → `RUNNER_BODIES` | `horse` |
 | A new mannequin move | `src/graphics/Mannequin.js` → `MOVES` | `wave` |
 | A new starter scene | `src/scenes/SceneTemplates.js` | `stairs` |
 | A new puzzle | `src/games/puzzle/PuzzleGame.js` (check it with `node scripts/solve-puzzles.mjs`) | `One push` |
@@ -151,7 +153,7 @@ See [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full module map.
 
 Validated locally on **2026-12-22**:
 - `npm run smoke` — PASS
-- `npm run perf` — PASS (Explorer 41 fps, Drift 26 fps, target 24)
+- `npm run perf` — PASS (Explorer 38 fps, Drift 26 fps, target 24)
 - 12 strategic initiatives identified by multi-expert audit (see dashboard)
 
 ---

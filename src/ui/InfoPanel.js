@@ -21,13 +21,13 @@ const INFO_TECH = [
     ['⚡', 'Speed', 'Each model is baked into one mesh that stays on the graphics card, and only what the camera sees is drawn'],
     ['🧩', 'Code', 'Plain JavaScript with no build step: open a file, change it, reload'],
     ['💾', 'Data', 'The modules share one library. Everything you make is kept in this browser, with no account and no server'],
-    ['🎥', 'Video', 'Scenes can read the people in a video with MediaPipe. It runs on your device: the video is never uploaded'],
+    ['🎥', 'Video', 'Cinematic can read the people in a video with MediaPipe. It runs on your device: the video is never uploaded'],
     ['🌐', 'Hosting', 'A static site on GitHub Pages. It runs on computers and phones, with nothing to install']
 ];
 const INFO_ROADMAP = [
-    ['✅', 'Ready', ['Seven games, with worlds, missions, rivals and enemies', 'Four editors that feed the games', 'Scenes from a video: people become mannequins, cuts become shots', 'English and Spanish']],
+    ['✅', 'Ready', ['Seven games, with worlds, missions, rivals and enemies', 'Four editors that feed the games', 'People, eleven animals and cars to play as', 'A Runner where you become whoever you meet', 'Movies from a video: people become mannequins, cuts become shots', 'English and Spanish']],
     ['🔨', 'Now', ['The same controls in every module', 'A five-minute guided tutorial']],
-    ['🔜', 'Next', ['Share a map, a model or a character with a link', 'Scenes that follow a moving camera, and hands and faces', 'One tree, a whole forest: variations of every model', 'Bigger worlds that stay smooth on phones']],
+    ['🔜', 'Next', ['Your own moves for animals', 'Share a map, a model or a character with a link', 'Cinematic that follows a moving camera, and hands and faces', 'One tree, a whole forest: variations of every model', 'Bigger worlds that stay smooth on phones']],
     ['🔭', 'Later', ['Play with friends', 'Plug in your own games', 'Reference and examples for developers']]
 ];
 

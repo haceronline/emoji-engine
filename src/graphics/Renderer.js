@@ -182,7 +182,10 @@ class CharacterRenderer {
     }
 
     get skin() {
-        return this.config.meta.skin === 'mannequin' && typeof Mannequin !== 'undefined' && typeof AGShapes !== 'undefined' ? 'mannequin' : 'classic';
+        let skin = this.config.meta.skin;
+        // MOVE poses a person, whoever you are in the games.
+        if (skin === 'quadruped') { if (typeof Quadruped !== 'undefined' && document.documentElement.dataset.page !== 'move') return skin; skin = this.config.meta.biped; }
+        return skin === 'mannequin' && typeof Mannequin !== 'undefined' && typeof AGShapes !== 'undefined' ? 'mannequin' : 'classic';
     }
 
     /**
@@ -191,7 +194,9 @@ class CharacterRenderer {
      *   crouch: 0-1   onFeet: the game moves the character up and down itself
      */
     display(physicsState, extra = {}) {
-        if (this.skin === 'mannequin') { this._displayMannequin(physicsState, extra); return; }
+        const skin = this.skin;
+        if (skin === 'quadruped') { this._displayAnimal(physicsState, extra); return; }
+        if (skin === 'mannequin') { this._displayMannequin(physicsState, extra); return; }
         const crouch = extra.crouch || 0;
         push();
         if (crouch) scale(1 + crouch * 0.12, 1 - crouch * 0.42, 1 + crouch * 0.12);
@@ -205,6 +210,16 @@ class CharacterRenderer {
         const a = this.config.anatomy, floor = a.thighLength + a.shinLength;
         const low = Math.max(pose.leftLeg.anklePos.y, pose.rightLeg.anklePos.y);
         return Math.max(0, floor - low - 4);
+    }
+
+    _displayAnimal(pose, extra) {
+        const { kind, coat } = Quadruped.mine(this.config), act = extra.act || (extra.crouch > 0.5 ? 'lie' : Mannequin.TWINS[pose.state]) || 'dance';
+        const step = extra.step !== undefined ? extra.step : (pose.time || 0) / TWO_PI, t = millis() / 1000;
+        push();
+        if (act === 'jump' && !extra.onFeet) translate(0, -60 * Math.max(0, sin(t * 3.4)), 0);
+        scale(OrbitCamera.characterRenderHeight(this.config) / 160);
+        Quadruped.draw(kind, act, t, step, { coat, face: this.config.face, hat: this.config.accessories, build: this.config.meta.build, memo: this._memo || (this._memo = {}) });
+        pop();
     }
 
     _displayMannequin(pose, extra) {

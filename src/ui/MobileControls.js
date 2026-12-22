@@ -162,7 +162,7 @@ class MobileControls {
 if (typeof window !== 'undefined') {
     window.MobileControls = MobileControls;
     window.addEventListener('load', () => {
-        if (/^(play|scenes)$/.test(document.documentElement.dataset.page) && MobileControls.shouldEnable()) {
+        if (/^(play|cinematic)$/.test(document.documentElement.dataset.page) && MobileControls.shouldEnable()) {
             if (!window.__mobileControls) window.__mobileControls = new MobileControls();
         }
     });

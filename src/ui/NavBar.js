@@ -60,7 +60,7 @@ class NavBar {
         let existing = document.getElementById('engine-navbar');
         if (existing) existing.remove();
 
-        const here = document.documentElement.dataset.page, page = here === 'scenes' ? 'play' : here;      // Scenes is one of the games
+        const here = document.documentElement.dataset.page, page = here === 'cinematic' ? 'play' : here;      // Cinematic is one of the games
 
         const bar = document.createElement('nav');
         bar.id = 'engine-navbar';

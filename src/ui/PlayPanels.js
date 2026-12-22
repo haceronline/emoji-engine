@@ -1,7 +1,7 @@
 // src/ui/PlayPanels.js
 // The bar of emojis on the left: one per game (GameRegistry is the source of
 // truth), and below them the levels of this game, start over, and edit the map.
-// Names live in tooltips and labels. It is the same in PLAY and in SCENES, which is
+// Names live in tooltips and labels. It is the same in PLAY and in CINEMATIC, which is
 // one more game although it has its own page. While the levels are open, it pauses.
 
 class PlayPanels {
@@ -96,9 +96,9 @@ class PlayPanels {
         this._again.style.display = mode === 'SCENES' ? 'none' : '';
     }
 
-    /** SCENES lives on its own page; the other games share PLAY. */
+    /** CINEMATIC lives on its own page; the other games share PLAY. */
     static mode() {
-        if (document.documentElement.dataset.page === 'scenes') return 'SCENES';
+        if (document.documentElement.dataset.page === 'cinematic') return 'SCENES';
         return CONFIG.gameMode || 'WALKER';
     }
 
@@ -116,5 +116,5 @@ class PlayPanels {
 
 window.PlayPanels = PlayPanels;
 window.addEventListener('load', () => {
-    if (/^(play|scenes)$/.test(document.documentElement.dataset.page)) window.__playPanels = new PlayPanels();
+    if (/^(play|cinematic)$/.test(document.documentElement.dataset.page)) window.__playPanels = new PlayPanels();
 });

@@ -13,7 +13,7 @@ const ME_OWN_MOVES = ['phone', 'talk', 'listen', 'look', 'point', 'crouch', 'sit
 // What each move looks like in one emoji; your own ones go by their name
 const ME_ICONS = {
     IDLE: '🧍', WALK: '🚶', RUN: '🏃', JUMP: '🦘', WAVE: '👋', DANCE: '🕺', CELEBRATE: '🎉',
-    'm:phone': '📱', 'm:talk': '💬', 'm:listen': '👂', 'm:look': '👀', 'm:point': '👉', 'm:crouch': '🧎', 'm:sit': '🪑', 'm:slide': '🛝'
+    'm:phone': '📱', 'm:talk': '💬', 'm:listen': '👂', 'm:look': '👀', 'm:point': '👉', 'm:crouch': '🧎', 'm:sit': '🪑', 'm:slide': '🛝', 'm:lie': '🛌'
 };
 const ME_ACCENTS = ['#5b7cfa', '#8b5cf6', '#e0529c', '#f0692e', '#12a37a'];
 
@@ -31,6 +31,9 @@ class CustomizationEditor {
         this.render();
     }
 
+    get isAnimal() { return !this.isCar && CONFIG.meta.skin === 'quadruped'; }
+    /** What the panel shows: on two legs, on four, or driving. */
+    get kind() { return this.isCar ? 'CAR' : this.isAnimal ? 'ANIMAL' : 'WALKER'; }
     get isCar() { return CONFIG.characterType === 'CAR'; }
 
     _makeCharacter() {
@@ -61,8 +64,12 @@ class CustomizationEditor {
     }
 
     setCharacterType(type) {
-        if (type !== 'WALKER' && type !== 'CAR') return;
-        CONFIG.characterType = type;
+        const meta = CONFIG.meta;
+        if (type === 'ANIMAL') { if (meta.skin !== 'quadruped') meta.biped = meta.skin; meta.skin = 'quadruped'; }
+        else if (type === 'WALKER') { if (meta.skin === 'quadruped') meta.skin = meta.biped || 'mannequin'; }
+        else if (type !== 'CAR') return;
+        if (this.move.startsWith('m:')) this.move = 'IDLE';
+        CONFIG.characterType = type === 'CAR' ? 'CAR' : 'WALKER';
         CONFIG.save();
         this._makeCharacter();
         this.render();
@@ -71,11 +78,15 @@ class CustomizationEditor {
     setTheme(name) {
         const theme = CONFIG.themes[name];
         if (!theme || this._blocked('theme', name)) return;
+        if (this.isAnimal) { CONFIG.meta.coat = { head: theme.head, body: theme.body, limb: theme.limb, shoes: theme.shoes }; this.apply(); return; }
         Object.assign(CONFIG.colors, theme);
         CONFIG.accessories.color = theme.limb;
         CONFIG.accessories.secondaryColor = theme.chest;
         this.apply();
     }
+
+    /** Another animal, in its own colours. */
+    setAnimal(kind) { CONFIG.meta.animal = kind; CONFIG.meta.coat = null; this.apply(); }
 
     setSkin(skin) {
         CONFIG.meta.skin = skin;
@@ -86,6 +97,7 @@ class CustomizationEditor {
 
     /** One of the four colours of a person (or the two of a car). */
     setColor(part, hex) {
+        if (this.isAnimal) { CONFIG.meta.coat = { ...Quadruped.mine(CONFIG).coat, [part]: hex }; this.apply(false); return; }
         const parts = { head: ['head', 'neck'], body: ['body', 'belly', 'chest'], limb: ['limb', 'shoulder'], shoes: ['shoes'] }[part];
         parts.forEach((key) => { CONFIG.colors[key] = hex; });
         this.apply(false);
@@ -108,7 +120,7 @@ class CustomizationEditor {
         CONFIG.meta.height = Math.random();
         CONFIG.meta.build = Math.random();
         const face = CONFIG.face;
-        CONFIG.meta.skin = pick(['classic', 'mannequin']);
+        if (this.isAnimal) { CONFIG.meta.animal = pick(Object.keys(Quadruped.KINDS)); CONFIG.meta.coat = null; } else CONFIG.meta.skin = pick(['classic', 'mannequin']);
         face.style = pick(Object.keys(AGLook.EXPRESSIONS).concat('Emoji'));
         face.emoji = pick(ME_EMOJIS);
         face.eyeSize = 3 + Math.random() * 7;
@@ -116,6 +128,7 @@ class CustomizationEditor {
         face.smile = Math.random() * 1.4 - 0.4;
         face.mouthWidth = 6 + Math.random() * 14;
         CONFIG.accessories.type = pick(Object.keys(AGLook.HATS).filter((id) => !this._cost('hat', id)));
+        if (this.isAnimal) { this.apply(); return; }
         this.setTheme(pick(Object.keys(CONFIG.themes).filter((t) => !this._cost('theme', t))));
     }
 
@@ -182,12 +195,13 @@ class CustomizationEditor {
     _allMoves() {
         const known = ME_MOVES.map(([id]) => id);
         const saved = (typeof AnimationClipRegistry !== 'undefined') ? AnimationClipRegistry.names() : [];
+        if (this.isAnimal) return ME_MOVES.concat([['m:sit', 'Sit'], ['m:lie', 'Lie down'], ['m:look', 'Look around']]);
         const own = CONFIG.meta.skin === 'mannequin' ? ME_OWN_MOVES.map((id) => ['m:' + id, Mannequin.MOVES[id].name]) : [];
         return ME_MOVES.concat(own, saved.filter((n) => !known.includes(n)).map((n) => [n, n]));
     }
 
     render() {
-        const c = CONFIG.colors, face = CONFIG.face;
+        const animal = this.isAnimal, c = animal ? Quadruped.mine(CONFIG).coat : CONFIG.colors, face = CONFIG.face;
         const theme = Object.keys(CONFIG.themes).find((n) => ['body', 'limb', 'head', 'shoes'].every((k) => CONFIG.themes[n][k] === c[k]));
         const seg = (method, options, current) => `<div class="ag-seg">${options.map(([id, label]) =>
             `<button data-do="${method}" data-arg="${id}" title="${label[1]}" aria-label="${label[1]}" aria-pressed="${id === current}">${label[0]}</button>`).join('')}</div>`;
@@ -236,16 +250,17 @@ class CustomizationEditor {
             </section>`;
 
         this.scroll.innerHTML = `
-            ${seg('setCharacterType', [['WALKER', ['🧍', 'On foot']], ['CAR', ['🚗', 'Driving']]], CONFIG.characterType)}
-            ${this.isCar ? '' : `<section class="me-section"><div class="me-grid two">
+            ${seg('setCharacterType', [['WALKER', ['🧍', 'Two legs']], ['ANIMAL', ['🐕', 'Four legs']], ['CAR', ['🚗', 'Driving']]], this.kind)}
+            ${animal ? `<section class="me-section"><div class="me-grid four">${Object.entries(Quadruped.KINDS).map(([id, k]) => tile('setAnimal', id, id === Quadruped.mine(CONFIG).kind, 0, `<i class="ico" style="font-style:normal">${k.icon}</i>`, k.name)).join('')}</div></section>`
+            : this.isCar ? '' : `<section class="me-section"><div class="me-grid two">
                 ${tile('setSkin', 'mannequin', mannequin, 0, '<i class="ico" style="font-style:normal">🧍</i>', 'Mannequin')}
                 ${tile('setSkin', 'classic', !mannequin, 0, '<i class="ico" style="font-style:normal">🤖</i>', 'Classic')}</div></section>`}
             <section class="me-section">
                 <div class="me-grid four">${themes}</div>
                 <div class="me-swatches${this.isCar ? ' two' : ''}">${this.isCar
                 ? swatch('🚗', 'Body', 'color', 'limb', c.limb) + swatch('🪟', 'Cabin', 'color', 'body', c.chest)
-                : swatch('🙂', 'Head', 'color', 'head', c.head) + swatch('👕', 'Top', 'color', 'body', c.body)
-                    + swatch('👖', mannequin ? 'Legs' : 'Limbs', 'color', 'limb', c.limb) + swatch('👟', 'Shoes', 'color', 'shoes', c.shoes)}</div>
+                : swatch('🙂', 'Head', 'color', 'head', c.head) + swatch(animal ? '🧥' : '👕', animal ? 'Body' : 'Top', 'color', 'body', c.body)
+                    + swatch(animal ? '🦵' : '👖', mannequin || animal ? 'Legs' : 'Limbs', 'color', 'limb', c.limb) + swatch(animal ? '🐾' : '👟', animal ? 'Paws' : 'Shoes', 'color', 'shoes', c.shoes)}</div>
                 <div id="me-gems"><span>💎 <b>${gems}</b></span><span>${next ? `🔒 ${next.gemCost}` : '🏆'}</span></div>
                 <div class="me-bar"><i style="width:${next ? Math.round(gems / next.gemCost * 100) : 100}%"></i></div>
             </section>

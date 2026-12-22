@@ -1,5 +1,5 @@
 // src/scenes/SceneStudio.js
-// SCENES: place people and things, frame it shot by shot, play it, export it.
+// CINEMATIC: place people and things, frame it shot by shot, play it, export it.
 // Or start from a video: people become mannequins and the cuts become shots.
 //
 // It is one more game: same menu, goals and result as the others (GameShell.js
@@ -329,6 +329,31 @@ class SceneStudio {
     }
 
     // ── Drawing ─────────────────────────────────────────────────────────────
+    /** The animal this actor is, or null for people. */
+    animalOf(person) { return person.who === 'me' ? (CONFIG.meta.skin === 'quadruped' ? Quadruped.mine(CONFIG).kind : null) : person.animal || null; }
+
+    // Where an animal is and what it does; people have joints instead.
+    _animalAt(person, time) {
+        const { i, shot, local } = this.at(time), take = this.takeOf(person, i);
+        if (take.off) return null;
+        if (this.act && this.act.person === person && this.act.now) { const n = this.act.now; return { x: n[0], y: n[1], z: n[2], rot: n[3], move: n[4], step: n[5], t: millis() / 1000 }; }
+        if (take.acted) return { ...this._actedAt(take.acted, local), t: time };
+        const spot = this._spot(take, local, shot.dur), move = take.move || 'stand', stride = (Mannequin.MOVES[move] || {}).stride;
+        return { x: spot.x, y: move === 'sit' ? take.seat || 0 : 0, z: spot.z, rot: spot.rot, move, step: stride ? spot.gone / stride : 0, t: time + (person.phase || 0) };
+    }
+
+    _drawAnimal(person, kind, time) {
+        const a = this._animalAt(person, time), l = person.look;
+        if (!a) return;
+        const coat = person.who === 'me' ? Quadruped.mine(CONFIG).coat : l && l.skin ? { head: l.skin, body: l.top, limb: l.legs, shoes: l.shoes } : null;
+        const face = { ...CONFIG.factory.face, style: l && l.face !== 'none' ? l.face : 'Geometric' }, hat = person.who === 'me' ? CONFIG.accessories : l && { type: l.hat, color: l.hatColor, secondaryColor: '#ffffff' };
+        push();
+        translate(a.x, -a.y, a.z);
+        rotateY(a.rot);
+        Quadruped.draw(kind, a.move, a.t, a.step, { coat, face: person.who === 'me' ? CONFIG.face : face, hat, build: person.who === 'me' ? CONFIG.meta.build : undefined });
+        pop();
+    }
+
     jointsAt(person, time) {
         const { i, shot, local } = this.at(time);
         const take = this.takeOf(person, i);
@@ -405,6 +430,8 @@ class SceneStudio {
     _drawPerson(person, time) {
         const { i, local, shot } = this.at(time), take = this.takeOf(person, i);
         if (take.off) return;
+        const kind = this.animalOf(person);
+        if (kind && !take.track) { this._drawAnimal(person, kind, time); return; }
         const live = this.act && this.act.person === person ? this.act.now : null;
         if (person.who !== 'me' || take.track || (CONFIG.meta.skin === 'mannequin' && !AnimationClipRegistry.names().includes(take.move))) {
             const joints = this.jointsAt(person, time);
@@ -435,7 +462,7 @@ class SceneStudio {
     _styleOf(person) {
         if (person.who === 'me') return AGLook.style(CONFIG);
         const l = person.look;
-        if (!l) return person.color;
+        if (!l) return { skin: person.color, top: person.color, legs: person.color, shoes: person.color, face: { ...CONFIG.factory.face, style: 'Geometric' } };
         return { skin: l.skin, top: l.top, legs: l.legs, shoes: l.shoes, face: { ...CONFIG.factory.face, style: l.face }, hat: { type: l.hat, color: l.hatColor, secondaryColor: '#ffffff' } };
     }
 
@@ -474,6 +501,8 @@ class SceneStudio {
 
     _where(kind, o) {
         if (kind === 'objects') return { x: o.x, z: o.z };
+        const a = this.animalOf(o) && !this.takeOf(o, this.at(this.time).i).track ? this._animalAt(o, this.time) : null;
+        if (a) return { x: a.x, z: a.z };
         const j = this.jointsAt(o, this.time);
         if (!j) return { x: 0, z: 0 };
         return { x: (j.hL[0] + j.hR[0]) / 2, z: (j.hL[2] + j.hR[2]) / 2 };
@@ -643,6 +672,7 @@ class SceneStudio {
         const { shot, i } = this.at(this.time), n = this.scene.people.length;
         const c = shot.from, side = ((n % 5) - 2) * 60;
         const p = { id: this._uid(), who, color: SCENE_COLORS[n % 3], phase: n * 0.7, takes: {} };
+        if (who === 'animal') p.animal = Object.keys(Quadruped.KINDS)[n % Object.keys(Quadruped.KINDS).length];
         const spot = { x: Math.round(c.x + Math.cos(c.yaw) * side), z: Math.round(c.z - Math.sin(c.yaw) * side), rot: c.yaw, move: 'stand' };
         p.takes[this.scene.shots[0].id] = spot;
         if (i) p.takes[shot.id] = { ...spot };
@@ -790,7 +820,7 @@ class SceneStudio {
             if (found && !found.shots.some((s) => s.people.length)) AGStage.toast('No people found in this video');
             else if (found) this._useCapture(found);
         } catch (e) {
-            console.warn('[SCENES] capture:', e.message);
+            console.warn('[CINEMATIC] capture:', e.message);
             AGStage.toast(navigator.onLine === false ? 'The first time needs a connection' : 'This video could not be read');
         }
         said.remove();
@@ -988,7 +1018,7 @@ class SceneStudio {
         this.videoBox.id = 'sc-videobox';
 
         const people = el('div', 'map-tools');
-        [['🧍', 'Mannequin', 'mannequin'], ['🙂', 'Me', 'me']].forEach(([icon, name, who]) => people.append(this._tile(icon, name, () => this.addPerson(who))));
+        [['🧍', 'Mannequin', 'mannequin'], ['🐕', 'Animal', 'animal'], ['🙂', 'Me', 'me']].forEach(([icon, name, who]) => people.append(this._tile(icon, name, () => this.addPerson(who))));
         const cats = el('select', 'ag-select');
         cats.setAttribute('aria-label', 'Objects');
         PrefabLibrary.categories().forEach((c) => cats.append(new Option(c.label, c.id)));
@@ -1134,12 +1164,16 @@ class SceneStudio {
             return f;
         };
         if (o && this.selected.kind === 'people') {
-            const take = this.takeOf(o, i), title = el('h3', 'ag-shell-header', o.who === 'me' ? 'Me' : 'Mannequin');
+            const take = this.takeOf(o, i), kind = this.animalOf(o), title = el('h3', 'ag-shell-header', o.who === 'me' ? 'Me' : kind ? Quadruped.KINDS[kind].name : 'Mannequin');
             const here = document.createElement('input');
             here.type = 'checkbox'; here.checked = !take.off;
             here.onchange = () => { this.editTake(o).off = !here.checked; this._changed(); };
             out.push(title, this._row('In this shot', here));
-            if (o.who !== 'me') {
+            if (o.who !== 'me' && kind) {
+                const kinds = el('div', 'sc-moves');
+                Object.entries(Quadruped.KINDS).forEach(([id, k]) => { const b = this._tile(k.icon, k.name, () => { o.animal = id; delete o.look; this._changed(); }); b.classList.toggle('active', id === kind); kinds.append(b); });
+                out.push(kinds, ...this._outfit(o));
+            } else if (o.who !== 'me') {
                 const dots = el('div', 'sc-dots');
                 SCENE_COLORS.forEach((c) => { const b = el('button', '', null, () => { o.color = c; delete o.look; this._changed(); }); b.style.background = c; b.setAttribute('aria-pressed', String(o.color === c && !o.look)); b.setAttribute('aria-label', c); dots.append(b); });
                 out.push(dots, ...this._outfit(o));
@@ -1151,8 +1185,9 @@ class SceneStudio {
             out.push(el('div', 'map-section', 'Move in this shot'));
             const moves = el('div', 'sc-moves');
             const add = (id, icon, name) => { const b = this._tile(icon, name, () => this.setMove(o, id)); b.classList.toggle('active', take.move === id && !take.track && !take.acted); moves.append(b); };
-            Object.entries(Mannequin.MOVES).forEach(([id, m]) => { if (o.who !== 'me' || SCENE_ME[id] || CONFIG.meta.skin === 'mannequin') add(id, m.icon, m.name); });
-            if (o.who === 'me' && typeof AnimationClipRegistry !== 'undefined') AnimationClipRegistry.names().forEach((n) => add(n, '⭐', n));
+            if (kind) [...Quadruped.MOVES.filter((id) => id !== 'jump'), 'push'].forEach((id) => { const m = Mannequin.MOVES[id]; if (m) add(id, m.icon, m.name); });
+            else Object.entries(Mannequin.MOVES).forEach(([id, m]) => { if (o.who !== 'me' || SCENE_ME[id] || CONFIG.meta.skin === 'mannequin') add(id, m.icon, m.name); });
+            if (o.who === 'me' && !kind && typeof AnimationClipRegistry !== 'undefined') AnimationClipRegistry.names().forEach((n) => add(n, '⭐', n));
             out.push(moves);
             if (!take.track && !take.acted && !take.off) {
                 if (take.to) out.push(el('p', 'ag-panel-note', 'Drag the blue ring to choose where they go.'));
@@ -1197,11 +1232,12 @@ class SceneStudio {
     // Clothes, face and hat of a mannequin: the same pieces as in ME.
     _outfit(o) {
         const el = this._el.bind(this);
-        const dress = (part) => { o.look = { ...(o.look || { skin: o.color, top: o.color, legs: o.color, shoes: o.color, face: 'none', hat: 'none', hatColor: '#3b2417' }), ...part }; this._changed(); };
+        const fur = o.animal ? Quadruped.coat(o.animal) : null, bare = fur ? { skin: fur.head, top: fur.body, legs: fur.limb, shoes: fur.shoes, face: 'Geometric' } : { skin: o.color, top: o.color, legs: o.color, shoes: o.color, face: 'Geometric' };
+        const dress = (part) => { o.look = { ...(o.look || { ...bare, hat: 'none', hatColor: '#3b2417' }), ...part }; this._changed(); };
         const swatches = el('div', 'me-swatches');
-        [['skin', 'Head'], ['top', 'Top'], ['legs', 'Legs'], ['shoes', 'Shoes']].forEach(([part, name]) => {
+        [['skin', 'Head'], ['top', fur ? 'Body' : 'Top'], ['legs', 'Legs'], ['shoes', fur ? 'Paws' : 'Shoes']].forEach(([part, name]) => {
             const w = el('label', 'me-swatch'), i = document.createElement('input');
-            i.type = 'color'; i.value = o.look ? o.look[part] : o.color;
+            i.type = 'color'; i.value = (o.look || bare)[part];
             i.onchange = () => dress({ [part]: i.value });
             w.append(i, el('span', '', name));
             swatches.append(w);
@@ -1215,10 +1251,10 @@ class SceneStudio {
         };
         const clothes = el('button', 'std-btn std-btn-quiet', 'Surprise me', () => {
             const pick = (a) => a[Math.floor(Math.random() * a.length)], themes = Object.values(CONFIG.themes).filter((t) => t.head !== t.body), t = pick(themes);
-            dress({ skin: pick(['#f2c9a4', '#c68a5e', '#8d5a3b', '#e8b48c', t.head]), top: t.body, legs: t.limb, shoes: t.shoes, face: pick(['Geometric', 'happy', 'wink', 'cool']), hat: pick(['hair', 'cap', 'beanie', 'headphones']), hatColor: pick(['#3b2417', '#1c1c22', '#b5562b', '#d8b25a', t.limb]) });
+            dress({ skin: pick(['#ffc93c', '#ffc93c', t.head]), top: t.body, legs: t.limb, shoes: t.shoes, face: pick(['Geometric', 'happy', 'wink', 'cool']), hat: pick(['hair', 'cap', 'beanie', 'headphones']), hatColor: pick(['#3b2417', '#1c1c22', '#b5562b', '#d8b25a', t.limb]) });
         });
         const names = (list) => Object.entries(list).map(([id, v]) => [id, v.name || v.label || v]);
-        return [swatches, choose('Face', names(AGLook.EXPRESSIONS).filter(([id]) => id !== 'Emoji'), o.look ? o.look.face : 'none', 'face'), choose('Hat', names(AGLook.HATS), o.look ? o.look.hat : 'none', 'hat'), clothes];
+        return [swatches, choose('Face', names(AGLook.EXPRESSIONS).filter(([id]) => id !== 'Emoji'), (o.look || bare).face, 'face'), choose('Hat', names(AGLook.HATS), o.look ? o.look.hat : 'none', 'hat'), clothes];
     }
 
     _tick() {

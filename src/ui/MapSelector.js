@@ -156,7 +156,7 @@ if (typeof window !== 'undefined') {
     window.MapSelector = MapSelector;
 
     window.addEventListener('load', () => {
-        if (/^(play|scenes)$/.test(document.documentElement.dataset.page)) {
+        if (/^(play|cinematic)$/.test(document.documentElement.dataset.page)) {
             // Defer slightly so App (window.game) and PlayPanels (#play-drawer) exist.
             const tryInit = (tries) => {
                 if (window.game && document.getElementById('play-drawer')) {

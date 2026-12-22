@@ -14,7 +14,7 @@ class Feed {
             { id: 'PLATFORM', icon: '🦘', title: 'Platform' },
             { id: 'MAP', icon: '🗺️', title: 'Build a city', href: 'map/' },
             { id: 'RUNNER', icon: '💨', title: 'Runner' },
-            { id: 'SCENES', icon: '🎬', title: 'Shoot a movie', href: 'scenes/' },
+            { id: 'SCENES', icon: '🎬', title: 'Shoot a movie', href: 'cinematic/' },
             { id: 'GOLF', icon: '⛳', title: 'Golf' },
             { id: 'MOVE', icon: '🕺', title: 'Invent a dance', href: 'move/' },
             { id: 'PUZZLE', icon: '🧩', title: 'Puzzle' },

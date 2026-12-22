@@ -1,5 +1,5 @@
 // src/ui/GameShell.js
-// Everything on screen around a game, the same for all of them (SCENES too):
+// Everything on screen around a game, the same for all of them (CINEMATIC too):
 //   before    what to do and with which keys, until the first input
 //   during    numbers, hearts, gems and a meter, from game.hud()
 //   after     the three goals of the level as stars, the record, and what is next
@@ -20,7 +20,7 @@ const AGShell = (function () {
 
     // On screen, an emoji says it; the words stay for tooltips and screen readers.
     const ICONS = {
-        Time: '⏱️', Falls: '🪂', Strokes: '🏌️', Par: '⛳', Moves: '👣', 'In place': '📦', Metres: '📏', Gems: '💎', Lap: '🏁', Drift: '🌀', Score: '🌀', Flags: '🚩', Place: '🏆', 'Win the race': '🥇', 'Deliver every box': '📦', 'Take everyone to the party': '🎉', 'Keep all your hearts': '❤️', 'Do not fall': '🪂 0', 'Best lap': '⚡', 'Best streak': '🔥', Coins: '🪙',
+        Time: '⏱️', Falls: '🪂', Strokes: '🏌️', Par: '⛳', Moves: '👣', 'In place': '📦', Metres: '📏', Bodies: '🎭', 'Be 4 different things': '🎭 4', Gems: '💎', Lap: '🏁', Drift: '🌀', Score: '🌀', Flags: '🚩', Place: '🏆', 'Win the race': '🥇', 'Deliver every box': '📦', 'Take everyone to the party': '🎉', 'Keep all your hearts': '❤️', 'Do not fall': '🪂 0', 'Best lap': '⚡', 'Best streak': '🔥', Coins: '🪙',
         Boost: '⚡', 'To the flag': '🚩', Power: '💪', Checkpoint: '🚩', '+1 stroke': '💦 +1', 'The flag is open!': '🔓🚩', 'Last lap!': '🏁 1', 'E: go in': '🚪 E', 'E: go out': '🚪 E',
         'Hole in one!': '🤯', 'Under par!': '😎', Par_: '👍', 'In the hole': '⛳', 'Reach the flag': '🚩', 'Collect every gem': '💎', 'Get it in the hole': '⛳', 'Finish the race': '🏁', 'Pass every checkpoint': '🏁', 'Put every box in place': '📦',
         'Play again': '🔄', 'Try again': '🔄', Next: '▶', Seconds: '⏱️', 'Keep editing': '✏️', 'Save the video': '💾', 'Act it yourself': '🎭', 'Place the camera yourself': '🎥', 'Use 3 shots or more': '🎞️ ≥ 3'

@@ -1,6 +1,6 @@
 // src/graphics/Look.js
 // Faces and hats, shared by every skin (the classic body and the mannequin) and
-// by the people in SCENES.
+// by the people in CINEMATIC.
 //
 // Both draw in "head space": the origin is the centre of the head, x to its
 // right on screen, y down, z out of the face. A head is an ellipsoid with radii

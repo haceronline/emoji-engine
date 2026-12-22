@@ -57,6 +57,17 @@ const AGBackdrop = (function () {
         return g;
     });
 
+    // Two eyes and a mouth on a ball of radius r
+    function smile(r, x, y, z, turn, color) {
+        push();
+        translate(x, y, z); if (turn) rotateY(turn);
+        fill(color);
+        const dot = (u, v, w, h) => { push(); translate(u * r, v * r, Math.sqrt(1 - u * u - v * v) * r); scale(w * r, h * r, w * r * 0.6); sphere(1, 10, 8); pop(); };
+        dot(-0.3, -0.18, 0.09, 0.14); dot(0.3, -0.18, 0.09, 0.14);
+        for (let i = -4; i <= 4; i++) dot(i * 0.095, 0.4 - i * i * 0.0125, 0.055, 0.055);
+        pop();
+    }
+
     HORIZON.snow = HORIZON.hills;
     const show = (g, c) => { fill(c[0], c[1], c[2]); model(g); };
 
@@ -81,8 +92,10 @@ const AGBackdrop = (function () {
                 rotateY(a);
                 scale(Math.max(0.001, 1 - fade));
                 model(cloud(i % 3));
+                if (i % 2 === 0) smile(230, 0, -40, -300, PI, '#7d8ba3');
                 pop();
             }
+            if (!fade) this._sun(dark, cam, t);
             const line = HORIZON[theme];
             if (line) {
                 translate(0, ground, 0);
@@ -93,6 +106,20 @@ const AGBackdrop = (function () {
             pop();
             if (!dark && birds && !fade) this._birds(cam, t, ground, birds, mix(top, [20, 24, 34], 0.75));
             AGWorld.quiet(false);
+        },
+
+        // The sun, or the moon at night, always in a good mood.
+        _sun(dark, cam, t) {
+            push();
+            translate(2900, cam.eyeY - 2150, 7000);
+            rotateY(Math.PI + 0.39);
+            rotateX(-0.27);
+            const c = dark ? [255, 244, 205] : [255, 208, 62];
+            if (!dark) for (let i = 0; i < 12; i++) { push(); rotateZ(i / 12 * TWO_PI + t * 0.05); translate(0, -860, 60); fill(255, 172, 51); rotateX(Math.PI); cone(130, 300, 4, 1); pop(); }
+            fill(c[0], c[1], c[2]);
+            sphere(620, 28, 20);
+            smile(620, 0, 0, 0, 0, dark ? '#a58a55' : '#7a4a12');
+            pop();
         },
 
         _birds(cam, t, ground, count, ink) {

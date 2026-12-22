@@ -62,7 +62,10 @@ const CONFIG = {
     meta: {
         height: 0.5,
         build: 0.5,
-        skin: 'mannequin'        // 'mannequin' | 'classic'
+        skin: 'mannequin',       // 'mannequin' | 'classic' | 'quadruped'
+        biped: 'mannequin',      // the one to go back to from an animal
+        animal: 'dog',           // see Quadruped.js
+        coat: null               // its colours, once painted
     },
     anatomy: {
         thighLength: 80,
@@ -187,7 +190,7 @@ const CONFIG = {
 
         // Who never chose a look gets the smiling mannequin too.
         const c = data && data.colors;
-        if (c && data.meta && data.meta.skin !== 'mannequin' && c.head === '#FFFFFF' && c.body === '#EEEEEE' && c.limb === '#2A2A2A') { delete data.colors; delete data.meta; delete data.face; }
+        if (c && data.meta && data.meta.skin === 'classic' && c.head === '#FFFFFF' && c.body === '#EEEEEE' && c.limb === '#2A2A2A') { delete data.colors; delete data.meta; delete data.face; }
 
         if (data) {
             try {

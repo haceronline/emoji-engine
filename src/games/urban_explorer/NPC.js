@@ -3,7 +3,7 @@
 //
 // Scoped on purpose (no pathfinding): an NPC patrols a small loop around its
 // home point and, when the player comes near, stops and turns to face them
-// with a friendly wave. They are the same mannequins that act in SCENES.
+// with a friendly wave. They are the same mannequins that act in CINEMATIC.
 
 class NPC {
     constructor(opts = {}) {
@@ -29,12 +29,13 @@ class NPC {
         n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0;
         const pick = (list, k) => list[(n >>> k) % list.length];
         this.look = {
-            skin: pick(['#f2c9a4', '#c68a5e', '#8d5a3b', '#e8b48c'], 2), top: pick([this.color, '#5b7cfa', '#e0529c', '#6ee7a8', '#ffd24a'], 5),
+            skin: '#ffc93c', top: pick([this.color, '#5b7cfa', '#e0529c', '#6ee7a8', '#ffd24a'], 5),
             legs: pick(['#27364f', '#3a3f4a', '#6b4a35'], 8), shoes: pick(['#ffffff', '#22252c'], 11), build: 0.3 + (n % 5) / 8,
-            face: { ...CONFIG.factory.face, style: pick(['Geometric', 'happy'], 3) },
+            face: { ...CONFIG.factory.face, style: pick(['Geometric', 'happy', 'wink', 'cool', 'happy'], 3) },
             hat: { type: pick(['hair', 'cap', 'beanie', 'hair'], 6), color: pick(['#3b2417', '#1c1c22', '#b5562b', '#d8b25a'], 9), secondaryColor: '#ffffff' }
         };
         this._wave = 0;
+        this.animal = opts.animal || null;        // on four legs: see Quadruped.js
     }
 
     // dt seconds; playerPos is a p5.Vector (or {x,z}); getHeight(x,z) optional.
@@ -85,6 +86,12 @@ class NPC {
 
     display() {
         const t = millis() / 1000 + this.phase0, greeting = this.state === 'REACT';
+        if (this.animal) {
+            push(); translate(this.pos.x, this.pos.y, this.pos.z); rotateY(this.facing);
+            Quadruped.draw(this.animal, greeting ? 'sit' : 'walk', t, this._walked / 138, { face: this.look.face, memo: this._memo || (this._memo = {}) });
+            pop();
+            return;
+        }
         const j = Mannequin.pose(greeting ? 'wave' : 'walk', t, this._walked / 138);
         push();
         translate(this.pos.x, this.pos.y, this.pos.z);

@@ -111,7 +111,7 @@ const AGStage = (function () {
                 AGWorld.grid();
             }
             ambientLight(104, 108, 124);
-            directionalLight(255, 246, 226, -0.5, 0.85, -0.4);
+            directionalLight(226, 214, 196, -0.5, 0.85, -0.4);
             directionalLight(120, 150, 210, 0.7, 0.3, 0.4);
             if (world && AGWorld.lit) return;
             push();

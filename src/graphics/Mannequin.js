@@ -1,5 +1,5 @@
 // src/graphics/Mannequin.js
-// The smooth figure: the actors of SCENES and a skin in ME. It is drawn from 17
+// The smooth figure: the actors of CINEMATIC and a skin in ME. It is drawn from 17
 // joints, which come from a move below, from a video (see VideoPose.js) or from
 // any clip of the classic character (fromPose).
 //
@@ -164,14 +164,14 @@ const Mannequin = (function () {
         girth = 1;
         const at = (k) => [j.head[0] + up[0] * k, j.head[1] + up[1] * k, j.head[2] + up[2] * k];
         const right = cross(up, front);
-        const round = look.face && look.face !== 'none';               // an emoji needs a round head
-        if (round) between(HEAD, at(-14), at(16), 14.6, 14.6, right); else between(HEAD, at(-13), at(14), 10, 11.8, right);
+        const top = at(5), R = 18.5;                                   // a ball, like an emoji
+        push(); translate(top[0], -top[1], top[2]); sphere(R, 28, 20); pop();
         if (typeof AGLook === 'undefined' || (!look.face && !look.hat)) return;
-        const x = unit(right), z = cross(x, up), o = at(1.5);
+        const x = unit(right), z = cross(x, up), o = top;
         push();
         applyMatrix(x[0], -x[1], x[2], 0, -up[0], up[1], -up[2], 0, z[0], -z[1], z[2], 0, o[0], -o[1], o[2], 1);
-        AGLook.face(look.face, round ? [14, 14.4, 14] : [9.8, 12.6, 11.4]);
-        AGLook.hat(look.hat, round ? [14.2, 14.6, 14.2] : [10.2, 12.8, 11.8]);
+        AGLook.face(look.face, [R, R, R]);
+        AGLook.hat(look.hat, [R, R, R]);
         pop();
     }
 
@@ -225,7 +225,7 @@ const Mannequin = (function () {
     const blend = (a, b, k) => { const out = {}; JOINTS.forEach((n) => { out[n] = a[n].map((v, i) => v + (b[n][i] - v) * k); }); return out; };
 
     return {
-        JOINTS, MOVES, TWINS, draw, fromPose, ground, blend,
+        JOINTS, MOVES, TWINS, tools: { between, LIMB }, draw, fromPose, ground, blend,
         /** Joints for a move, standing at the origin and facing +z. */
         pose(move, t, step = 0) { return solve((MOVES[move] || MOVES.stand).at(t, step)); },
         /** Turn and place joints in the world. */

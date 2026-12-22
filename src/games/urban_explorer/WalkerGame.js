@@ -62,7 +62,7 @@ class WalkerGame extends Game {
         this.lives = def && spots.length ? [3, 3] : null;
         if (def && spots.length) for (let i = 0; i < def[1]; i++) { const q = spots[Math.floor(i * spots.length / def[1])]; this.foes.push(new Foe(def[0], q.x + (i % 2 ? 130 : -130), q.z + 90, i)); }
         // Friends to find: each one is somebody else.
-        this._people = this.quest === 'friends' ? this.environment.getCollectibles().map((o, i) => new NPC({ id: `friend${i * 5}`, x: o.pos.x, z: o.pos.z, color: ['#e0529c', '#5b7cfa', '#ffd24a', '#6ee7a8', '#ff9d5c'][i % 5] })) : [];
+        this._people = this.quest === 'friends' ? this.environment.getCollectibles().map((o, i) => new NPC({ id: `friend${i * 5}`, x: o.pos.x, z: o.pos.z, color: ['#e0529c', '#5b7cfa', '#ffd24a', '#6ee7a8', '#ff9d5c'][i % 5], animal: [null, 'dog', null, 'panda', null, 'pig', null, 'bunny'][i % 8] })) : [];
     }
 
     // The flags open when the last gem is collected; with boxes, while one is being carried.
@@ -202,12 +202,13 @@ class WalkerGame extends Game {
             this.prop('Crate', o.pos.x, o.pos.y - 8 - Math.abs(Math.sin(t * 2.4 + o.pos.x)) * 14, o.pos.z, 74, t * 0.8 + o.pos.x);
             this.ring(o.pos.x, o.pos.y, o.pos.z, 62, '#ffd24a', 5);
         });
-        if (this.carry) { const p = this.playerPosition; this.prop('Crate', p.x, p.y - 172, p.z, 62, this.body.facing); }
+        if (this.carry) { const p = this.playerPosition; this.prop('Crate', p.x, p.y - 8 - this.character.tall, p.z, 62, this.body.facing); }
         (this._people || []).forEach((n) => {
             if (Math.hypot(n.pos.x - eye.eyeX, n.pos.z - eye.eyeZ) > 3400) return;
             const inLine = this.line.includes(n), step = n._walked / (n.gait === 'run' ? 250 : 138), pose = this.over ? 'dance' : inLine ? (n.gait || 'stand') : 'wave';
             push(); translate(n.pos.x, this.getFloorHeightAt(n.pos.x, n.pos.z), n.pos.z); rotateY(n.facing);
-            Mannequin.draw(Mannequin.pose(pose, t + n.phase0, step), n.look);
+            if (n.animal) Quadruped.draw(n.animal, pose, t + n.phase0, step, { face: n.look.face, memo: n._memo || (n._memo = {}) });
+            else Mannequin.draw(Mannequin.pose(pose, t + n.phase0, step), n.look);
             pop();
             if (!inLine) this.ring(n.pos.x, 0, n.pos.z, 58, '#ffd24a', 5);
         });

@@ -1,5 +1,5 @@
 // src/graphics/Place.js
-// The world of the game around something that is not a game: the set of SCENES, and
+// The world of the game around something that is not a game: the set of CINEMATIC, and
 // what dissolves on the way to MODEL, MOVE and ME (see Stage.js). It all happens
 // where the player is standing in the Explorer map: the world is moved and turned
 // so that this spot is the origin and the way they look is +z.

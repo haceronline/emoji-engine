@@ -188,9 +188,10 @@ void main() {
 
     float rim = pow(1.0 - max(dot(n, -dir), 0.0), 4.0);
     vec3 lit = albedo * light * 1.15
-             + uSunColor * shine * (uSpecular ? 0.35 : 0.10)
+             + uSunColor * shine * (uSpecular ? 0.35 : 0.17)
              + pow(uSkyBottom, vec3(2.2)) * rim * (uSpecular ? 0.45 : 0.10);
     vec3 color = pow(toneMap(lit), vec3(1.0 / 2.2));
+    color = clamp(mix(vec3(dot(color, vec3(0.3, 0.59, 0.11))), color, 1.14), 0.0, 1.0);      // bright and clean, like an emoji
 
     float d = distance(world, eye) / uFogDistance;
     color = mix(color, skyColor(dir), 1.0 - exp(-d * d));
@@ -211,7 +212,7 @@ in vec2 vNdc;
 out vec4 outColor;
 uniform mat4 uInvView;
 uniform vec2 uTanFov;
-uniform vec2 uShift;              // off-centre lens (SCENES)
+uniform vec2 uShift;              // off-centre lens (CINEMATIC)
 ${SKY_GLSL}
 void main() {
     vec3 dir = normalize(mat3(uInvView) * vec3((vNdc + uShift) * uTanFov, -1.0));

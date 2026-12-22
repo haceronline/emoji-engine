@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 const root = process.cwd();
 const host = '127.0.0.1';
 const port = Number(process.env.PORT) || 4173;
-const only = process.argv.slice(2);      // node scripts/smoke.mjs play scenes   runs just those pages
+const only = process.argv.slice(2);      // node scripts/smoke.mjs play cinematic   runs just those pages
 
 function mime(file) {
   if (file.endsWith('.html')) return 'text/html';
@@ -498,7 +498,7 @@ async function main() {
   );
 
   results.push(
-    await runPage(context, 'scenes', `${base}/scenes/`, [
+    await runPage(context, 'cinematic', `${base}/cinematic/`, [
       async (page) => ({
         name: 'scene-init',
         ok: await page.evaluate(() => sceneStudio.scene.people.length > 0 && sceneStudio.scene.shots.length > 0)
@@ -518,7 +518,7 @@ async function main() {
           return s.people.length === people + 1 && s.shots.length === shots + 1;
         })
       }),
-      // SCENES is one more game: same shell, and a take can be acted live.
+      // CINEMATIC is one more game: same shell, and a take can be acted live.
       async (page) => ({
         name: 'scene-uses-the-game-shell',
         ok: await page.evaluate(() => !!document.getElementById('gs') && !!document.getElementById('play-drawer') && window.game.id === 'SCENES')

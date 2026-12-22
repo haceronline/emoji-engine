@@ -42,7 +42,7 @@
 Six HTML entry points, each a thin shell that loads scripts in order:
 
 - `index.html` — PLAY
-- `scenes/` — Scenes, the game of PLAY with a page of its own (`src/scenes/`: mannequins, starter scenes, video capture, the studio)
+- `cinematic/` — Cinematic, the game of PLAY with a page of its own (`src/scenes/`: mannequins, starter scenes, video capture, the studio)
 - `model/` — MODEL
 - `move/` — MOVE
 - `map/` — MAP

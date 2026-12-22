@@ -118,10 +118,10 @@
         id:          'RUNNER',
         label:       'Runner',
         emoji:       '💨',
-        description: 'Run, dodge, get as far as you can.',
+        description: 'Run, dodge, and borrow the body of whoever you meet.',
         character:   'biped',
-        goal:        "Get as far as you can.",
-        icons:       '🏃💨 ∞',
+        goal:        "Touch someone on the road to become them.",
+        icons:       '🏃 → 🐴 🚗 👻 🎈',
         keys:        [["A D", "↔️", "Change lane"], ["Space", "⤴️", "Jump"], ["S", "🛝", "Slide"]],
         touch:       [["Space", "⤴", "Jump"], ["KeyC", "🛝", "Slide"]],
         mapMode:     'RUNNER',
@@ -161,7 +161,7 @@
 
     GameRegistry.register({
         id:          'SCENES',
-        label:       'Scenes',
+        label:       'Cinematic',
         emoji:       '🎬',
         description: 'Act, film and cut your own short movie.',
         character:   'biped',
@@ -171,7 +171,7 @@
         touch:       [["Space", "⤴", "Jump"], ["ShiftLeft", "🏃", "Run"]],
         color:       '#8b5cf6',
         levelsTitle: 'Movies',
-        page:        'scenes/',   // it has its own page and tools
+        page:        'cinematic/',   // it has its own page and tools
         factory:     null
     });
 
