@@ -15,7 +15,7 @@ const CONFIG = {
         head: '#FFFFFF',
         shoes: '#2A2A2A',
         // Atmospheric backdrop (golden-hour twilight) — drives WalkerGame._drawSky
-        sky: { topR: 52, topG: 80, topB: 142, botR: 236, botG: 172, botB: 132 },
+        sky: { topR: 62, topG: 118, topB: 204, botR: 242, botG: 222, botB: 204 },
         // Ground discs — drives Environment._drawFloorGrid
         ground: { far: 20, farG: 22, farB: 30, near: 34, nearG: 38, nearB: 50 }
     },
@@ -124,7 +124,6 @@ const CONFIG = {
         showFps: false,
         showHints: true,
         reduceMotion: false,
-        tutorialSeen: false,
         muted: false,
         emote: 'DANCE',          // Move played with F in PLAY; chosen in ME
         accentColor: '#5b7cfa'   // Matches --c-accent default in studio.css

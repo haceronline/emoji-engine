@@ -16,6 +16,7 @@ class NavBar {
                 position: absolute; inset: 0 0 auto 0; height: var(--ag-nav, 56px); z-index: 1000;
                 display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
                 padding: 0 16px 0 20px; box-sizing: border-box; pointer-events: none;
+                background: linear-gradient(#0b0d12a6, #0b0d1200);
             }
             #engine-navbar > * { pointer-events: auto; }
             #nav-logo {
@@ -57,11 +58,10 @@ class NavBar {
         if (existing) existing.remove();
 
         const p = window.location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/index';
-        const isPlay    = p.endsWith('/index') || p === '';
+        const isPlay    = p.endsWith('/index') || p === '' || p.endsWith('/scene_studio');      // Scenes is one of the games
         const isModels  = p.endsWith('/modelling_studio');
         const isMoves   = p.endsWith('/animation_studio');
         const isMaps    = p.endsWith('/map_studio');
-        const isScenes  = p.endsWith('/scene_studio');
         const isMe = p.endsWith('/customization');
 
         const bar = document.createElement('nav');
@@ -70,7 +70,7 @@ class NavBar {
         // ── Izquierda: logo ──────────────────────────────────────────────
         const logo = document.createElement('a');
         logo.id = 'nav-logo';
-        logo.href = 'index.html';
+        logo.href = 'index.html#feed';
         logo.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9v14l-13 7L3 23V9z" fill="var(--c-accent)"/><path d="M16 16 29 9v14l-13 7z" fill="#0004"/><path d="M16 16 3 9l13-7 13 7z" fill="#fff7"/></svg><span>ProceduralEngine</span>`;
         logo.setAttribute('aria-label', 'ProceduralEngine');
         bar.appendChild(logo);
@@ -80,7 +80,6 @@ class NavBar {
         links.id = 'nav-links';
         const pages = [
             { label: 'PLAY',    href: 'index.html',            active: isPlay },
-            { label: 'SCENES',  href: 'scene_studio.html',     active: isScenes },
             { label: 'MAPS',    href: 'map_studio.html',       active: isMaps },
             { label: 'MODELS',  href: 'modelling_studio.html', active: isModels },
             { label: 'MOVES',   href: 'animation_studio.html', active: isMoves },
@@ -147,4 +146,4 @@ class NavBar {
     }
 }
 
-window.addEventListener('load', () => { new NavBar(); });
+document.addEventListener('DOMContentLoaded', () => { new NavBar(); });       // before the first picture: it never blinks

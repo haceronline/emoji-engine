@@ -28,38 +28,55 @@ class MapPresetsPanel {
     _build() {
         if (typeof MapPresets === 'undefined') return;
 
-        const mode = this._gameContext();
-        const presets = MapPresets.getByMode(mode);
-        const select = document.createElement('select');
+        const select = document.createElement('select'), grid = () => this.mapEditor.gridEditor;
         select.className = 'ag-select';
-        select.style.flex = 'none';
-        select.setAttribute('aria-label', 'Start from…');
-        const option = (value, label) => {
+        select.setAttribute('aria-label', 'Open a map…');
+        const option = (value, label, host = select) => {
             const o = document.createElement('option');
             o.value = value;
             o.innerText = label;
-            select.appendChild(o);
+            host.appendChild(o);
         };
-        option('', 'Start from…');
-        presets.forEach((p) => option(p.id, `${p.emoji} ${p.name}`));
+        const group = (label, maps) => {
+            if (!maps.length) return;
+            const g = document.createElement('optgroup');
+            g.label = AGI18n.t(label);
+            maps.forEach((p) => option(p.id, `${p.emoji} ${AGI18n.t(p.name)}`, g));
+            select.appendChild(g);
+        };
+        option('', 'Open a map…');
+        option('#new', '✨ New map');
         option('#city', '🏙️ Random city');
         if (typeof EmojiMapSpec !== 'undefined') option('#paste', '📋 Paste a map…');
-        option('#clear', '🧹 Clear map');
+        const open = grid() && grid().map;
+        if (open && MyMaps.isMine(open.id)) option('#delete', '🗑️ Delete this map');
+        group('My maps', MyMaps.list().map(MyMaps.asPreset));
+        group('Explorer', MapPresets.getByMode('WALKER'));
+        group('Drift', MapPresets.getByMode('DRIFT'));
         select.onchange = () => {
-            const value = select.value;
-            const grid = this.mapEditor.gridEditor;
+            const value = select.value, g = grid();
             select.value = '';
             if (value === '#paste') this._openSpecModal();
-            else if (value === '#city') grid.generateCity();
-            else if (value === '#clear') { if (confirm('Clear the whole map?')) grid.clearGrid(); }
-            else {
-                const preset = presets.find((p) => p.id === value);
-                const empty = !grid || grid.grid.every((row) => row.every((c) => !c));
-                if (preset && (empty || confirm(`Start from "${AGI18n.t(preset.name)}"? It replaces your current map.`))) this.applyPreset(preset);
-            }
+            else if (value === '#city') { g.generateCity(); this.rebuild(); }
+            else if (value === '#new') this._blank();
+            else if (value === '#delete') {
+                if (!confirm(AGI18n.t('Delete this map? It cannot be undone.'))) return;
+                MyMaps.remove(g.map.id);
+                MapService.setActiveMapId(g.map.mode, null);
+                this.applyPreset(MapPresets.getByMode(g.map.mode)[0]);
+            } else { const map = MyMaps.find(value); if (map) this.applyPreset(map); }
         };
         this.el = select;
         this.container.appendChild(select);
+    }
+
+    // Green all over with a start and a goal: ready to draw on.
+    _blank() {
+        const cells = [];
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) cells.push({ type: 'grass', x, y });
+        cells[59].sub = [{ type: 'spawn', x: 3, y: 4 }];
+        cells[4].sub = [{ type: 'objective', x: 3, y: 4 }];
+        this.applyPreset({ name: AGI18n.t('My map'), mode: this._gameContext(), cells });
     }
 
     // Minimal paste-modal: textarea + compile. prompt() strips newlines, so a
@@ -124,13 +141,20 @@ class MapPresetsPanel {
         const ge = this.mapEditor.gridEditor;
         if (!preset || !ge) return;
 
+        // Explorer and Drift maps share the board
+        if (preset.mode && preset.mode !== this._gameContext()) {
+            ge.map = { mode: preset.mode };
+            CONFIG.gameMode = preset.mode;
+            window.dispatchEvent(new CustomEvent('antigravity-game-change', { detail: { mode: preset.mode } }));
+        }
         ge.applyPreset(preset);
+        this.rebuild();
 
         if (typeof this.mapEditor.refreshPlaytestState === 'function') this.mapEditor.refreshPlaytestState();
         if (typeof this.mapEditor.refreshObjectList    === 'function') this.mapEditor.refreshObjectList();
 
         if (typeof this.mapEditor._showToast === 'function') {
-            this.mapEditor._showToast(`${preset.name} loaded`);
+            this.mapEditor._showToast(AGI18n.t(preset.name));
         }
     }
 

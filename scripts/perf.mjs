@@ -157,6 +157,7 @@ async function main() {
     ]
   });
   const context = await browser.newContext();
+  await context.addInitScript(() => sessionStorage.setItem('ag_feed', '1'));      // straight to the games, past the front page
   const page = await context.newPage();
   await page.goto(`http://${host}:${port}/index.html`, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await page.waitForTimeout(2500);
@@ -172,9 +173,10 @@ async function main() {
 
   const pass = walker.ok && drift.ok && walker.fpsAvg >= MIN_FPS && drift.fpsAvg >= MIN_FPS;
   await browser.close();
+  server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
 
-  if (!pass) process.exit(1);
+  process.exit(pass ? 0 : 1);
 }
 
 main().catch((e) => {

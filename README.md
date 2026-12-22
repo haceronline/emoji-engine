@@ -6,7 +6,9 @@ A 3D world-builder for the browser that scales from a 60-second sketch to a mult
 
 **▶ [Play it in your browser](https://haceronline.github.io/procedural-engine/)** (desktop or phone, nothing to install)
 
-![Explorer mode](docs/screenshot.png)
+![The front page: every game, playing by itself](docs/screenshot.png)
+
+![MAPS: 8 × 8 squares, and 8 × 8 more inside each](docs/maps.png)
 
 ProceduralEngine is a sub-project of **[vidao.ai](https://vidao.ai)**, open source under the [MIT license](LICENSE). The interface is in English and Spanish (`EN | ES`, top right).
 
@@ -24,10 +26,9 @@ Six integrated modules that all write into the same scene model:
 |---|---|
 | **MODELS** | Build assets from primitives & procedural prefabs |
 | **MOVES**  | Author animation clips on a rigged skeleton |
-| **MAPS**   | Paint 2D grids that become 3D worlds with collision |
+| **MAPS**   | Paint a city on an 8 × 8 grid, then go inside any square and furnish it on another 8 × 8 |
 | **ME**     | Create the character (and car) you play as, everywhere |
-| **SCENES** | Act a take with the keyboard, film it shot by shot, or copy the movement from a video, and export your movie |
-| **PLAY**   | 8 modes: Explorer, Drift, Platform, Stealth, Runner, Golf, Puzzle, Arena |
+| **PLAY**   | 9 games: Explorer, Drift, Platform, Stealth, Runner, Golf, Puzzle, Arena, and Scenes, where you act a take, film it and export your movie |
 
 …all in vanilla JavaScript, p5.js as the only runtime, no build step.
 
@@ -87,7 +88,7 @@ To add a language or fix a translation, see [`src/core/I18n.js`](src/core/I18n.j
 
 ![Scene creator](docs/scenes.png)
 
-In **SCENES**, *Use a video…* → *Copy the movement* finds the people in each frame, turns every cut into a shot and frames it like the original. It runs in the browser: the video is never uploaded. The motion reader ([MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker), about 20 MB) is downloaded only when you use it.
+In **Scenes** (PLAY), *Use a video…* → *Copy the movement* finds the people in each frame, turns every cut into a shot and frames it like the original. It runs in the browser: the video is never uploaded. The motion reader ([MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker), about 20 MB) is downloaded only when you use it.
 
 It reads one camera, so it has limits: up to 30 seconds and five people, a level and still camera within each shot, whole bodies in view, no hands or faces. Hidden limbs are a guess.
 

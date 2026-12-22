@@ -70,6 +70,7 @@ const STEALTH_LEVELS = [
 class StealthGame extends Game {
     constructor() {
         super();
+        this.backdrop = { theme: 'city' };
         this.environment = null;
         this.character = new Character(CONFIG);
         this.body = new Body(this.character, { speed: 210, sprint: 370, radius: 26 });
@@ -296,6 +297,8 @@ class StealthGame extends Game {
         ambientLight(82, 92, 126);
         directionalLight(170, 192, 255, -0.5, 0.8, -0.3);
         const c = this.cell;
+        this.block(0, 6, 0, this.cols * c + 5200, 20, this.rows * c + 5200, '#262d42', 4);
+        AGDecor.draw(AGDecor.around('yard', { w: this.cols * c, d: this.rows * c, y: 6, gap: 260, count: 56, shade: 0.62, near: ['Barrel_1', 'Pallet_1', 'Crate_1', 'Tires_1', 'Barrier_1'], far: ['Container_1', 'Tank_1', 'Container_1', 'StreetLamp_1', 'Pine_1', 'Car_1', 'Bldg_1'] }));
         this.block(0, 2, 0, this.cols * c, 20, this.rows * c, '#353d56', 4);
         this.map.forEach((line, row) => [...line].forEach((ch, col) => {        // tiles, to judge distances
             if (ch === '#' || (row + col) % 2) return;

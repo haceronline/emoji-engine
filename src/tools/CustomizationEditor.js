@@ -16,6 +16,7 @@ class CustomizationEditor {
     constructor() {
         this.config = CONFIG;
         this.camera = new OrbitCamera();
+        this.camera.floor = 0;
         this.camera.theta = 0.45;
         this.camera.phi = 1.78;
         this.input = new InputManager();
@@ -123,7 +124,7 @@ class CustomizationEditor {
         if (this.isCar) CONFIG.gameMode = 'DRIFT';
         else if (CONFIG.gameMode === 'DRIFT') CONFIG.gameMode = 'WALKER';
         CONFIG.save();
-        window.location.href = 'index.html';
+        AGSeam.go('index.html');
     }
 
     // ── Panel ───────────────────────────────────────────────────────────────
@@ -255,17 +256,22 @@ class CustomizationEditor {
             `<button class="ag-pill" data-move="${id}" aria-pressed="${id === this.move}">${name}</button>`).join('');
     }
 
+    fit() {
+        const size = this.isCar ? 130 : OrbitCamera.characterRenderHeight(CONFIG);
+        if (size !== this._size) { this.camera.fitToSubject(size, 0.58); this._size = size; }
+        return size;
+    }
+
     // ── Frame ───────────────────────────────────────────────────────────────
     update() {
         this.input.update();
         // Slow turntable; it waits a moment after you let go.
         const now = millis();
         if (mouseIsPressed) this._lastInteract = now;
-        else if (!CONFIG.settings.reduceMotion && now - (this._lastInteract || -2000) > 1500) this.camera.theta += 0.003;
+        else if (!AGSeam.moving && !CONFIG.settings.reduceMotion && now - (this._lastInteract || -2000) > 1500) this.camera.theta += 0.003;
 
         // `radius` is the zoom the user chose; the fit follows the body sliders.
-        const size = this.isCar ? 130 : OrbitCamera.characterRenderHeight(CONFIG);
-        if (size !== this._size) { this.camera.fitToSubject(size, 0.58); this._size = size; }
+        const size = this.fit();
         const middle = this.isCar ? 25 : size * 0.5;
         this.camera.phi = Math.max(this.camera.phi, 1.6);        // never below the floor
         this.camera.update(createVector(0, 82 - middle, 0), this.input.getMouseDelta());
@@ -275,12 +281,6 @@ class CustomizationEditor {
     draw() {
         AGStage.lens();
         AGStage.begin();
-        push();
-        noStroke();
-        fill(74, 77, 87);
-        translate(0, 1, 0);
-        cylinder(this.isCar ? 95 : 62, 5, 64, 1);
-        pop();
         push();
         translate(0, -1.5, 0);
         this.character.display();
@@ -296,6 +296,8 @@ function setup() {
     updateAnatomyFromMeta();
     editor = new CustomizationEditor();
     AGStage.setup(() => editor.camera, { panels: ['#me-panel', '#me-moves', '#engine-navbar'], zoom: { min: 110, max: 900 } });
+    editor.fit();
+    AGSeam.arrive(editor.camera);
 }
 
 function draw() {

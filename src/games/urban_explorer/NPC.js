@@ -13,7 +13,8 @@ class NPC {
         this.id = opts.id || `npc_${Math.floor(Math.random() * 100000)}`;
         this.name = opts.name || 'Wanderer';
 
-        this.patrolRadius = opts.patrolRadius || 120;
+        this.patrolRadius = opts.patrolRadius || 105;
+        this.walk = opts.walk || null;            // { x, z, ax, az }: up and down a straight line
         this.speed = opts.speed || 55;
         this.reactRadius = opts.reactRadius || 150;
 
@@ -24,8 +25,9 @@ class NPC {
         this.phase0 = this.phase * 3;
         // Everyone looks different, but always the same: it depends on the id.
         let n = 7;
-        for (const c of String(this.id)) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-        const pick = (list, k) => list[(n >> k) % list.length];
+        for (const c of String(this.id)) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0;
+        n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0;
+        const pick = (list, k) => list[(n >>> k) % list.length];
         this.look = {
             skin: pick(['#f2c9a4', '#c68a5e', '#8d5a3b', '#e8b48c'], 2), top: pick([this.color, '#5b7cfa', '#e0529c', '#6ee7a8', '#ffd24a'], 5),
             legs: pick(['#27364f', '#3a3f4a', '#6b4a35'], 8), shoes: pick(['#ffffff', '#22252c'], 11), build: 0.3 + (n % 5) / 8,
@@ -36,7 +38,7 @@ class NPC {
     }
 
     // dt seconds; playerPos is a p5.Vector (or {x,z}); getHeight(x,z) optional.
-    update(dt, playerPos, getHeight) {
+    update(dt, playerPos, getHeight, walls) {
         const px = playerPos ? playerPos.x : 0;
         const pz = playerPos ? playerPos.z : 0;
         const dx = px - this.pos.x;
@@ -54,8 +56,13 @@ class NPC {
             this.state = 'PATROL';
             this._wave = Math.max(0, this._wave - dt * 4);
             this.phase += dt * (this.speed / Math.max(1, this.patrolRadius));
-            const nx = this.home.x + Math.cos(this.phase) * this.patrolRadius;
-            const nz = this.home.z + Math.sin(this.phase) * this.patrolRadius;
+            let nx = this.home.x + Math.cos(this.phase) * this.patrolRadius;
+            let nz = this.home.z + Math.sin(this.phase) * this.patrolRadius;
+            if (this.walk) {                      // 290 each way, turning round at the ends
+                const p = (this.phase * this.patrolRadius / 290) % 4, s = (p < 2 ? p - 1 : 3 - p) * 290;
+                nx = this.home.x + this.walk.ax * s; nz = this.home.z + this.walk.az * s;
+            }
+            if (walls) { const free = walls(nx, nz, 26); nx = free.x; nz = free.z; }
             const mvx = nx - this.pos.x;
             const mvz = nz - this.pos.z;
             this._walked += Math.hypot(mvx, mvz);

@@ -13,6 +13,7 @@ const ARENA_KINDS = {
 class ArenaGame extends Game {
     constructor() {
         super();
+        this.backdrop = { theme: 'desert', ground: 500 };
         this.environment = null;
         this.character = new Character(CONFIG);
         this.body = new Body(this.character, { speed: 330, sprint: 330, accel: 13, radius: 30 });
@@ -246,6 +247,9 @@ class ArenaGame extends Game {
         const disc = (r, y, h, c) => { push(); noStroke(); fill(c); ambientMaterial(c); translate(0, y + h / 2, 0); cylinder(r, h, 56, 1); pop(); };
         disc(this.R, 0, 40, '#4d4668'); disc(this.R * 0.94, 40, 60, '#332d49'); disc(this.R * 0.62, -1, 4, '#5b5379'); disc(this.R * 0.6, -1.6, 4, '#4d4668');
         this.ring(0, 0, 0, this.R - 10, '#ff7d9a', 9);
+        const [stand, ...crowd] = AGDecor.stands(this.R + 330);
+        AGDecor.draw(stand);
+        crowd.forEach((g, i) => { push(); translate(0, -Math.abs(Math.sin(millis() / (this.shots.length || this.dash > 0 ? 130 : 260) + i * 1.1)) * 14, 0); AGDecor.draw(g); pop(); });
         const p = this.body.pos;
         this.drops.forEach((d) => {
             if (d.kind === 'gem') { this.drawGem(d.x, 0, d.z); return; }

@@ -95,6 +95,7 @@ async function main() {
     ]
   });
   const context = await browser.newContext({ acceptDownloads: true });
+  await context.addInitScript(() => sessionStorage.setItem('ag_feed', '1'));      // straight to the games, past the front page
 
   const base = `http://${host}:${port}`;
   const results = [];
@@ -708,6 +709,7 @@ async function main() {
   );
 
   await browser.close();
+  server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
 
   printResults(results);

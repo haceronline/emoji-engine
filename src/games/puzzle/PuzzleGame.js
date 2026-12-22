@@ -18,6 +18,7 @@ const PUZZLE_LEVELS = [
 class PuzzleGame extends Game {
     constructor() {
         super();
+        this.backdrop = { theme: 'hills', ground: 60 };
         this.environment = null;
         this.character = new Character(CONFIG);
         this.body = new Body(this.character);
@@ -175,6 +176,8 @@ class PuzzleGame extends Game {
         ambientLight(72, 72, 84);
         directionalLight(224, 212, 190, -0.45, 0.85, -0.35);
         const c = this.cell;
+        this.block(0, 34, 0, this.cols * c + 5200, 30, this.rows * c + 5200, '#a9d18a', 4);
+        AGDecor.draw(AGDecor.around('garden', { w: this.cols * c, d: this.rows * c, y: 34, gap: 330, count: 54, camera: PI, near: ['Bush_1', 'Flower_1', 'Bench_1', 'Mushroom_1', 'Flower_1', 'Rock_1'], far: ['Tree_1', 'Birch_1', 'House_1', 'Pine_1', 'Tree_1', 'Fountain_1'] }));
         this.map.forEach((line, y) => [...line].forEach((ch, x) => {
             const p = this._at(x, y);
             if (ch === '#') this.block(p.x, -62, p.z, c - 2, 96, c - 2, (x + y) % 2 ? '#6b7fb0' : '#7388bb', 9);

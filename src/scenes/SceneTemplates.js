@@ -15,7 +15,7 @@ const SceneTemplates = (function () {
 
     const list = [
         {
-            id: 'stairs', name: 'Meeting on the stairs', look: 'day', aspect: '16:9',
+            id: 'stairs', name: 'Meeting on the stairs', look: 'world', aspect: '16:9',
             people: [
                 person(ORANGE, { a: { x: -40, z: 230, rot: 0, move: 'walk', to: { x: -30, z: 60 } }, b: { x: -30, z: 60, rot: 0.6, move: 'talk' }, c: { x: -30, z: 60, rot: 0.7, move: 'listen' } }),
                 person(WHITE, { a: { x: 70, z: 20, rot: -0.5, move: 'phone' }, b: { x: 60, z: 30, rot: -1.1, move: 'listen' }, c: { x: 60, z: 30, rot: -1.2, move: 'talk' } })
@@ -28,7 +28,7 @@ const SceneTemplates = (function () {
             ]
         },
         {
-            id: 'chase', name: 'Street chase', look: 'day', aspect: '16:9',
+            id: 'chase', name: 'Street chase', look: 'world', aspect: '16:9',
             people: [
                 person(BLUE, { a: { x: -260, z: 40, rot: Math.PI / 2, move: 'run', to: { x: 330, z: 40 } }, b: { x: -200, z: 30, rot: Math.PI / 2, move: 'run', to: { x: 460, z: 30 } } }),
                 person(ORANGE, { a: { x: -470, z: 70, rot: Math.PI / 2, move: 'run', to: { x: 170, z: 60 } }, b: { x: -380, z: 75, rot: Math.PI / 2, move: 'run', to: { x: 300, z: 75 } } })
@@ -52,13 +52,13 @@ const SceneTemplates = (function () {
             ]
         },
         {
-            id: 'me', name: 'My character on stage', look: 'studio', aspect: '9:16',
+            id: 'me', name: 'My character on stage', look: 'world', aspect: '9:16',
             people: [person(ORANGE, { a: { x: 0, z: 0, rot: 0, move: 'dance' } }, 'me')],
             objects: [thing('FilmLight', -170, -70, 0.9), thing('FilmLight', 170, -70, -0.9)],
             shots: [{ id: 'a', dur: 6, move: 'orbitR', from: cam(0, 85, 0, -0.5, 0.1, 480, 35), to: cam(0, 85, 0, 0.5, 0.1, 480, 35) }]
         },
         {
-            id: 'empty', name: 'Empty set', look: 'studio', aspect: '16:9', people: [], objects: [],
+            id: 'empty', name: 'Empty set', look: 'world', aspect: '16:9', people: [], objects: [],
             shots: [{ id: 'a', dur: 4, move: 'still', from: cam(0, 80, 0, 0.3, 0.15, 560, 35) }]
         }
     ];

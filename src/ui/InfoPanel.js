@@ -5,7 +5,6 @@
 const INFO_REPO = 'https://github.com/haceronline/procedural-engine';
 const INFO_MODULES = [
     ['PLAY', 'index.html', 'Where it all comes alive'],
-    ['SCENES', 'scene_studio.html', 'Where you direct: mannequins, shots and video'],
     ['MAPS', 'map_studio.html', 'Where it happens'],
     ['MODELS', 'modelling_studio.html', 'What the world is made of'],
     ['MOVES', 'animation_studio.html', 'How you move'],

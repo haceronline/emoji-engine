@@ -101,6 +101,7 @@ class Car {
     }
 
     display() {
+        const box = (a, b, c) => AGShapes.draw({ shape: 'round', w: Math.round(a), h: b, d: Math.round(c), r: Math.min(5, b / 2.2) });
         const w = this.width;
         const len = this.length;
         const wheelR = 13;

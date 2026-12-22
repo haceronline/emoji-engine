@@ -42,11 +42,19 @@
 Six HTML entry points, each a thin shell that loads scripts in order:
 
 - `index.html` — PLAY
-- `scene_studio.html` — SCENES (`src/scenes/`: mannequins, starter scenes, video capture, the studio)
+- `scene_studio.html` — Scenes, the game of PLAY with a page of its own (`src/scenes/`: mannequins, starter scenes, video capture, the studio)
 - `modelling_studio.html` — MODELS
 - `animation_studio.html` — MOVES
 - `map_studio.html` — MAPS
 - `customization.html` — ME
+
+What makes them feel like one place:
+
+- `src/ui/Seam.js` keeps the last picture, the camera and the round when you change page, slides the controls out and the next ones in. Change page with `AGSeam.go(href)`.
+- `src/graphics/Place.js` draws the Explorer map behind every studio, centred where your player stands.
+- `src/ui/Feed.js` is the front page; `src/ui/Demos.js` plays each game by itself behind it.
+
+A map is 8 × 8 plots, and a plot may hold 8 × 8 tiles of its own (`cell.sub`). `src/core/MapZones.js` has the real size of every model and the ready-made plots; `src/core/MyMaps.js` keeps the player's maps.
 
 ---
 

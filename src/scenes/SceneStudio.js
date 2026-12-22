@@ -12,6 +12,7 @@
 
 const SCENE_KEY = 'scene_studio';
 const SCENE_LOOKS = {
+    world: { name: 'Your world', top: [62, 118, 204], bottom: [242, 222, 204], floor: [122, 128, 140], fog: 5600 },
     green: { name: 'Green screen', flat: [0, 177, 64] },
     studio: { name: 'Studio', top: [15, 16, 20], bottom: [58, 61, 71], floor: [58, 61, 70], fog: 2600 },
     white: { name: 'White', top: [225, 228, 233], bottom: [240, 241, 243], floor: [206, 208, 212], fog: 2600 },
@@ -366,17 +367,21 @@ class SceneStudio {
         [_renderer.uPMatrix.mat4, _renderer._curCamera.projMatrix.mat4].forEach((m) => { m[8] = 1 - (f.x + f.w / 2) / width * 2; m[9] = (f.y + f.h / 2) / height * 2 - 1; });
         camera(eye.x, -eye.y, eye.z, c.x, -c.y, c.z, 0, 1, 0);
         const world = AGWorld.ready;
-        if (world) {
+        const place = this.scene.look === 'world' && world && AGPlace.ready;        // the map of the Explorer, around the set
+        if (place) { AGWorld.begin(); AGPlace.draw({ space: 620, fog: look.fog + c.dist }); }
+        else if (world) {
             AGWorld.begin();
             AGWorld.setFog(flat ? 1e7 : look.fog + c.dist);
             AGWorld.sky(flat ? [120, 130, 140] : look.top, flat ? [150, 155, 165] : look.bottom);
         }
         if (flat || !world) background(...(flat || look.bottom));
-        ambientLight(112, 116, 128);
-        directionalLight(255, 246, 232, -0.45, 0.8, -0.5);
-        directionalLight(120, 150, 210, 0.7, 0.3, 0.4);
+        if (!place) {
+            ambientLight(112, 116, 128);
+            directionalLight(255, 246, 232, -0.45, 0.8, -0.5);
+            directionalLight(120, 150, 210, 0.7, 0.3, 0.4);
+        }
         noStroke();
-        if (!flat) {
+        if (!flat && !place) {
             push();
             fill(...look.floor);
             translate(0, 1.5, 0);

@@ -54,12 +54,24 @@ function setup() {
 
     // Resizing logic
     updateCanvasSize();
+
+    // Back from another panel: the same place, the same round, the camera on its way
+    AGSeam.watch(() => app.activeGame && app.activeGame.camera, (state) => {
+        const g = app.activeGame, kept = g && g.keep ? g.keep() : {};
+        const turn = kept && kept.spot ? kept.spot.facing : 0;
+        if (!kept || !kept.spot) return { camera: null };       // another game: its angle means nothing outside
+        if (state.camera) state.camera.theta -= turn;
+        return kept;
+    });
+    const last = AGSeam.last(), g = app.activeGame;
+    if (last && g && g.comeBack && g.comeBack(last)) AGSeam.arrive(g.camera, last.spot.facing, 1400);
 }
 
 function draw() {
     // Game Loop
     if (app) {
         const dt = constrain((deltaTime || 16.67) / 1000, 1 / 240, 0.05);
+        AGSeam.step(dt);
         app.update(dt);
         app.draw();
         if (perfMonitor) perfMonitor.record((deltaTime || 16.67));
@@ -73,7 +85,8 @@ const QUALITY_STEPS = [
     () => setDensity(1),
     () => AGWorld.setShadows(false),
     () => setDensity(0.6),
-    () => AGWorld.setEnabled(false)      // p5's own lighting: the cheapest path
+    () => AGWorld.setEnabled(false),     // p5's own lighting: the cheapest path
+    () => setDensity(0.5)                // no graphics card at all
 ];
 let qualityStep = 0;
 let slowMs = 0;

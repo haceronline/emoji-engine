@@ -80,6 +80,9 @@ function setup() {
         window.studio = studio;
 
         updateCanvasSize();
+        game.camera.floor = 0;
+        game.camera.theta = 0.5;
+        AGSeam.arrive(game.camera);
         AGStage.phoneSheets([['#studio-sidebar-left', 'Move library'], ['#studio-inspector', 'Properties']]);
         if (!studio.isPlaying) studio.togglePlay();     // open in motion
     } catch (e) {

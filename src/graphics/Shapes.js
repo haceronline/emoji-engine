@@ -180,15 +180,21 @@ const AGShapes = (function () {
     const BUILD = { round, lathe, prism, torus, tube, rock: lump, leaf: lump };
 
     return {
-        draw(params) {
+        /** The p5.Geometry of a shape; built the first time, then reused. */
+        geometry(params) {
             const gid = `ag|${JSON.stringify(params)}`;
             let g = cache.get(gid);
             if (!g) {
-                if (!params || !BUILD[params.shape]) return;
+                if (!params || !BUILD[params.shape]) return null;
                 g = mesh(gid, (o) => BUILD[params.shape](o, params));
                 cache.set(gid, g);
             }
-            model(g);
+            return g;
+        },
+
+        draw(params) {
+            const g = this.geometry(params);
+            if (g) model(g);
         },
 
         /** Half size of an object's own shape, before its scale. */

@@ -204,7 +204,7 @@ void main() {}`;
     let R = null, gl = null, shader = null;
     let sky, flash, depth, vaoScreen, vaoDepth, shadowTex, shadowFbo;
     const shadowSize = 2048;
-    let recording = false, uploaded = false, shadowReady = false, shadowsOn = true, enabled = true;
+    let quiet = false, recording = false, uploaded = false, shadowReady = false, shadowsOn = true, enabled = true;
     let casterCount = 0, fogDistance = 3000;
     const casters = [];               // pooled { id, m: Float32Array(16) }
     const invView = new Float32Array(16);
@@ -408,7 +408,7 @@ void main() {}`;
             };
             const p5DrawBuffers = R.drawBuffers;
             R.drawBuffers = function (id) {
-                if (recording && shadowsOn && this._enableLighting && this._doFill && !this._tex && this.curFillColor[3] > 0.9) {
+                if (recording && shadowsOn && !quiet && this._enableLighting && this._doFill && !this._tex && this.curFillColor[3] > 0.9) {
                     const c = casters[casterCount] || (casters[casterCount] = { id: '', m: new Float32Array(16) });
                     c.id = id;
                     c.m.set(this.uMVMatrix.mat4);
@@ -461,11 +461,15 @@ void main() {}`;
             drawScreen();
         },
 
+        /** While on, what is drawn casts no shadow (the ground, far things). */
+        quiet(on) { quiet = !!on; },
         /** Distance at which things start melting into the sky. */
         setFog(distance) { fogDistance = distance; },
         setShadows(on) { shadowsOn = !!on; if (!on) shadowReady = false; },
         /** false = hand lighting back to p5. The sky and fog colours stay in place. */
         setEnabled(on) { enabled = !!on; },
+        /** Our own lighting is on (off on the slowest machines). */
+        get lit() { return this.ready && enabled; },
         stats() { return { ready: this.ready, casters: casterCount, enabled, shadowsOn }; }
     };
 })();

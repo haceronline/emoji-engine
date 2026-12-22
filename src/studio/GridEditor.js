@@ -1,6 +1,11 @@
 // src/studio/GridEditor.js
-// Ported from legacy script.js
-// Handles 2D 8x8 Grid Editing and Syncs to Game
+// The drawing board of MAPS: a map is 8×8 plots, and every plot opens into its
+// own 8×8 tiles. Both levels use the same board, brushes and palette.
+//
+//   root    the 8×8 plots of the map
+//   inside  { x, y } of the open plot, or null
+//   grid    what the board shows now: `root`, or the things of the open plot
+//   under   ground of each tile of the open plot (null: the plot's own)
 
 class GridEditor {
     constructor(game) {
@@ -8,16 +13,20 @@ class GridEditor {
         this.gridSize = (typeof MapContracts !== 'undefined' && typeof MapContracts.getRootGridSize === 'function')
             ? MapContracts.getRootGridSize()
             : 8;
-        this.grid = this._createEmptyGrid();
+        this.grid = this.root = this._createEmptyGrid();
+        this.inside = null;
+        this.under = null;
+        this.hover = null;
+        this.map = null;                          // { id, name, mode, around }; an id of ours means nothing changed yet
         this.assets = {};
         this.assetCatalog = [];
         this.authoringCatalog = GridAuthoringCatalog.CATALOG;
-        this.selectedTool = 'floor';
+        this.selectedTool = 'zone:park';
         this.selectedObjectId = null;
         this.isVisible = false;
-        this.CELL_SIZE = 160;
-        this.OFFSET_X = -1280;
-        this.OFFSET_Z = -1280;
+        this.CELL_SIZE = MapZones.PLOT;
+        this.OFFSET_X = -MapZones.HALF;
+        this.OFFSET_Z = -MapZones.HALF;
 
         // Configuration
         this.currentRotation = 0; // 0, 1, 2, 3 (x90 deg)
@@ -32,6 +41,7 @@ class GridEditor {
         this.historyIndex = -1;
         this.maxHistory = 80;
         this._handleKeyDown = (e) => {
+            if (/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName)) return;
             if (this.isVisible && e.key.toLowerCase() === 'r') {
                 if (this.selectedTool === 'select' && this.selectedObjectId !== null) {
                     this.rotateSelectedObject();
@@ -40,6 +50,7 @@ class GridEditor {
                 }
             }
             if (!this.isVisible) return;
+            if (e.key === 'Escape' && this.inside) this.close();
             const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
             const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
             if (cmdOrCtrl && e.key.toLowerCase() === 'z') {
@@ -51,12 +62,13 @@ class GridEditor {
         this._handlePointerUp = () => this.endStroke();
         window.addEventListener('keydown', this._handleKeyDown);
         window.addEventListener('mouseup', this._handlePointerUp);
+        this._handleGame = () => { if (this.map && this.game.activeContext !== this.map.mode) this.loadState(); };
+        window.addEventListener('antigravity-game-change', this._handleGame);
 
         this._injectCSS();
         this.initUI();
         this.loadAssets();
         this.loadState();
-        this._pushHistory();
     }
 
     _createEmptyGrid() {
@@ -105,9 +117,14 @@ class GridEditor {
             });
             return el;
         };
+        // Where you are: the map, or one of its plots
+        this.crumbs = document.createElement('div');
+        this.crumbs.className = 'map-crumbs';
+        this.container.appendChild(this.crumbs);
+
         const bar = document.createElement('div');
-        bar.className = 'map-bar';
-        this._brushModeButtons = seg('brushMode', [['PAINT', 'Paint'], ['RECT', 'Rectangle'], ['LINE', 'Line']], (id) => {
+        bar.className = 'map-bar map-brushes';
+        this._brushModeButtons = seg('brushMode', [['PAINT', 'Paint'], ['RECT', 'Rectangle'], ['LINE', 'Line'], ['OPEN', 'Go inside']], (id) => {
             this.brushMode = id;
             this._updateBrushModeButtons();
         });
@@ -121,18 +138,10 @@ class GridEditor {
         this._updateBrushModeButtons();
 
         // Row 0 is −Z (far side of the 3D view), column 0 is −X (left).
-        const gridWrap = document.createElement('div');
-        gridWrap.style.cssText = 'width:100%;aspect-ratio:1;flex:none;';
-
         this.gridEl = document.createElement('div');
-        Object.assign(this.gridEl.style, {
-            display: 'grid',
-            gridTemplateColumns: `repeat(${this.gridSize}, 1fr)`,
-            gridTemplateRows: `repeat(${this.gridSize}, 1fr)`,
-            gap: '3px', width: '100%', height: '100%'
-        });
-        gridWrap.appendChild(this.gridEl);
-        this.container.appendChild(gridWrap);
+        this.gridEl.id = 'map-board';
+        this.container.appendChild(this.gridEl);
+        this.gridEl.onmouseleave = () => { this.hover = null; };
 
         this.renderGrid();
     }
@@ -170,6 +179,7 @@ class GridEditor {
         // Only useful with a tile selected
         this.selectionBar = document.createElement('div');
         this.selectionBar.className = 'map-bar';
+        this.openBtn = btn(this.selectionBar, 'Open', '', () => { const c = this._selected(); if (c) this.open(c.x, c.y); });
         btn(this.selectionBar, 'Rotate', 'R', () => this.rotateSelectedObject());
         btn(this.selectionBar, 'Delete', '', () => this.deleteSelectedObject());
         this.collisionSelect = document.createElement('select');
@@ -187,13 +197,20 @@ class GridEditor {
 
     _updateSelectionUI() {
         if (!this.selectionBar) return;
-        const cell = this.selectedObjectId === null ? null : this.grid.flat().find((c) => c && c.id === this.selectedObjectId);
+        const cell = this._selected();
         this.selectionBar.style.display = cell ? '' : 'none';
         this.gridHint.style.display = cell ? 'none' : '';
-        this.gridHint.innerText = this.selectedTool === 'select'
-            ? 'Choose a tile to rotate it, delete it or change its collision.'
-            : 'Click or drag to paint. Right-click erases.';
-        if (cell) this.collisionSelect.value = cell.collisionType || 'none';
+        this.gridHint.innerText = this.selectedTool === 'select' ? 'Choose something to turn it, delete it or make it solid.'
+            : this.inside ? 'Click or drag to place. Right-click erases.'
+                : 'Click or drag to paint. ⤢ goes inside a square.';
+        if (!cell) return;
+        this.openBtn.style.display = !this.inside && cell.type !== 'wall' ? '' : 'none';
+        this.collisionSelect.style.display = cell.sub || GridAuthoringCatalog.GROUNDS[cell.type] ? 'none' : '';
+        this.collisionSelect.value = cell.collisionType || 'none';
+    }
+
+    _selected() {
+        return this.selectedObjectId === null ? null : this.grid.flat().find((c) => c && c.id === this.selectedObjectId) || null;
     }
 
     updatePaletteUI(palette) {
@@ -204,6 +221,12 @@ class GridEditor {
     rebuildPalette() {
         if (!this.toolList) return;
         this.toolList.innerHTML = '';
+
+        // Whole furnished plots, the quickest way to a map with life
+        if (!this.inside) {
+            this._addPaletteSection('Ready-made places');
+            MapZones.ZONES.forEach((z) => this._addPaletteBtn(`zone:${z.id}`, z.emoji, z.name));
+        }
 
         // --- STRUCTURE: hardcoded primitives ---
         this._addPaletteSection('Basics');
@@ -258,7 +281,8 @@ class GridEditor {
         // Validate selected tool across both catalogs
         const inStructure = this.authoringCatalog.find((t) => t.id === this.selectedTool);
         const inAssets = this.assetCatalog && this.assetCatalog.find((a) => a.id === this.selectedTool);
-        if (!inStructure && !inAssets) this.selectedTool = 'floor';
+        const inZones = !this.inside && String(this.selectedTool).startsWith('zone:');
+        if (!inStructure && !inAssets && !inZones) this.selectedTool = this.inside ? 'Tree_1' : 'zone:park';
 
         this.updatePaletteUI(this.toolList);
     }
@@ -291,48 +315,191 @@ class GridEditor {
         this.container.style.display = this.isVisible ? 'flex' : 'none';
     }
 
+    // --- Going in and out of a plot ---
+
+    /** Open a plot: the board now shows its 8×8 tiles. */
+    open(x, y) {
+        this.endStroke();
+        if (this.brushMode === 'OPEN') { this.brushMode = 'PAINT'; this._updateBrushModeButtons(); }
+        if (this.inside) this.close(false);
+        let cell = this.root[y][x];
+        if (cell && cell.type === 'wall') { AGStage.toast(AGI18n.t('A wall fills the whole square. Erase it first.')); return false; }
+        if (!cell) cell = this.root[y][x] = this._cell('grass', x, y);
+        if (!GridAuthoringCatalog.GROUNDS[cell.type]) {            // one thing alone on the plot: it moves inside
+            const sub = [];
+            this._putInside(sub, cell.type, cell.rot, cell.collisionType);
+            cell = this.root[y][x] = { ...this._cell(cell.ground || 'floor', x, y), sub };
+        }
+        this.inside = { x, y };
+        this._unfold(cell);
+        this._moved();
+        return true;
+    }
+
+    /** Back to the whole map. */
+    close(redraw = true) {
+        if (!this.inside) return;
+        this.endStroke();
+        this._fold();
+        this.inside = null;
+        this.under = null;
+        this.grid = this.root;
+        if (redraw) this._moved();
+    }
+
+    _moved() {
+        this.selectedObjectId = null;
+        this.hover = null;
+        this.rebuildPalette();
+        this.renderGrid();
+    }
+
+    // The things of a plot, laid out on the board…
+    _unfold(cell) {
+        this.grid = this._createEmptyGrid();
+        this.under = this._createEmptyGrid();
+        const things = [];
+        (cell.sub || []).forEach((s) => {
+            if (!GridAuthoringCatalog.GROUNDS[s.type]) { things.push(s); return; }
+            for (let j = s.y; j < Math.min(8, s.y + (s.h || 1)); j++) for (let i = s.x; i < Math.min(8, s.x + (s.w || 1)); i++) this.under[j][i] = s.type;
+        });
+        things.forEach((s) => {
+            const o = { w: 1, h: 1, rot: 0, collisionType: GridAuthoringCatalog.defaultCollisionType(s.type), ...s, id: s.id || this._id() };
+            this._each(o, (i, j) => { this.grid[j][i] = o; });
+        });
+    }
+
+    // …and back into the plot.
+    _fold() {
+        if (!this.inside) return;
+        const { x, y } = this.inside, cell = this.root[y][x], sub = [], seen = new Set();
+        if (!cell) return;
+        this.under.forEach((row, j) => row.forEach((g, i) => { if (g && g !== cell.type) sub.push({ type: g, x: i, y: j, w: 1, h: 1, rot: 0 }); }));
+        this.grid.forEach((row) => row.forEach((o) => { if (o && !seen.has(o.id)) { seen.add(o.id); sub.push({ ...o }); } }));
+        cell.sub = sub;
+    }
+
+    _each(o, fn) {
+        for (let j = o.y; j < Math.min(this.gridSize, o.y + (o.h || 1)); j++) for (let i = o.x; i < Math.min(this.gridSize, o.x + (o.w || 1)); i++) fn(i, j);
+    }
+
+    _id() { return `obj_${Date.now()}_${Math.floor(Math.random() * 1000000)}`; }
+
+    _cell(type, x, y) { return { type, id: this._id(), x, y, w: 1, h: 1, rot: 0, collisionType: GridAuthoringCatalog.defaultCollisionType(type) }; }
+
+    // Adds a thing to the contents of a plot, wherever there is room for it.
+    _putInside(sub, type, rot = 0, collisionType) {
+        const [w, h] = this._span(type, rot), busy = (i, j) => sub.some((s) => (!GridAuthoringCatalog.GROUNDS[s.type] || s.type === 'water') && i >= s.x && i < s.x + (s.w || 1) && j >= s.y && j < s.y + (s.h || 1));
+        const spots = [];
+        for (let y = 0; y <= 8 - h; y++) for (let x = 0; x <= 8 - w; x++) {
+            let ok = true;
+            for (let j = 0; j < h && ok; j++) for (let i = 0; i < w; i++) if (busy(x + i, y + j)) { ok = false; break; }
+            if (ok) spots.push([Math.hypot(x + w / 2 - 4, y + h / 2 - 4.5), x, y]);
+        }
+        if (!spots.length) return false;
+        const [, x, y] = spots.sort((a, b) => a[0] - b[0])[0];
+        sub.push({ type, id: this._id(), x, y, w, h, rot: rot || 0, collisionType: collisionType || GridAuthoringCatalog.defaultCollisionType(type) });
+        return true;
+    }
+
+    /** Tiles a thing takes inside a plot. */
+    _span(type, rot = 0) {
+        if (!this.assets[type]) return [1, 1];
+        const [w, h] = MapZones.tiles(type);
+        return rot % 2 ? [h, w] : [w, h];
+    }
+
     // --- Logic ---
 
     handleCellClick(x, y, forcedTool = null) {
-        const tool = forcedTool || this.selectedTool;
-        const size = this.brushSize;
-        let changed = false;
-
+        const tool = forcedTool || this.selectedTool, n = this.brushSize;
         if (tool === 'select') {
             const obj = this.grid[y][x];
             this.selectedObjectId = obj ? obj.id : null;
             this.renderGrid();
             return false;
         }
+        const single = ['spawn', 'objective', 'collectible', 'npc', 'interior_door'].includes(tool);
+        let changed = false;
+        for (let j = y; j < Math.min(this.gridSize, y + (single ? 1 : n)); j++) for (let i = x; i < Math.min(this.gridSize, x + (single ? 1 : n)); i++) {
+            changed = (this.inside ? this._paintTile(i, j, tool) : this._paintPlot(i, j, tool)) || changed;
+        }
+        if (changed) this.renderGrid();
+        return changed;
+    }
 
+    _paintPlot(x, y, tool) {
+        const { GROUNDS } = GridAuthoringCatalog, old = this.grid[y][x];
+        const kept = old && old.sub ? old.sub.filter((s) => ['spawn', 'objective', 'collectible', 'npc'].includes(s.type)) : [];
         if (tool === 'erase') {
-            for (let yy = y; yy < y + size && yy < this.gridSize; yy++) {
-                for (let xx = x; xx < x + size && xx < this.gridSize; xx++) {
-                    changed = this.deleteObject(xx, yy, false) || changed;
-                }
-            }
-            return changed;
+            if (old && old.sub && old.sub.length) { this.grid[y][x] = this._cell(old.type, x, y); return true; }    // first what is on it, then the ground
+            return this.deleteObject(x, y, false);
         }
-
-        let w = size, h = size;
-
-        if (x + w > this.gridSize || y + h > this.gridSize) return;
-        // Painting ground goes under what is there; a thing goes on top of ground.
-        if (GridAuthoringCatalog.GROUNDS[tool]) {
-            for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
-                const old = this.grid[yy][xx];
-                if (old && !GridAuthoringCatalog.GROUNDS[old.type]) {
-                    if (old.ground !== tool) { old.ground = tool; changed = true; }
-                } else if (!old || old.type !== tool) {
-                    this.placeObject(xx, yy, tool, 1, 1, 0, false);
-                    changed = true;
-                }
-            }
-            return changed;
+        if (tool.startsWith('zone:')) {
+            const zone = tool.slice(5);
+            if (old && old.zone === zone && this._fresh && this._fresh.has(`${x}_${y}`)) return false;                 // same stroke
+            this._painted(x, y);
+            const again = old && old.zone === zone ? (old.look || 0) + 1 : 0;                                           // click again for another version
+            this._furnish(x, y, zone, again, old && !old.sub && !GROUNDS[old.type] && old.type !== 'wall' ? [old] : kept);
+            return true;
         }
-        if (this.isColliding(x, y, w, h)) return false; // Occupied
+        if (GROUNDS[tool]) {
+            if (old && !GROUNDS[old.type]) { if (old.type === 'wall' || old.ground === tool) return false; old.ground = tool; return true; }
+            if (old && old.type === tool && !(old.sub || []).some((s) => !kept.includes(s))) return false;
+            const cell = this._cell(tool, x, y);
+            if (kept.length && tool !== 'water') { cell.sub = []; kept.forEach((s) => this._putInside(cell.sub, s.type, s.rot, s.collisionType)); }
+            this.grid[y][x] = cell;
+            return true;
+        }
+        if (tool === 'wall') {
+            if (old && (old.type === 'wall' || kept.length || (!GROUNDS[old.type]))) return false;
+            this.placeObject(x, y, 'wall', 1, 1, this.currentRotation, false);
+            return true;
+        }
+        if (old && old.sub && old.sub.length) {                       // a furnished plot: it goes inside, where there is room
+            if (tool === 'spawn') this._deleteByType('spawn');
+            if (this._putInside(old.sub, tool, this.currentRotation)) return true;
+            AGStage.toast(AGI18n.t('No room left here'));
+            return false;
+        }
+        if (this.isColliding(x, y, 1, 1)) return false;
+        this.placeObject(x, y, tool, 1, 1, this.currentRotation, false);
+        return true;
+    }
 
-        this.placeObject(x, y, tool, w, h, this.currentRotation, false);
+    _painted(x, y) { (this._fresh = this._fresh || new Set()).add(`${x}_${y}`); }
+
+    // A ready-made plot, turned to face the street next to it.
+    _furnish(x, y, zone, look = 0, keep = []) {
+        const def = MapZones.get(zone), cell = this._cell(def.ground, x, y);
+        const near = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([a, b]) => (this.root[y + b] || [])[x + a]);
+        let turn = near.findIndex((c) => c && c.type === 'road' && !c.zone);
+        if (turn < 0) turn = Math.max(0, near.findIndex((c) => c && ['floor', 'wood', 'grass', 'sand'].includes(c.type) && !c.zone));
+        cell.zone = zone;
+        cell.look = look;
+        cell.sub = MapZones.furnish(zone, Math.floor(MapZones.hash(x, y, 1) * 8) + look, def.solo ? Math.floor(look / 2) % 4 : turn);
+        cell.sub.forEach((s) => { s.id = this._id(); });
+        keep.forEach((s) => this._putInside(cell.sub, s.type, s.rot, s.collisionType));
+        this.grid[y][x] = cell;
+    }
+
+    _paintTile(x, y, tool) {
+        const { GROUNDS } = GridAuthoringCatalog, base = this.root[this.inside.y][this.inside.x].type;
+        if (tool === 'erase') {
+            if (this.grid[y][x]) return this.deleteObject(x, y, false);
+            if (!this.under[y][x]) return false;
+            this.under[y][x] = null;
+            return true;
+        }
+        if (GROUNDS[tool]) {
+            const next = tool === base ? null : tool;
+            if (this.under[y][x] === next) return false;
+            this.under[y][x] = next;
+            return true;
+        }
+        const [w, h] = this._span(tool, this.currentRotation), px = Math.min(x, 8 - w), py = Math.min(y, 8 - h);
+        if (this.isColliding(px, py, w, h)) return false;
+        this.placeObject(px, py, tool, w, h, this.currentRotation, false);
         return true;
     }
 
@@ -340,202 +507,241 @@ class GridEditor {
         for (let y = ty; y < ty + h; y++) {
             for (let x = tx; x < tx + w; x++) {
                 const cell = this.grid[y][x];
-                if (cell && !GridAuthoringCatalog.GROUNDS[cell.type]) return true;
+                if (cell && (this.inside || !GridAuthoringCatalog.GROUNDS[cell.type])) return true;
             }
         }
         return false;
     }
 
-    placeObject(x, y, type, w, h, rot = 0, sync = true, ground = null) {
-        const id = `obj_${Date.now()}_${Math.floor(Math.random() * 1000000)}`;
-        if (type === 'spawn') {
-            this._deleteByType('spawn');
-        }
+    placeObject(x, y, type, w, h, rot = 0, sync = true, ground = null, extra = null) {
+        if (type === 'spawn') this._deleteByType('spawn');
         const under = this.grid[y][x];
-        if (!GridAuthoringCatalog.GROUNDS[type] && under) ground = ground || (GridAuthoringCatalog.GROUNDS[under.type] ? under.type : under.ground);
-        // Store Ref in all cells
-        const obj = {
-            type, id, x, y, w, h, rot,
-            collisionType: GridAuthoringCatalog.defaultCollisionType(type)
-        };
+        if (!this.inside && !GridAuthoringCatalog.GROUNDS[type] && under) ground = ground || (GridAuthoringCatalog.GROUNDS[under.type] ? under.type : under.ground);
+        const obj = { ...this._cell(type, x, y), w, h, rot, ...extra };
         if (ground) obj.ground = ground;
-        for (let iy = y; iy < y + h; iy++) {
-            for (let ix = x; ix < x + w; ix++) {
-                this.grid[iy][ix] = obj;
-            }
-        }
-        this.renderGrid();
-        if (sync) {
-            this.syncToGame();
-            this._pushHistory();
-        }
+        this._each(obj, (i, j) => { this.grid[j][i] = obj; });
+        if (sync) this._commit();
     }
 
+    // There is only one start, whatever level it is on.
     _deleteByType(type) {
-        for (let y = 0; y < this.gridSize; y++) {
-            for (let x = 0; x < this.gridSize; x++) {
-                const obj = this.grid[y][x];
-                if (obj && obj.type === type) this.grid[y][x] = null;
-            }
-        }
+        const clean = (grid) => grid.forEach((row) => row.forEach((o, x) => { if (o && o.type === type) row[x] = o.ground ? this._cell(o.ground, o.x, o.y) : null; }));
+        clean(this.root);
+        if (this.inside) clean(this.grid);
+        this.root.forEach((row) => row.forEach((c) => { if (c && c.sub) c.sub = c.sub.filter((s) => s.type !== type); }));
     }
 
     deleteObject(x, y, sync = true) {
         const obj = this.grid[y][x];
         if (!obj) return false;
-        for (let iy = 0; iy < this.gridSize; iy++) {
-            for (let ix = 0; ix < this.gridSize; ix++) {
-                if (this.grid[iy][ix] && this.grid[iy][ix].id === obj.id) {
-                    this.grid[iy][ix] = null;
-                    if (obj.ground) this.placeObject(ix, iy, obj.ground, 1, 1, 0, false);
-                }
-            }
-        }
-        this.renderGrid();
-        if (sync) {
-            this.syncToGame();
-            this._pushHistory();
-        }
+        this.grid.forEach((row, j) => row.forEach((o, i) => {
+            if (o && o.id === obj.id) row[i] = !this.inside && obj.ground ? this._cell(obj.ground, i, j) : null;
+        }));
+        if (sync) this._commit();
         return true;
     }
 
     clearGrid() {
-        this.grid = this._createEmptyGrid();
+        if (this.inside) { this.grid = this._createEmptyGrid(); this.under = this._createEmptyGrid(); }
+        else this.grid = this.root = this._createEmptyGrid();
+        this._commit();
+    }
+
+    /** After any change: show it, build it, keep it. */
+    _commit() {
+        this._fold();
         this.renderGrid();
         this.syncToGame();
         this._pushHistory();
     }
 
-    // Streets every few squares, buildings and life in between. Always playable.
+    // Streets every few plots and a different place in each block. Always playable.
     generateCity() {
         const pick = (list) => list[Math.floor(Math.random() * list.length)];
         const streets = pick([[2, 5], [1, 4], [1, 5], [2, 6], [3, 6]]), avenues = pick([[2, 5], [1, 4], [1, 6], [3, 6]]);
-        const cells = [];
-        const road = [];
-        for (let y = 0; y < this.gridSize; y++) for (let x = 0; x < this.gridSize; x++) {
-            if (streets.includes(y) || avenues.includes(x)) { road.push([x, y]); cells.push({ type: 'road', x, y }); continue; }
-            const green = Math.random() < 0.35;
-            const model = pick(green ? ['Tree', 'Tree', 'Bush', 'Birch', 'Bench', 'Flower', null] : ['Bldg', 'Bldg', 'Bldg', 'Kiosk', 'StreetLamp', 'Vending', 'Mailbox', null]);
-            cells.push({ type: green ? 'grass' : 'floor', x, y });
-            if (model) cells.push({ type: `${model}_1`, x, y, rot: avenues.includes(x + 1) ? 1 : avenues.includes(x - 1) ? 3 : streets.includes(y - 1) ? 2 : 0 });
+        const road = [], blocks = [], cells = [];
+        this.close(false);
+        this.map = { id: null, name: AGI18n.t('My city'), mode: this.game.activeContext, around: 'city' };
+        this.grid = this.root = this._createEmptyGrid();
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+            if (streets.includes(y) || avenues.includes(x)) { road.push([x, y]); this.root[y][x] = this._cell('road', x, y); } else blocks.push([x, y]);
         }
-        const first = road.slice().sort((a, b) => (b[0] + b[1]) - (a[0] + a[1]))[0];
-        // Nothing tall right behind the start, where the camera sits.
-        cells.forEach((c) => { if (c.type === 'Bldg_1' && Math.abs(c.x - first[0]) <= 1 && c.y > first[1]) c.type = 'Bush_1'; });
-        cells.push({ type: 'spawn', x: first[0], y: first[1] }, { type: 'objective', x: road[0][0], y: road[0][1] });
-        [0.3, 0.5, 0.7].forEach((t) => { const [x, y] = road[Math.floor(road.length * t)]; cells.push({ type: 'collectible', x, y }); });
-        this.applyPreset({ cells });
+        blocks.forEach(([x, y]) => this._furnish(x, y, pick(['tower', 'tower', 'tower', 'homes', 'homes', 'shops', 'shops', 'park', 'park', 'plaza', 'market', 'parking'])));
+        const put = (list, type) => { const [x, y] = pick(list), c = this.root[y][x]; c.sub = c.sub || []; this._putInside(c.sub, type); };
+        const near = (n, far) => road.slice().sort((a, b) => (far ? 1 : -1) * ((a[0] + a[1]) - (b[0] + b[1]))).slice(0, n);
+        put(near(2, false), 'spawn');
+        put(near(2, true), 'objective');
+        const spots = blocks.slice().sort(() => Math.random() - 0.5);
+        spots.slice(0, 6).forEach((s) => put([s], 'collectible'));
+        spots.slice(6, 10).forEach((s) => put([s], 'npc'));
+        this._commit();
     }
 
-    /** Replace the grid with a preset (or any { cells }). */
+    /** Show a map (ours, theirs, or any { cells }). Nothing is saved until it changes. */
     applyPreset(preset) {
-        this.grid = this._createEmptyGrid();
+        const mine = MyMaps.isMine(preset.id), ours = MapPresets.getById(preset.id);
+        this.close(false);
+        this.map = { id: mine || ours ? preset.id : null, name: preset.name || AGI18n.t('My map'), mode: preset.mode || this.game.activeContext, around: preset.around };
+        this.grid = this.root = this._createEmptyGrid();
         this.selectedObjectId = null;
-        MapPresets.toCells(preset).forEach((c) => {
-            if (c.x + c.w <= this.gridSize && c.y + c.h <= this.gridSize) this.placeObject(c.x, c.y, c.type, c.w, c.h, c.rot, false, c.ground);
+        MapPresets.toCells(preset).forEach(({ x, y, w, h, type, rot, ground, ...extra }) => {
+            if (x + w > this.gridSize || y + h > this.gridSize) return;
+            this.placeObject(x, y, type, w, h, rot, false, ground, extra);
         });
+        this._borrowed = !!ours || mine;
         this.renderGrid();
+        this.rebuildPalette();
         this.syncToGame();
+        this._borrowed = false;
+        this.history = [];
+        this.historyIndex = -1;
         this._pushHistory();
+        if (this.map.id) MapService.setActiveMapId(this.map.mode, this.map.id);
     }
 
     renderGrid() {
+        document.body.classList.toggle('map-inside', !!this.inside);
         this.gridEl.innerHTML = '';
-        this._selectedCell = null;
         this._updateSelectionUI();
+        this._renderCrumbs();
+        const { GROUNDS } = GridAuthoringCatalog, plot = this.inside && this.root[this.inside.y][this.inside.x];
 
-        for (let y = 0; y < this.gridSize; y++) {
-            for (let x = 0; x < this.gridSize; x++) {
-                const cell = document.createElement('div');
-                Object.assign(cell.style, {
-                    background: 'var(--c-surface-2)', borderRadius: '6px', cursor: 'pointer', userSelect: 'none',
-                    display: 'flex', justifyContent: 'center', alignItems: 'center', fontSize: '24px'
-                });
-
-                // Interaction
-                cell.onmouseover = () => { cell.style.boxShadow = 'inset 0 0 0 2px var(--c-text-dim)'; };
-                cell.onmouseout = () => { cell.style.boxShadow = this._selectedCell === cell ? 'inset 0 0 0 2px var(--c-accent)' : ''; };
-                cell.oncontextmenu = (e) => e.preventDefault();
-                cell.onmousedown = (e) => {
-                    e.preventDefault();
-                    this.beginStroke(e.button === 2, x, y);
-                    const forcedTool = e.button === 2 ? 'erase' : null;
-                    if (this.selectedTool === 'select' || this.brushMode === 'PAINT') {
-                        this.handleCellClick(x, y, forcedTool);
-                    }
-                };
-                cell.onmouseenter = () => {
-                    if (!this.isPointerDown) return;
-                    this._strokeCurrentCell = { x, y };
-                    if (this.brushMode !== 'PAINT') return;
-                    const forcedTool = this.isEraseStroke ? 'erase' : null;
-                    this.handleCellClick(x, y, forcedTool);
-                };
-
-                const obj = this.grid[y][x];
-                if (obj) {
-                    cell.style.background = this._cellColor(GridAuthoringCatalog.GROUNDS[obj.type] || obj.type === 'wall' ? obj.type : obj.ground);
-                    if (obj.x === x && obj.y === y) {
-                        // Floor and wall read as colour; everything else as its icon.
-                        if (obj.type !== 'wall' && !GridAuthoringCatalog.GROUNDS[obj.type]) cell.innerText = GridAuthoringCatalog.getEmoji(obj.type, this.assets);
-                        cell.style.transform = `rotate(${(obj.rot || 0) * 90}deg)`;
-                        if (this.selectedObjectId !== null && obj.id === this.selectedObjectId) {
-                            this._selectedCell = cell;
-                            cell.style.boxShadow = 'inset 0 0 0 2px var(--c-accent)';
-                        }
-
-                        // Span Logic via CSS Grid
-                        if (obj.w > 1 || obj.h > 1) {
-                            cell.style.gridColumn = `${x + 1} / span ${obj.w}`;
-                            cell.style.gridRow = `${y + 1} / span ${obj.h}`;
-                            cell.style.fontSize = '40px';
-                            cell.style.zIndex = '10';
-                        }
-                    } else if (obj.w === 1 && obj.h === 1) {
-                        cell.style.transform = `rotate(${(obj.rot || 0) * 90}deg)`;
-                    } else {
-                        cell.style.display = 'none';
-                    }
-                }
-
-                this.gridEl.appendChild(cell);
+        for (let y = 0; y < this.gridSize; y++) for (let x = 0; x < this.gridSize; x++) {
+            const cell = document.createElement('div'), obj = this.grid[y][x];
+            cell.className = 'map-cell';
+            cell.style.gridArea = `${y + 1} / ${x + 1}`;
+            cell.oncontextmenu = (e) => e.preventDefault();
+            cell.onmousedown = (e) => {
+                e.preventDefault();
+                if (this.brushMode === 'OPEN' && !this.inside) { this.open(x, y); return; }
+                if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+                this.beginStroke(e.button === 2, x, y);
+                if (this.selectedTool === 'select' || this.brushMode === 'PAINT') this.handleCellClick(x, y, e.button === 2 ? 'erase' : null);
+            };
+            cell.onmouseenter = () => {
+                this.hover = { x, y };
+                if (!this.isPointerDown) return;
+                this._strokeCurrentCell = { x, y };
+                if (this.brushMode === 'PAINT') this.handleCellClick(x, y, this.isEraseStroke ? 'erase' : null);
+            };
+            if (this.inside) cell.style.background = this._cellColor(this.under[y][x] || plot.type);
+            else if (obj) {
+                cell.style.background = this._cellColor(GROUNDS[obj.type] || obj.type === 'wall' ? obj.type : obj.ground);
+                if (obj.sub && obj.sub.length) cell.appendChild(this._thumb(obj));
             }
+            if (!this.inside && !(obj && obj.type === 'wall')) {
+                const go = document.createElement('button');
+                go.className = 'map-open';
+                go.textContent = '⤢';
+                go.title = AGI18n.t('Go inside');
+                go.setAttribute('aria-label', go.title);
+                go.onmousedown = (e) => e.stopPropagation();
+                go.onclick = () => this.open(x, y);
+                cell.appendChild(go);
+            }
+            this.gridEl.appendChild(cell);
         }
+
+        // Things on top, as large as the squares they take
+        const seen = new Set();
+        this.grid.forEach((row) => row.forEach((o) => {
+            if (!o || seen.has(o.id)) return;
+            seen.add(o.id);
+            const chosen = this.selectedObjectId !== null && o.id === this.selectedObjectId, plain = GROUNDS[o.type] || (o.type === 'wall' && !this.inside);
+            if (plain && !chosen) return;
+            const el = document.createElement('div');
+            el.className = `map-thing${chosen ? ' chosen' : ''}${o.type === 'wall' ? ' wall' : ''}`;
+            el.style.gridArea = `${o.y + 1} / ${o.x + 1} / span ${o.h || 1} / span ${o.w || 1}`;
+            if (!plain && o.type !== 'wall') {
+                const icon = document.createElement('span');
+                icon.textContent = GridAuthoringCatalog.getEmoji(o.type, this.assets);
+                icon.style.fontSize = `${Math.min(110, 6 + 20 * Math.min(o.w || 1, o.h || 1))}px`;
+                el.appendChild(icon);
+            }
+            this.gridEl.appendChild(el);
+        }));
     }
+
+    // A plot seen from above, tile by tile.
+    _thumb(cell) {
+        const c = document.createElement('canvas'), u = 16;
+        c.width = c.height = u * 8;
+        const g = c.getContext('2d'), { GROUNDS } = GridAuthoringCatalog;
+        const marks = [];
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        cell.sub.forEach((s) => { if (GROUNDS[s.type]) { g.fillStyle = GROUNDS[s.type]; g.fillRect(s.x * u, s.y * u, (s.w || 1) * u, (s.h || 1) * u); } });
+        cell.sub.forEach((s) => {
+            if (GROUNDS[s.type]) return;
+            if (['spawn', 'objective', 'collectible', 'npc'].includes(s.type)) { marks.push(s); return; }
+            const w = (s.w || 1) * u, h = (s.h || 1) * u, x = s.x * u, y = s.y * u;
+            if (s.type === 'wall') { g.fillStyle = '#dccfb6'; g.fillRect(x, y, w, h); return; }
+            g.font = `${Math.max(15, Math.min(w, h) * 1.05)}px sans-serif`;
+            g.fillText(GridAuthoringCatalog.getEmoji(s.type, this.assets), x + w / 2, y + h / 2 + 1);
+        });
+        marks.forEach((s) => {
+            const x = Math.max(24, Math.min(104, (s.x + 0.5) * u)), y = Math.max(24, Math.min(104, (s.y + 0.5) * u));
+            g.fillStyle = '#0d0f14d0'; g.beginPath(); g.arc(x, y, 24, 0, 7); g.fill();
+            g.font = '30px sans-serif'; g.fillText(GridAuthoringCatalog.getEmoji(s.type, this.assets), x, y + 2);
+        });
+        return c;
+    }
+
+    _renderCrumbs() {
+        if (!this.crumbs) return;
+        this.crumbs.innerHTML = '';
+        const add = (tag, text, onclick, className = '') => {
+            const el = document.createElement(tag);
+            el.textContent = text;
+            el.className = className;
+            if (onclick) el.onclick = onclick;
+            this.crumbs.appendChild(el);
+            return el;
+        };
+        if (!this.inside) {
+            const name = add('input', '');
+            name.id = 'map-name';
+            name.value = this.map ? AGI18n.t(this.map.name) : '';
+            name.setAttribute('aria-label', AGI18n.t('Name of the map'));
+            name.maxLength = 32;
+            name.onchange = () => { if (this.map && name.value.trim()) { this.map.name = name.value.trim(); this.saveState(); this._told(); } };
+            return;
+        }
+        const { x, y } = this.inside, zone = MapZones.get((this.root[y][x] || {}).zone);
+        add('button', '←', () => this.close(), 'std-btn std-btn-quiet').setAttribute('aria-label', AGI18n.t('Back to the map'));
+        add('button', 'Map', () => this.close(), 'map-up');
+        add('span', '›');
+        add('b', zone ? `${zone.emoji} ${AGI18n.t(zone.name)}` : AGI18n.t('Square'));
+        const moves = document.createElement('div');
+        [['←', -1, 0], ['↑', 0, -1], ['↓', 0, 1], ['→', 1, 0]].forEach(([label, a, b]) => {
+            const btn = document.createElement('button'), to = (this.root[y + b] || [])[x + a];
+            btn.textContent = label;
+            btn.className = 'std-btn std-btn-quiet';
+            btn.disabled = x + a < 0 || x + a > 7 || y + b < 0 || y + b > 7 || !!(to && to.type === 'wall');
+            btn.onclick = () => this.open(x + a, y + b);
+            moves.appendChild(btn);
+        });
+        this.crumbs.appendChild(moves);
+    }
+
+    _told() { if (typeof this.onMapChanged === 'function') this.onMapChanged(); }
 
     _cellColor(type) {
         if (type === 'wall') return '#dccfb6';
-        return GridAuthoringCatalog.GROUNDS[type] || '#46536a';
+        return GridAuthoringCatalog.GROUNDS[type] || '#2b303a';
     }
 
     // --- Sync & Persistence ---
 
     syncToGame() {
         if (!this.game) return;
-
-        const cells        = [];
-        const processedIds = new Set();
-        const factoryOpts  = {
-            OFFSET_X:  this.OFFSET_X,
-            OFFSET_Z:  this.OFFSET_Z,
-            CELL_SIZE: this.CELL_SIZE,
-            mode:      (this.game && this.game.activeContext) ? this.game.activeContext : 'WALKER'
-        };
-
-        for (let y = 0; y < this.gridSize; y++) {
-            for (let x = 0; x < this.gridSize; x++) {
-                const cell = this.grid[y][x];
-                if (!cell || processedIds.has(cell.id)) continue;
-                processedIds.add(cell.id);
-                cells.push(cell);
-            }
-        }
-        const props = GridTilePropFactory.buildAll(cells, this.assets, factoryOpts);
+        const cells = [], seen = new Set(), mode = this.game.activeContext || 'WALKER';
+        this.root.forEach((row) => row.forEach((c) => { if (c && !seen.has(c.id)) { seen.add(c.id); cells.push(c); } }));
+        const props = GridTilePropFactory.buildAll(cells, this.assets, { OFFSET_X: this.OFFSET_X, OFFSET_Z: this.OFFSET_Z, mode, around: this.map && this.map.around });
 
         if (this.game.updateMap) this.game.updateMap(props);
         else if (this.game.updateMapData) this.game.updateMapData(props);
         if (!this._borrowed) {
-            if (typeof MapService !== 'undefined') MapService.save(factoryOpts.mode, props);
+            if (typeof MapService !== 'undefined') MapService.save(mode, props);
             this.saveState();
         }
         if (typeof this.onGridChanged === 'function') this.onGridChanged(props);
@@ -556,41 +762,29 @@ class GridEditor {
         this.rebuildPalette();
     }
 
+    /** Keep the map in the person's list. One of ours becomes a copy of theirs. */
     saveState() {
-        this._setLocal('antigravity_grid', JSON.stringify(this.grid));
+        if (!this.map) this.map = { id: null, name: AGI18n.t('My map'), mode: this.game.activeContext };
+        const isNew = !MyMaps.isMine(this.map.id);
+        this.map.id = MyMaps.save({ ...this.map, id: isNew ? null : this.map.id, name: isNew ? AGI18n.t(this.map.name) : this.map.name, grid: this.root });
+        if (isNew) this.map.name = MyMaps.get(this.map.id).name;
+        MapService.setActiveMapId(this.map.mode, this.map.id);
+        if (isNew) this._told();
     }
 
+    /** The map being played, so that MAPS opens where PLAY left off. */
     loadState() {
-        const raw = this._getLocal('antigravity_grid');
-        if (raw) {
-            try {
-                const parsed = (typeof raw === 'string') ? JSON.parse(raw) : raw;
-                const normalized = this._normalizeLoadedGrid(parsed);
-                this.grid = normalized;
-                this.renderGrid();
-                this.syncToGame();
-            } catch (e) {
-                console.error("Grid load failed", e);
-            }
-        } else if (typeof MapPresets !== 'undefined') {
-            // First visit: open the map being played, never an empty square.
-            const mode = (this.game && this.game.activeContext) || 'WALKER';
-            const id = typeof MapService !== 'undefined' ? MapService.activeMapId(mode) : null;
-            this._borrowed = true;   // not the user's until they change something
-            this.applyPreset(MapPresets.getById(id) || MapPresets.getByMode(mode)[0]);
-            this._borrowed = false;
-        }
-    }
-
-    _normalizeLoadedGrid(parsed) {
-        // Delegates to GridMigration — handles canonical check + legacy 16×16 → 8×8 migration.
-        return GridMigration.normalize(parsed, this.gridSize);
+        const mode = (this.game && this.game.activeContext) || 'WALKER', old = mode === 'WALKER' ? MyMaps.importOld() : null;
+        const map = MyMaps.find(old || MapService.activeMapId(mode)) || MapPresets.getByMode(mode)[0];
+        try { this.applyPreset(map); } catch (e) { console.error('Grid load failed', e); }
+        this._told();
     }
 
     beginStroke(erase = false, x = 0, y = 0) {
         this.isPointerDown = true;
         this.isEraseStroke = erase;
-        this._strokeBefore = this._snapshotGrid();
+        this._strokeBefore = JSON.stringify(this._snapshotGrid());
+        this._fresh = new Set();
         this._strokeStartCell = { x, y };
         this._strokeCurrentCell = { x, y };
     }
@@ -598,62 +792,46 @@ class GridEditor {
     endStroke() {
         if (!this.isPointerDown) return;
         this.isPointerDown = false;
-        this.isEraseStroke = false;
         if (!this._strokeBefore) return;
-        const forcedTool = this.isEraseStroke ? 'erase' : this.selectedTool;
-        if (this.brushMode === 'RECT' && this._strokeStartCell && this._strokeCurrentCell) {
-            GridAuthoringCatalog.applyRectStroke(this._strokeStartCell, this._strokeCurrentCell, this.gridSize, (x, y) => this.handleCellClick(x, y, forcedTool));
-        } else if (this.brushMode === 'LINE' && this._strokeStartCell && this._strokeCurrentCell) {
-            GridAuthoringCatalog.applyLineStroke(this._strokeStartCell, this._strokeCurrentCell, this.gridSize, (x, y) => this.handleCellClick(x, y, forcedTool));
+        const tool = this.isEraseStroke ? 'erase' : this.selectedTool, from = this._strokeStartCell, to = this._strokeCurrentCell;
+        this.isEraseStroke = false;
+        if (tool !== 'select' && from && to && this.brushMode !== 'PAINT') {
+            const draw = this.brushMode === 'RECT' ? GridAuthoringCatalog.applyRectStroke : GridAuthoringCatalog.applyLineStroke;
+            draw(from, to, this.gridSize, (x, y) => this.handleCellClick(x, y, tool));
         }
-        const before = JSON.stringify(this._strokeBefore);
-        const after = JSON.stringify(this.grid);
-        if (before !== after) {
-            this.syncToGame();
-            this._pushHistory();
-        }
-        this._strokeBefore = null;
-        this._strokeStartCell = null;
-        this._strokeCurrentCell = null;
+        if (this._strokeBefore !== JSON.stringify(this._snapshotGrid())) this._commit();
+        this._strokeBefore = this._strokeStartCell = this._strokeCurrentCell = this._fresh = null;
     }
 
     _snapshotGrid() {
-        return JSON.parse(JSON.stringify(this.grid));
+        this._fold();
+        return JSON.parse(JSON.stringify(this.root));
     }
 
     _pushHistory() {
-        const snap = this._snapshotGrid();
-        const current = this.history[this.historyIndex];
-        if (current && JSON.stringify(current) === JSON.stringify(snap)) return;
+        const snap = JSON.stringify(this._snapshotGrid());
+        if (this.history[this.historyIndex] === snap) return;
         this.history = this.history.slice(0, this.historyIndex + 1);
         this.history.push(snap);
-        if (this.history.length > this.maxHistory) {
-            this.history.shift();
-        }
+        if (this.history.length > this.maxHistory) this.history.shift();
         this.historyIndex = this.history.length - 1;
     }
 
-    undo() {
-        if (this.historyIndex <= 0) return;
-        this.historyIndex -= 1;
-        this.grid = this._snapshotFromHistory(this.historyIndex);
+    undo() { this._travel(-1); }
+
+    redo() { this._travel(1); }
+
+    _travel(step) {
+        const to = this.historyIndex + step;
+        if (to < 0 || to >= this.history.length) return;
+        this.historyIndex = to;
+        this.root = JSON.parse(this.history[to]);
         this.selectedObjectId = null;
+        const cell = this.inside && this.root[this.inside.y][this.inside.x];
+        if (cell && GridAuthoringCatalog.GROUNDS[cell.type]) this._unfold(cell);
+        else { const was = this.inside; this.inside = null; this.under = null; this.grid = this.root; if (was) this.rebuildPalette(); }
         this.renderGrid();
         this.syncToGame();
-    }
-
-    redo() {
-        if (this.historyIndex >= this.history.length - 1) return;
-        this.historyIndex += 1;
-        this.grid = this._snapshotFromHistory(this.historyIndex);
-        this.selectedObjectId = null;
-        this.renderGrid();
-        this.syncToGame();
-    }
-
-    _snapshotFromHistory(index) {
-        const snap = this.history[index] || this._createEmptyGrid();
-        return JSON.parse(JSON.stringify(snap));
     }
 
     _updateBrushButtons() {
@@ -667,52 +845,41 @@ class GridEditor {
     }
 
     rotateSelectedObject() {
-        if (this.selectedObjectId === null) return;
-        let target = null;
-        for (let y = 0; y < this.gridSize && !target; y++) {
-            for (let x = 0; x < this.gridSize && !target; x++) {
-                const obj = this.grid[y][x];
-                if (obj && obj.id === this.selectedObjectId) target = obj;
-            }
+        const o = this._selected();
+        if (!o) return;
+        if (o.sub) MapZones.quarter(o.sub);                         // the whole plot turns
+        else if (!this.inside || o.w === o.h) o.rot = ((o.rot || 0) + 1) % 4;
+        else {
+            this._each(o, (i, j) => { this.grid[j][i] = null; });
+            const x = Math.min(o.x, 8 - o.h), y = Math.min(o.y, 8 - o.w);
+            if (!this.isColliding(x, y, o.h, o.w)) { [o.w, o.h] = [o.h, o.w]; o.x = x; o.y = y; o.rot = ((o.rot || 0) + 1) % 4; }
+            else o.rot = ((o.rot || 0) + 2) % 4;                    // no room sideways: turn it round
+            this._each(o, (i, j) => { this.grid[j][i] = o; });
         }
-        if (!target) return;
-        target.rot = ((target.rot || 0) + 1) % 4;
-        this.renderGrid();
-        this.syncToGame();
-        this._pushHistory();
+        this._commit();
     }
 
     deleteSelectedObject() {
-        if (this.selectedObjectId === null) return;
-        const obj = this.grid.flat().find((c) => c && c.id === this.selectedObjectId);
-        if (!obj) return;
+        const o = this._selected();
+        if (!o) return;
         this.selectedObjectId = null;
-        this.deleteObject(obj.x, obj.y);
+        if (this.inside) this.deleteObject(o.x, o.y, false); else this._paintPlot(o.x, o.y, 'erase');
+        this._commit();
     }
 
     setSelectedCollisionType(type) {
         if (!['none', 'block', 'trigger'].includes(type)) return;
-        if (this.selectedObjectId === null) return;
+        const id = this.selectedObjectId;
         let changed = false;
-        for (let y = 0; y < this.gridSize; y++) {
-            for (let x = 0; x < this.gridSize; x++) {
-                const obj = this.grid[y][x];
-                if (obj && obj.id === this.selectedObjectId) {
-                    obj.collisionType = type;
-                    changed = true;
-                }
-            }
-        }
-        if (!changed) return;
-        this.renderGrid();
-        this.syncToGame();
-        this._pushHistory();
+        if (id !== null) this.grid.forEach((row) => row.forEach((o) => { if (o && o.id === id) { o.collisionType = type; changed = true; } }));
+        if (changed) this._commit();
     }
 
     dispose() {
         this.endStroke();
         window.removeEventListener('keydown', this._handleKeyDown);
         window.removeEventListener('mouseup', this._handlePointerUp);
+        window.removeEventListener('antigravity-game-change', this._handleGame);
         if (this.container && this.container.parentNode) {
             this.container.parentNode.removeChild(this.container);
         }

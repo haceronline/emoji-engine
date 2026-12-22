@@ -6,9 +6,12 @@ class WalkerGame extends Game {
     constructor() {
         super();
         this.character = new Character(CONFIG);
-        this.body = new Body(this.character);
+        this.body = new Body(this.character, { speed: 300, sprint: 540, jumpSpeed: 640 });
         this.playerPosition = this.body.pos;      // the editors read it by this name
         this.environment = new Environment('WALKER');
+        this.camera.floor = 0;
+        this.camera.radius = 620;
+        this.camera.phi = 1.86;                   // low enough to see the skyline
         this.objectiveCaptureRadius = 90;
         this.objectiveStatus = { total: 0, completed: 0, done: false };
         this.collectibleStatus = { total: 0, collected: 0 };
@@ -17,7 +20,10 @@ class WalkerGame extends Game {
         this._npcs = [];
         this._world = {
             floor: (x, z, y) => this._floorUnder(x, z, y),
-            walls: (x, z, y) => this.environment.resolveCircleBlocksXZ(x, z, this.body.radius, y)
+            walls: (x, z, y) => {
+                const p = this.street ? this.street.push(x, z, this.body.radius) : { x, z };
+                return this.environment.resolveCircleBlocksXZ(p.x, p.z, this.body.radius, y);
+            }
         };
     }
 
@@ -71,6 +77,16 @@ class WalkerGame extends Game {
         const flags = env.getObjectives().filter((o) => !o.metadata.completed);
         if (!flags.length) return null;
         return near(env.getCollectibles().filter((o) => !o.metadata.collected)) || near(flags);
+    }
+
+    autopilot(dt) {
+        const next = this._nextStop(), p = this.playerPosition;
+        if (!this._pilot || this._pilot.env !== this.environment || this._pilotFor !== this.environment.obstacles) { this._pilot = new AGPilot.Pilot(this.environment, 40); this._pilotFor = this.environment.obstacles; }
+        const to = next ? this._pilot.aim(p, next.pos, dt) : p;
+        this.steerTo(to.x - p.x, to.z - p.z, next ? 1 : 0);
+        this.input.keys.ShiftLeft = true;
+        this.turnCameraTo(this.body.facing + Math.PI, dt, 1.1);
+        return true;
     }
 
     /** Closed the result: keep walking around. */
@@ -138,13 +154,9 @@ class WalkerGame extends Game {
     // Highest thing under the feet that they can stand on (y is down).
     _floorUnder(x, z, y) {
         let ground = this.getFloorHeightAt(x, z);
-        this.environment._propObstacles.forEach((o) => {
-            const c = o.collision;
-            if (!c || c.type !== 'block') return;
-            const h = c.aabb.halfExtents;
-            if (Math.min(h.x, h.z) <= 16 && o.assetId !== '__wall__') return;      // poles and trunks
-            const top = -(o.assetId === '__wall__' ? 139 : h.y);
-            if (Math.abs(x - o.pos.x) < h.x + 12 && Math.abs(z - o.pos.z) < h.z + 12 && top >= y - 12 && top < ground && h.y > 8) ground = top;
+        this.environment._solids.forEach((o) => {
+            const h = o.collision.aabb.halfExtents, top = -this.environment.topOf(o);
+            if (top && Math.abs(x - o.pos.x) < h.x + 12 && Math.abs(z - o.pos.z) < h.z + 12 && top >= y - 12 && top < ground) ground = top;
         });
         return ground;
     }
@@ -190,14 +202,15 @@ class WalkerGame extends Game {
 
     draw() {
         this._drawSky();
-        const props = this.environment.obstacles.length;
-        window.__agRenderQuality = props >= 120 ? 'LOW' : props >= 70 ? 'MEDIUM' : 'HIGH';
+        window.__agRenderQuality = 'HIGH';
+        if (typeof AGWorld !== 'undefined') AGWorld.setFog(this.fogFar || 6200);
         this.applyShake();
         ambientLight(95, 100, 118);
         directionalLight(255, 244, 214, -0.5, 0.85, -0.35);   // sun
-        directionalLight(120, 150, 200, 0.6, 0.4, 0.5);        // sky
-        this.environment.draw();
-        this.body.draw();
+        if (typeof AGWorld !== 'undefined' && AGWorld.lit) directionalLight(120, 150, 200, 0.6, 0.4, 0.5);        // sky
+        if (this.demo && this.demo.replaces) this.environment.drawScenery(); else this.environment.draw();
+        if (this.demo && this.demo.replaces) { this.demo.draw(this); if (this.street) this.street.draw(undefined, this.playerPosition); return; }
+        if (this.camera.near === undefined || this.camera.near > 110) this.body.draw();      // with the camera on top of them, look past
         const p = this.playerPosition;
         if (!this.body.grounded) this.blob(p.x, this._floorUnder(p.x, p.z, p.y), p.z, 34);
         if (typeof AGShell !== 'undefined' && !this.over && !this._interiorState.active) {
@@ -205,13 +218,16 @@ class WalkerGame extends Game {
             if (next) this.guide(p, next.pos, this._floorUnder(p.x, p.z, p.y), next.metadata.locked === undefined ? '#ffd24a' : '#6ee7a8');
         }
         this._npcs.forEach((npc) => npc.display());
+        if (this.street) this.street.draw(undefined, this.playerPosition);
         this.fx.draw();
     }
 
     // ── The map ─────────────────────────────────────────────────────────────
     /** People of the map; the ones already there keep walking. */
     _syncNPCs() {
-        if (typeof NPC === 'undefined') { this._npcs = []; return; }      // the studios show the map without people
+        if (typeof NPC === 'undefined') { this._npcs = []; return; }
+        this.street = typeof StreetLife !== 'undefined' && !this._interiorState.active ? new StreetLife(this.environment) : null;
+        this.backdrop = { theme: (this.environment._ground || {}).around || 'hills' };      // the studios show the map without people
         const old = {};
         this._npcs.forEach((n) => { old[n.id] = n; });
         this._npcs = this.environment.getNPCs().map((m) => {
@@ -221,7 +237,38 @@ class WalkerGame extends Game {
         });
     }
 
-    _updateNPCs(dt) { this._npcs.forEach((npc) => npc.update(dt, this.playerPosition, (x, z) => this.getFloorHeightAt(x, z))); }
+    _updateNPCs(dt) {
+        const walls = (x, z, r) => this.environment.resolveCircleBlocksXZ(x, z, r), high = (x, z) => this.getFloorHeightAt(x, z);
+        this._npcs.forEach((npc) => npc.update(dt, this.playerPosition, high, walls));
+        if (this.street) this.street.update(dt, this.playerPosition, walls, high);
+    }
+
+    // ── Leaving for another panel and coming back ───────────────────────────
+    _mapMark() { return `${this.environment.obstacles.length}:${JSON.stringify((this.environment._ground || {}).tiles || '').length}:${typeof MapService !== 'undefined' ? MapService.activeMapId('WALKER') : ''}`; }
+
+    keep() {
+        if (this._interiorState.active) return null;
+        const p = this.playerPosition, env = this.environment, ids = (list, key) => list.filter((o) => o.metadata[key]).map((o) => o.id);
+        return {
+            spot: { x: p.x, z: p.z, facing: this.body.facing },
+            round: this.over || this.demo ? null : { map: this._mapMark(), time: this.time, started: this.started, gems: ids(env.getCollectibles(), 'collected'), flags: ids(env.getObjectives(), 'completed') }
+        };
+    }
+
+    comeBack({ spot, round }) {
+        if (!spot || !round || round.map !== this._mapMark()) return false;
+        const env = this.environment;
+        env.getCollectibles().forEach((o) => { o.metadata.collected = round.gems.includes(o.id); });
+        env.getObjectives().forEach((o) => { o.metadata.completed = round.flags.includes(o.id); });
+        this.collectibleStatus.collected = round.gems.length;
+        this.objectiveStatus.completed = round.flags.length;
+        this._lock();
+        this.time = round.time;
+        this.started = round.started;
+        this.body.place(spot.x, this.getFloorHeightAt(spot.x, spot.z), spot.z, spot.facing);
+        this.camera.theta = spot.facing + Math.PI;
+        return true;
+    }
 
     updateMapData(mapData) {
         this.environment.updateData(mapData);

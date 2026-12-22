@@ -1,302 +1,167 @@
 // src/studio/GridTilePropFactory.js
-// Pure cell → 3D-prop converter used by GridEditor.syncToGame().
-// No DOM, no game state — only a data transform.
+// Turns the cells of a map into the props a world is made of. No DOM, no game
+// state: used by MAPS while you edit and by PLAY when it loads a map.
+//
+// A cell covers whole plots (640 units). A ground cell may hold `sub`: things
+// placed on the 8×8 tiles of that plot (80 units each). See MapZones.js.
+//
+// The ground is one prop, `__ground__`, with the kind of every tile as text.
+// Models only carry their `assetId`: the mesh comes from the registry.
 
 const GridTilePropFactory = (() => {
+    const CODE = { floor: '.', grass: ',', sand: ':', wood: 'w', road: 'r', water: '~' };
+    const N = 64;
+    const flat = () => ({ x: 0, y: 0, z: 0 }), one = () => ({ x: 1, y: 1, z: 1 });
+    const collision = (type, x, y, z, extra) => ({ type, aabb: { offset: flat(), halfExtents: { x, y, z } }, ...extra });
 
-    function _findCustomDoorAsset(assets) {
-        for (const id of Object.keys(assets)) {
-            if (id.toLowerCase().includes('door')) return assets[id];
-        }
-        return null;
+    function doorModel(id) {
+        const cube = (n, y, sx, sy, sz, color) => ({ id: `${id}_${n}`, type: 'Cube', pos: { x: 0, y, z: 0 }, rot: flat(), scale: { x: sx, y: sy, z: sz }, color });
+        return [cube('frame', -110, 2.8, 4.4, 0.5, '#4a5668'), cube('panel', -104, 2.3, 4.1, 0.6, '#c9a06a')];
     }
 
-    /**
-     * Convert a single grid cell into a 3D prop descriptor.
-     * @param {object} cell   — GridEditor cell { id, type, x, y, w, h, rot, collisionType }
-     * @param {object} assets — map of assetId → AssetRegistry entry
-     * @param {object} opts   — { OFFSET_X, OFFSET_Z, CELL_SIZE, mode }
-     * @returns {object|null} prop descriptor, or null if asset is missing
-     */
-    function build(cell, assets, opts = {}) {
-        const OFFSET_X  = opts.OFFSET_X  !== undefined ? opts.OFFSET_X  : -1280;
-        const OFFSET_Z  = opts.OFFSET_Z  !== undefined ? opts.OFFSET_Z  : -1280;
-        const CELL_SIZE = opts.CELL_SIZE !== undefined ? opts.CELL_SIZE : 160;
-        const mode      = opts.mode || 'WALKER';
+    /** One thing of the map at a point of the world. Returns null for a model that no longer exists. */
+    function thing(cell, x, z, assets) {
+        const at = `${Math.round(x)}_${Math.round(z)}`;
+        const prop = { id: cell.id || `p_${at}`, type: cell.type, pos: { x, y: 0, z }, rot: { x: 0, y: (cell.rot || 0) * Math.PI / 2, z: 0 }, scale: one(), color: '#cccccc', metadata: { noDNA: true } };
 
-        const prop = {
-            id:    cell.id,
-            type:  cell.type,
-            pos: {
-                x: OFFSET_X + (cell.x * CELL_SIZE) + (cell.w * CELL_SIZE / 2),
-                y: 0,
-                z: OFFSET_Z + (cell.y * CELL_SIZE) + (cell.h * CELL_SIZE / 2)
-            },
-            rot:   { x: 0, y: (cell.rot || 0) * (Math.PI / 2), z: 0 },
-            scale: { x: cell.w, y: 1, z: cell.h },
-            color: '#CCCCCC'
+        if (cell.type === 'spawn') return Object.assign(prop, {
+            type: 'Spawn', assetId: '__spawn__', emoji: '🚩', displayName: 'Spawn', color: '#2f8fff', metadata: { role: 'player_spawn', noDNA: true },
+            children: [{ id: `${prop.id}_mesh`, type: 'Cylinder', pos: { x: 0, y: -60, z: 0 }, rot: flat(), scale: { x: 1.2, y: 2.4, z: 1.2 }, color: '#2f8fff' }], collision: collision('none', 35, 35, 35)
+        });
+        if (cell.type === 'objective') return Object.assign(prop, {
+            type: 'Objective', assetId: '__objective__', emoji: '⎈', displayName: 'Objective', color: '#00f3ff',
+            metadata: { objectiveId: `obj_${at}`, completed: false, noDNA: true }, collision: collision(cell.collisionType || 'trigger', 45, 45, 45)
+        });
+        if (cell.type === 'collectible') return Object.assign(prop, {
+            type: 'Collectible', assetId: '__collectible__', emoji: '💎', displayName: 'Collectible', color: '#ffd24a',
+            metadata: { role: 'collectible', collectibleId: `gem_${at}`, collected: false, noDNA: true }, collision: collision(cell.collisionType || 'trigger', 40, 40, 40)
+        });
+        if (cell.type === 'npc') return Object.assign(prop, {
+            type: 'NPC', assetId: '__npc__', emoji: '🧑', displayName: 'NPC', color: '#e2b06a', metadata: { role: 'npc', npcId: `npc_${at}`, noDNA: true }, collision: collision('none', 30, 50, 30)
+        });
+        if (cell.type === 'interior_door') return Object.assign(prop, {
+            type: 'InteriorDoor', assetId: '__interior_door__', emoji: '🚪', displayName: 'InteriorDoor', color: '#5c6c82',
+            metadata: { target: `interior_${at}`, role: 'interior_door', noDNA: true }, children: doorModel(prop.id), collision: collision(cell.collisionType || 'trigger', 75, 110, 45)
+        });
+
+        const asset = assets[cell.type];
+        if (!asset) return null;
+        const size = MapZones.measure(asset.id, asset.model), name = MapZones.nameOf(asset.id), base = asset.model.scale || one();
+        const turned = (cell.rot || 0) % 2 === 1, wide = turned ? size.d : size.w, deep = turned ? size.w : size.d;
+        const wild = (asset.tags || []).includes('cat:nature');
+        const seed = MapZones.hash(Math.round(x), Math.round(z), 7);
+        const tall = name === 'Bldg' ? 0.8 + seed * 0.55 : 1;            // no two towers alike
+        const jitter = wild ? 0.88 + seed * 0.24 : 1, k = size.k * jitter, slim = MapZones.SLIM[name];
+        if (wild) prop.rot.y += (seed - 0.5) * 0.5;
+        // What you see is what you touch: the box follows the turned, scaled model.
+        const c = Math.abs(Math.cos(prop.rot.y)), s = Math.abs(Math.sin(prop.rot.y)), hw = size.w * jitter / 2, hd = size.d * jitter / 2;
+        const inset = wild ? 0.8 : 0.96;                                  // round things have no corners
+        return Object.assign(prop, {
+            type: 'Group', assetId: asset.id, emoji: asset.emoji || '📦', displayName: asset.name || asset.id, color: asset.model.color || prop.color,
+            scale: { x: k * (base.x || 1), y: k * tall * (base.y || 1), z: k * (base.z || 1) }, shade: Math.floor(seed * 4),
+            collision: collision(cell.collisionType || GridAuthoringCatalog.defaultCollisionType(cell.type),
+                slim || Math.max(8, (hw * c + hd * s) * inset), size.h * jitter * tall, slim || Math.max(8, (hw * s + hd * c) * inset),
+                { thin: !!slim || size.h < 200 || Math.min(wide, deep) < 70 })          // the camera looks over these
+        });
+    }
+
+    /** One straight piece of wall. Pieces are made long enough to meet at the corners. */
+    function wall(id, x, z, from, to, upright, thick, high, type) {
+        const long = to - from, mid = (from + to) / 2;
+        const block = (n, color, w, h, d, y) => ({ id: `${id}_${n}`, type: 'Shape', params: { shape: 'round', w, h, d, r: 2 }, pos: { x: 0, y: -y - h / 2, z: 0 }, rot: flat(), scale: one(), color });
+        return {
+            id, type: 'Group', assetId: '__wall__', emoji: '🧱', displayName: 'Wall', color: '#dccfb6',
+            pos: { x: x + (upright ? 0 : mid), y: 0, z: z + (upright ? mid : 0) }, rot: { x: 0, y: upright ? Math.PI / 2 : 0, z: 0 }, scale: one(), metadata: { noDNA: true },
+            children: [block('mesh', '#dccfb6', long, high - 12, thick, 0), block('cap', '#a08c6d', long + 6, 14, thick + 10, high - 14), block('foot', '#b7a786', long + 2, 18, thick + 6, 0)],
+            collision: collision(type || 'block', upright ? thick / 2 : long / 2, high, upright ? long / 2 : thick / 2)
         };
-
-        // Contract validation (no-op when DataModel / AGContracts are absent)
-        if (typeof DataModel !== 'undefined' && typeof AGContracts !== 'undefined') {
-            const mapInstance = DataModel.createMapInstance({
-                assetId:   cell.type,
-                mode,
-                transform: { position: prop.pos, rotation: prop.rot, scale: prop.scale }
-            });
-            AGContracts.assertMapInstance(mapInstance, 'GridTilePropFactory.build');
-        }
-
-        // ── GROUND ─────────────────────────────────────────────────────────────
-        if (GridAuthoringCatalog.GROUNDS[cell.type]) {
-            const W = cell.w * CELL_SIZE, D = cell.h * CELL_SIZE;
-            const top = GridAuthoringCatalog.GROUNDS[cell.type];
-            const water = cell.type === 'water';
-            const slab = (color, w, d, h, y, x = 0, z = 0) => ({
-                id: `${cell.id}_${prop.children.length}`, type: 'Shape', params: { shape: 'round', w, h, d, r: 0.5 },
-                pos: { x, y, z }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, color
-            });
-            prop.type        = 'Group';
-            prop.assetId     = '__floor__';
-            prop.emoji       = '🟦';
-            prop.displayName = 'Floor';
-            prop.color       = top;
-            prop.rot         = { x: 0, y: 0, z: 0 };
-            prop.scale       = { x: 1, y: 1, z: 1 };
-            prop.metadata    = { noDNA: true };
-            prop.children    = [];
-            prop.children.push(slab(top, W, D, 5, water ? 1 : -0.5));
-            // Joints between slabs, or boards
-            if (cell.type === 'floor') {
-                for (let i = 1; i < cell.w * 2; i++) prop.children.push(slab('#6a7282', 2.5, D, 1, -3, i * CELL_SIZE / 2 - W / 2));
-                for (let i = 1; i < cell.h * 2; i++) prop.children.push(slab('#6a7282', W, 2.5, 1, -3, 0, i * CELL_SIZE / 2 - D / 2));
-            } else if (cell.type === 'wood') {
-                for (let i = 0; i < cell.h * 4; i++) prop.children.push(slab('#916741', W, 2, 1, -3, 0, i * CELL_SIZE / 4 - D / 2 + 20));
-            }
-            (cell.dashes || []).forEach(([x, z, along]) => prop.children.push(slab('#d9d3bd', along ? 50 : 5, along ? 5 : 50, 1, -3, x * CELL_SIZE - W / 2 + 80, z * CELL_SIZE - D / 2 + 80)));
-            prop.collision = {
-                type: water ? 'block' : 'none',
-                aabb: { offset: { x: 0, y: 0, z: 0 }, halfExtents: { x: W / 2, y: 3, z: D / 2 } }
-            };
-
-        // ── WALL ───────────────────────────────────────────────────────────────
-        } else if (cell.type === 'wall') {
-            // `from`/`to` are set by buildAll() so that corners and ends meet.
-            const upright = (cell.rot || 0) % 2 === 1;
-            const from = cell.from !== undefined ? cell.from : -80, to = cell.to !== undefined ? cell.to : 80;
-            const long = (to - from) + (cell.w - 1) * CELL_SIZE, mid = (from + to) / 2;
-            const block = (n, color, w, h, d, y) => ({
-                id: `${cell.id}_${n}`, type: 'Shape', params: { shape: 'round', w, h, d, r: 2 },
-                pos: { x: 0, y: -y - h / 2, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, color
-            });
-            prop.type        = 'Group';
-            prop.assetId     = '__wall__';
-            prop.emoji       = '🧱';
-            prop.displayName = 'Wall';
-            prop.color       = '#dccfb6';
-            prop.rot         = { x: 0, y: upright ? Math.PI / 2 : 0, z: 0 };
-            prop.scale       = { x: 1, y: 1, z: 1 };
-            if (upright) prop.pos.z += mid; else prop.pos.x += mid;
-            prop.metadata    = { noDNA: true };
-            prop.children    = [block('mesh', '#dccfb6', long, 132, 22, 0), block('cap', '#a08c6d', long + 6, 9, 30, 130), block('foot', '#b7a786', long + 2, 12, 26, 0)];
-            prop.collision = {
-                type: cell.collisionType || 'block',
-                aabb: {
-                    offset: { x: 0, y: 0, z: 0 },
-                    halfExtents: upright ? { x: 13, y: 100, z: long / 2 } : { x: long / 2, y: 100, z: 13 }
-                }
-            };
-
-        // ── SPAWN ──────────────────────────────────────────────────────────────
-        } else if (cell.type === 'spawn') {
-            prop.type        = 'Spawn';
-            prop.assetId     = '__spawn__';
-            prop.emoji       = '🚩';
-            prop.displayName = 'Spawn';
-            prop.metadata    = { role: 'player_spawn', noDNA: true };
-            prop.scale       = { x: 1, y: 1, z: 1 };
-            prop.color       = '#2f8fff';
-            prop.children    = [{
-                id: `${cell.id}_mesh`, type: 'Cylinder',
-                pos: { x: 0, y: -25, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 0.35, y: 1.1, z: 0.35 },
-                color: '#2f8fff'
-            }];
-            prop.collision = {
-                type: 'none',
-                aabb: { offset: { x: 0, y: 0, z: 0 }, halfExtents: { x: 35, y: 35, z: 35 } }
-            };
-
-        // ── OBJECTIVE ──────────────────────────────────────────────────────────
-        } else if (cell.type === 'objective') {
-            prop.type        = 'Objective';
-            prop.assetId     = '__objective__';
-            prop.emoji       = '⎈';
-            prop.displayName = 'Objective';
-            prop.metadata    = { objectiveId: `obj_${cell.x}_${cell.y}`, completed: false, noDNA: true };
-            prop.scale       = { x: 1, y: 1, z: 1 };
-            prop.color       = '#00f3ff';
-            prop.collision   = {
-                type: cell.collisionType || 'trigger',
-                aabb: { offset: { x: 0, y: 0, z: 0 }, halfExtents: { x: 45, y: 45, z: 45 } }
-            };
-
-        // ── COLLECTIBLE ────────────────────────────────────────────────────────
-        } else if (cell.type === 'collectible') {
-            prop.type        = 'Collectible';
-            prop.assetId     = '__collectible__';
-            prop.emoji       = '💎';
-            prop.displayName = 'Collectible';
-            prop.metadata    = { role: 'collectible', collectibleId: `gem_${cell.x}_${cell.y}`, collected: false, noDNA: true };
-            prop.scale       = { x: 1, y: 1, z: 1 };
-            prop.color       = '#ffd24a';
-            prop.collision   = {
-                type: cell.collisionType || 'trigger',
-                aabb: { offset: { x: 0, y: 0, z: 0 }, halfExtents: { x: 40, y: 40, z: 40 } }
-            };
-
-        // ── NPC ──────────────────────────────────────────────────────────────
-        } else if (cell.type === 'npc') {
-            prop.type        = 'NPC';
-            prop.assetId     = '__npc__';
-            prop.emoji       = '🧑';
-            prop.displayName = 'NPC';
-            prop.metadata    = { role: 'npc', npcId: `npc_${cell.x}_${cell.y}`, noDNA: true };
-            prop.scale       = { x: 1, y: 1, z: 1 };
-            prop.color       = '#e2b06a';
-            prop.collision   = {
-                type: 'none',
-                aabb: { offset: { x: 0, y: 0, z: 0 }, halfExtents: { x: 30, y: 50, z: 30 } }
-            };
-
-        // ── INTERIOR DOOR ──────────────────────────────────────────────────────
-        } else if (cell.type === 'interior_door') {
-            prop.type        = 'InteriorDoor';
-            prop.assetId     = '__interior_door__';
-            prop.emoji       = '🚪';
-            prop.displayName = 'InteriorDoor';
-            prop.metadata    = { target: `interior_${cell.x}_${cell.y}`, role: 'interior_door', noDNA: true };
-            prop.collision   = {
-                type: cell.collisionType || 'trigger',
-                aabb: { offset: { x: 0, y: 0, z: 0 }, halfExtents: { x: 65, y: 110, z: 35 } }
-            };
-
-            const customDoor = _findCustomDoorAsset(assets);
-            if (customDoor && customDoor.model) {
-                prop.scale    = customDoor.model.scale    || { x: 1, y: 1, z: 1 };
-                prop.color    = customDoor.model.color    || '#5c6c82';
-                prop.children = JSON.parse(JSON.stringify(customDoor.model.children || []));
-            } else {
-                prop.scale    = { x: 1, y: 1, z: 1 };
-                prop.color    = '#5c6c82';
-                prop.children = [
-                    {
-                        id: `${cell.id}_frame`, type: 'Cube',
-                        pos: { x: 0, y: -75, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 2.2, y: 4.0, z: 0.28 },
-                        color: '#4a5668'
-                    },
-                    {
-                        id: `${cell.id}_panel`, type: 'Cube',
-                        pos: { x: 0, y: -72, z: 0 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1.9, y: 3.6, z: 0.18 },
-                        color: '#5c6c82'
-                    }
-                ];
-            }
-
-        // ── CUSTOM ASSET ───────────────────────────────────────────────────────
-        } else {
-            const asset = assets[cell.type];
-            if (!asset) return null;
-
-            prop.type        = 'Group';
-            prop.children    = JSON.parse(JSON.stringify(asset.model.children || []));
-            prop.emoji       = asset.emoji       || '📦';
-            prop.displayName = asset.name        || asset.id;
-            prop.assetId     = asset.id;
-            if (asset.model.color) prop.color = asset.model.color;
-
-            // Bigger footprint, bigger model; never wider than its squares.
-            const size = AGShapes.size(asset.model);
-            const turned = (cell.rot || 0) % 2 === 1;
-            const wide = turned ? size.d : size.w, deep = turned ? size.w : size.d;
-            const k = Math.min(Math.min(cell.w, cell.h) * 1.15, (CELL_SIZE * cell.w + 6) / (wide || 1), (CELL_SIZE * cell.h + 6) / (deep || 1));
-            const fit = cell.w === 1 && cell.h === 1 ? Math.min(1, k) : k;
-            const base = asset.model.scale || { x: 1, y: 1, z: 1 };
-            prop.rot.y = (cell.rot || 0) * (Math.PI / 2);
-            prop.scale = { x: fit * (base.x || 1), y: fit * (base.y || 1), z: fit * (base.z || 1) };
-            // Only plants and rocks vary in turn and size; a railing must line up.
-            const cat = (asset.tags || []).includes('cat:nature');
-            if (!cat) prop.metadata = { noDNA: true };
-
-            // A tree stops you at its trunk, not at its leaves.
-            const name = String(asset.id).split('_')[0];
-            const slim = { Tree: 18, Pine: 26, Birch: 14, Palm: 16, StreetLamp: 14, Sign: 10, TrafficLight: 14, FloorLamp: 16, Cactus: 26 }[name];
-            prop.collision = {
-                type: cell.collisionType || 'none',
-                thin: !!slim || size.h * fit < 130 || Math.min(wide, deep) * fit < 60,   // the camera ignores it
-                aabb: {
-                    offset: { x: 0, y: 0, z: 0 },
-                    halfExtents: { x: slim || Math.max(8, wide * fit / 2 - 4), y: size.h * fit, z: slim || Math.max(8, deep * fit / 2 - 4) }
-                }
-            };
-        }
-
-        return prop;
     }
 
     /**
-     * Convert every cell of a map. Knows the neighbours, so walls join at the
-     * corners, roads get their dashes and equal ground becomes one big slab.
+     * Every prop of a map.
+     * @param {Array}  cells  { id, type, x, y, w, h, rot, ground, collisionType, sub }
+     * @param {object} assets assetId → AssetRegistry entry
+     * @param {object} opts   { OFFSET_X, OFFSET_Z, mode, around }
      */
     function buildAll(cells, assets, opts = {}) {
-        const GROUNDS = GridAuthoringCatalog.GROUNDS;
-        const at = {}, ground = {}, props = [];
-        cells.forEach((c) => {
-            for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) {
-                at[`${x}_${y}`] = c.type;
-                const g = GROUNDS[c.type] ? c.type : c.ground;
-                if (g) ground[`${x}_${y}`] = g;
-            }
-        });
-        const push = (cell) => { const p = build(cell, assets, opts); if (p) props.push(p); };
-
-        // Ground: grow each rectangle right, then down.
-        const taken = new Set();
-        const keys = Object.keys(ground).map((k) => k.split('_').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-        keys.forEach(([x, y]) => {
-            if (taken.has(`${x}_${y}`)) return;
-            const type = ground[`${x}_${y}`];
-            const same = (i, j) => ground[`${i}_${j}`] === type && !taken.has(`${i}_${j}`) && (type !== 'water' || solidWater(i, j) === solidWater(x, y));
-            let w = 1, h = 1;
-            while (same(x + w, y)) w++;
-            while (Array.from({ length: w }, (_, i) => same(x + i, y + h)).every(Boolean)) h++;
-            const dashes = [];
-            for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-                taken.add(`${x + i}_${y + j}`);
-                if (type !== 'road') continue;
-                const r = (dx, dy) => ground[`${x + i + dx}_${y + j + dy}`] === 'road';
-                const across = r(-1, 0) || r(1, 0), along = r(0, -1) || r(0, 1);
-                if (across !== along) dashes.push([i, j, across]);
-            }
-            const p = build({ id: `ground_${x}_${y}`, type, x, y, w, h, rot: 0, dashes }, assets, opts);
-            if (type === 'water' && !solidWater(x, y)) p.collision.type = 'none';   // under a bridge
+        const { TILE, SIDE, PLOT, HALF } = MapZones, GROUNDS = GridAuthoringCatalog.GROUNDS;
+        const X0 = opts.OFFSET_X !== undefined ? opts.OFFSET_X : -HALF, Z0 = opts.OFFSET_Z !== undefined ? opts.OFFSET_Z : -HALF;
+        const tiles = Array.from({ length: N }, () => new Array(N).fill(' ')), plots = Array.from({ length: SIDE }, () => new Array(SIDE).fill(' '));
+        const props = [], walls = { big: new Map(), small: new Map() }, dry = new Set();
+        const paint = (kind, x, y, w, h) => {
+            if (!CODE[kind]) return;
+            for (let j = Math.max(0, y); j < Math.min(N, y + h); j++) for (let i = Math.max(0, x); i < Math.min(N, x + w); i++) tiles[j][i] = CODE[kind];
+        };
+        const add = (cell, tx, ty, w, h) => {                     // tx, ty, w, h in tiles of the world
+            const p = thing(cell, X0 + (tx + w / 2) * TILE, Z0 + (ty + h / 2) * TILE, assets);
+            if (!p) return;
             props.push(p);
-        });
-        function solidWater(x, y) { return at[`${x}_${y}`] === 'water'; }
+            if (/^(Bridge|Pallet|Ramp)_/.test(cell.type)) for (let j = ty; j < ty + h; j++) for (let i = tx; i < tx + w; i++) dry.add(`${i}_${j}`);
+        };
 
-        cells.forEach((c) => {
+        cells.forEach((cell) => {
+            const c = { w: 1, h: 1, ...cell }, ground = GROUNDS[c.type] ? c.type : c.ground, tx = c.x * SIDE, ty = c.y * SIDE;
+            if (typeof DataModel !== 'undefined' && typeof AGContracts !== 'undefined') {
+                AGContracts.assertMapInstance(DataModel.createMapInstance({ assetId: c.type, mode: opts.mode || 'WALKER',
+                    transform: { position: { x: X0 + c.x * PLOT, y: 0, z: Z0 + c.y * PLOT }, rotation: flat(), scale: one() } }), 'GridTilePropFactory.buildAll');
+            }
+            for (let j = c.y; j < Math.min(SIDE, c.y + c.h); j++) for (let i = c.x; i < Math.min(SIDE, c.x + c.w); i++) plots[j][i] = CODE[ground] || ' ';
+            paint(ground, tx, ty, c.w * SIDE, c.h * SIDE);
+            (c.sub || []).forEach((s) => { if (GROUNDS[s.type] || s.ground) paint(GROUNDS[s.type] ? s.type : s.ground, tx + s.x, ty + s.y, s.w || 1, s.h || 1); });
+            (c.sub || []).forEach((s) => {
+                if (GROUNDS[s.type]) return;
+                if (s.type === 'wall') walls.small.set(`${tx + s.x}_${ty + s.y}`, s);
+                else add(s, tx + s.x, ty + s.y, s.w || 1, s.h || 1);
+            });
             if (GROUNDS[c.type]) return;
-            if (c.type !== 'wall' || c.w > 1 || c.h > 1) { push(c); return; }
-            const wall = (dx, dy) => ['wall', 'interior_door'].includes(at[`${c.x + dx}_${c.y + dy}`]);
-            const W = wall(-1, 0), E = wall(1, 0), N = wall(0, -1), S = wall(0, 1);
-            const flat = W || E || (!N && !S && (c.rot || 0) % 2 === 0), up = N || S || (!W && !E && (c.rot || 0) % 2 === 1);
-            const both = flat && up;
-            if (flat) push({ ...c, rot: 0, from: both && !W ? -11 : -80, to: both && !E ? 11 : 80 });
-            if (up) push({ ...c, id: both ? `${c.id}_v` : c.id, rot: 1, from: both && !N ? -11 : -80, to: both && !S ? 11 : 80 });
+            if (c.type === 'wall') for (let j = c.y; j < c.y + c.h; j++) for (let i = c.x; i < c.x + c.w; i++) walls.big.set(`${i}_${j}`, c);
+            else add(c, tx, ty, c.w * SIDE, c.h * SIDE);
+        });
+
+        const doors = new Set(cells.filter((c) => c.type === 'interior_door').map((c) => `${c.x}_${c.y}`));
+        [[walls.big, PLOT, 46, 280], [walls.small, TILE, 26, 240]].forEach(([set, step, thick, high]) => set.forEach((c, key) => {
+            const [i, j] = key.split('_').map(Number), near = (a, b) => set.has(`${i + a}_${j + b}`) || (step === PLOT && doors.has(`${i + a}_${j + b}`));
+            const W = near(-1, 0), E = near(1, 0), U = near(0, -1), D = near(0, 1), turned = (c.rot || 0) % 2 === 1;
+            const across = W || E || (!U && !D && !turned), up = U || D || (!W && !E && turned), both = across && up;
+            const x = X0 + (i + 0.5) * step, z = Z0 + (j + 0.5) * step, id = c.w > 1 || c.h > 1 || !c.id ? `wall_${step}_${key}` : c.id;
+            const reach = (joined) => (both && !joined ? thick / 2 : step / 2);
+            if (across) props.push(wall(id, x, z, -reach(W), reach(E), false, thick, high, c.collisionType));
+            if (up) props.push(wall(both ? `${id}_v` : id, x, z, -reach(U), reach(D), true, thick, high, c.collisionType));
+        }));
+
+        // Water is solid, except under a bridge. As few boxes as possible.
+        const taken = new Set(), wet = (i, j) => i < N && j < N && tiles[j][i] === '~' && !dry.has(`${i}_${j}`) && !taken.has(`${i}_${j}`);
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+            if (!wet(i, j)) continue;
+            let w = 1, h = 1;
+            while (wet(i + w, j)) w++;
+            while (Array.from({ length: w }, (_, n) => wet(i + n, j + h)).every(Boolean)) h++;
+            for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) taken.add(`${i + a}_${j + b}`);
+            props.push({
+                id: `water_${i}_${j}`, type: 'Group', assetId: '__water__', pos: { x: X0 + (i + w / 2) * TILE, y: 0, z: Z0 + (j + h / 2) * TILE }, rot: flat(), scale: one(), metadata: { noDNA: true },
+                collision: collision('block', w * TILE / 2, 3, h * TILE / 2, { thin: true })
+            });
+        }
+
+        if (cells.length) props.unshift({
+            id: 'ground', type: 'Group', assetId: '__ground__', displayName: 'Ground', pos: { x: X0, y: 0, z: Z0 }, rot: flat(), scale: one(), metadata: { noDNA: true },
+            tiles: tiles.map((r) => r.join('')), plots: plots.map((r) => r.join('')), around: opts.around || surroundings(plots, cells), collision: collision('none', 1, 1, 1)
         });
         return props;
     }
 
-    return { build, buildAll };
+    // What the horizon looks like, from what the map is made of.
+    function surroundings(plots, cells) {
+        const count = {};
+        plots.forEach((row, y) => row.forEach((c, x) => { if (x % 7 === 0 || y % 7 === 0) count[c] = (count[c] || 0) + 1; }));
+        const zones = cells.map((c) => c.zone || '');
+        if ((count['~'] || 0) > 6) return 'sea';
+        if ((count[':'] || 0) > 12) return 'desert';
+        if (zones.filter((z) => z === 'tower' || z === 'shops').length > 5) return 'city';
+        return 'hills';
+    }
+
+    return { buildAll, wall };
 })();
 
 if (typeof window !== 'undefined') window.GridTilePropFactory = GridTilePropFactory;

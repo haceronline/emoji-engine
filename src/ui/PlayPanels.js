@@ -167,10 +167,10 @@ class PlayPanels {
     _switchMode(mode) {
         if (PlayPanels.mode() === mode) { this.setOpen(false); return; }
         const def = GameRegistry.get(mode);
-        if (def.page) { location.href = def.page; return; }
+        if (def.page) { AGSeam.go(def.page); return; }
         CONFIG.gameMode = mode;
         CONFIG.save();
-        if (PlayPanels.mode() === 'SCENES') { location.href = 'index.html'; return; }
+        if (PlayPanels.mode() === 'SCENES') { AGSeam.go('index.html'); return; }
         window.dispatchEvent(new CustomEvent('antigravity-game-change', { detail: { mode } }));
         this.setOpen(false);
     }

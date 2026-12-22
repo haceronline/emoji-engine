@@ -16,6 +16,7 @@ const GOLF_HOLES = [
 class GolfGame extends Game {
     constructor() {
         super();
+        this.backdrop = { theme: 'hills', ground: 40 };
         this.environment = null;
         this.character = new Character(CONFIG);
         this.body = new Body(this.character);
@@ -261,7 +262,8 @@ class GolfGame extends Game {
         ambientLight(70, 78, 84);
         directionalLight(224, 214, 188, -0.45, 0.85, -0.35);
         const c = this.cell, b = this.ball, h = this.hole;
-        this.block(0, 26, 0, this.cols * c + 900, 30, this.rows * c + 900, '#7fbf6a', 4);
+        this.block(0, 26, 0, this.cols * c + 5200, 30, this.rows * c + 5200, '#8fcb74', 4);
+        AGDecor.draw(AGDecor.around('golf', { w: this.cols * c, d: this.rows * c, y: 26, gap: 720, count: 60, near: ['Bush_1', 'Flower_1', 'Rock_1', 'Mushroom_1', 'Flower_1'], far: ['Tree_1', 'Pine_1', 'Birch_1', 'Tree_1', 'House_1', 'Pine_1'] }));
         this.map.forEach((line, y) => [...line].forEach((ch, x) => {
             if (ch === ' ') return;
             const p = this._at(x, y);

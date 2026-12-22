@@ -426,14 +426,14 @@ class Modeller {
 
     // --- Persistence (File System) ---
 
-    saveSceneAs(filename) {
+    saveSceneAs(filename, quiet = false) {
         if (!filename) return;
         this._assertAssetContracts();
         this._syncAssetRegistry();
         let key = `antigravity_scene_${filename}`;
         this._setLocal(key, this.toJSON());
         this._setLocal('antigravity_current_scene', filename);
-        this.overlay.showToast(`Saved "${filename}"`);
+        if (!quiet) this.overlay.showToast(`Saved "${filename}"`);
     }
 
     getSceneList() {
@@ -451,13 +451,13 @@ class Modeller {
         this._removeLocal(`antigravity_scene_${filename}`);
     }
 
-    loadScene(filename) {
+    loadScene(filename, quiet = false) {
         let key = `antigravity_scene_${filename}`;
         let json = this._getLocal(key);
         if (json) {
             this.loadFromJSON(json);
             this._setLocal('antigravity_current_scene', filename);
-            this.overlay.showToast(`Loaded "${filename}"`);
+            if (!quiet) this.overlay.showToast(`Loaded "${filename}"`);
         } else {
             console.warn(`[Modeller] Scene not found: ${filename}`);
         }
@@ -467,7 +467,7 @@ class Modeller {
     loadFromLocalStorage() {
         let current = this._getLocal('antigravity_current_scene');
         if (current) {
-            this.loadScene(current);
+            this.loadScene(current, true);
         } else {
             // Fallback to legacy key if exists
             let legacy = this._getLocal('antigravity_scene');
@@ -513,13 +513,13 @@ class Modeller {
         this._collapseTopLevel(this.selection);
         this.overlay.refreshList();
         this._syncAssetRegistry();
-        this.saveToLocalStorage();
+        this.saveToLocalStorage(true);
     }
 
-    saveToLocalStorage() {
+    saveToLocalStorage(quiet = false) {
         // Quick save to current
         let current = this._getLocal('antigravity_current_scene') || 'default';
-        this.saveSceneAs(current);
+        this.saveSceneAs(current, quiet);
     }
 
     // ─────────────────────────────────────────────────────────────────

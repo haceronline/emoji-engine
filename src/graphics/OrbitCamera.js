@@ -116,10 +116,13 @@ class OrbitCamera {
         if (occluders) {
             const free = this._clearFraction(targetCenter, ox, oy, oz, occluders);
             if (free < 1) {
-                const k = Math.max(0.35, free * 0.92);
+                const k = Math.max(0.12, free * 0.9);
                 ox *= k; oy *= k; oz *= k;
             }
         }
+
+        // Never under the ground.
+        if (this.floor !== undefined && this.lookAt.y + oy > this.floor - 24) oy = this.floor - 24 - this.lookAt.y;
 
         // Actual Camera Position is relative to Target
         let desiredPos = p5.Vector.add(this.lookAt, createVector(ox, oy, oz));
@@ -129,7 +132,12 @@ class OrbitCamera {
         // (the same speed at any frame rate)
         const dt = typeof deltaTime === 'number' ? Math.min(0.05, deltaTime / 1000) : 1 / 60;
         if (this._cut) { this.position.set(desiredPos); this._cut = false; }
-        else this.position.lerp(desiredPos, 1 - Math.exp(-(this.smooth || 17) * dt));
+        else {
+            // Coming closer because of a wall is quick: the view never crosses it.
+            const closer = occluders && desiredPos.dist(this.lookAt) < this.position.dist(this.lookAt) - 20;
+            this.position.lerp(desiredPos, 1 - Math.exp(-(closer ? 40 : this.smooth || 17) * dt));
+        }
+        this.near = this.position.dist(this.lookAt);
 
         // 4. Update p5 Camera
         camera(

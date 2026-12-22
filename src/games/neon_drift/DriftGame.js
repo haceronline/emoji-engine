@@ -3,6 +3,8 @@
 // going (`vel`) while the nose points elsewhere: that is a slide. Sliding scores
 // and fills the boost.
 
+const DRIFT_SCALE = 1.9;                   // streets are wide: the car covers this much ground per unit of speed
+
 class DriftGame extends Game {
     constructor() {
         super();
@@ -11,14 +13,17 @@ class DriftGame extends Game {
         this._zeroMouse = createVector(0, 0);
         this.character = new Car(CONFIG);  // 'character' for the studios
         this.environment = new Environment('DRIFT');
-        this.carColliderRadius = 42;
-        this.objectiveCaptureRadius = 105;
+        this.carColliderRadius = 44;
+        this.camera.floor = 0;
+        this.backdrop = { theme: 'city' };
+        this.objectiveCaptureRadius = 300;
         this.objectiveStatus = { total: 0, completed: 0, done: false };
         this.vel = { x: 0, z: 0 };
         this.speed = 0;
         this.maxSpeed = 430;
         this.boostSpeed = 680;
         this.marks = [];
+        this._flying = [];
         this.course = [];
     }
 
@@ -27,6 +32,7 @@ class DriftGame extends Game {
     recordId() { return `DRIFT/${(typeof MapService !== 'undefined' && MapService.activeMapId && MapService.activeMapId('DRIFT')) || 'mine'}`; }
 
     restart() {
+        this._tidy();
         const goals = this.environment.getObjectives(), n = goals.length;
         this.resetFromMap();
         // The checkpoints go around the track, starting where the car is.
@@ -54,7 +60,21 @@ class DriftGame extends Game {
         if (!c.length) return 0;
         const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
         const lap = c.reduce((far, o, i) => far + d(o.pos, c[(i + 1) % c.length].pos), 0);
-        return Math.ceil((d(p, c[0].pos) + lap * this.laps - d(c[c.length - 1].pos, c[0].pos)) * 2.8 / this.maxSpeed + 3);
+        return Math.ceil((d(p, c[0].pos) + lap * this.laps - d(c[c.length - 1].pos, c[0].pos)) * 1.35 / (this.maxSpeed * DRIFT_SCALE) + 4);
+    }
+
+    autopilot(dt) {
+        const next = this._next(), car = this.character, p = car.position;
+        if (!this._pilot || this._pilotFor !== this.environment.obstacles) { this._pilot = new AGPilot.Pilot(this.environment, 105, 1100); this._pilotFor = this.environment.obstacles; }
+        if (!next) return true;
+        const to = this._pilot.aim(p, next.pos, dt), pace = Math.hypot(this.vel.x, this.vel.z), far = Math.hypot(to.x - p.x, to.z - p.z);
+        let d = (Math.atan2(to.x - p.x, to.z - p.z) - car.rotation) % TWO_PI;
+        if (d > PI) d -= TWO_PI;
+        if (d < -PI) d += TWO_PI;
+        const top = Math.abs(d) > 0.5 ? 190 : 240 + far * 0.3;
+        this.input.virtualMove = { x: Math.max(-1, Math.min(1, -d * 2.4)), y: pace > top + 60 ? -0.6 : pace > top ? 0 : 1, active: true };
+        this.input.keys.Space = Math.abs(d) > 0.75 && pace > 230;
+        return true;
     }
 
     resume() { this.over = false; this.freeRoam = true; }
@@ -111,6 +131,7 @@ class DriftGame extends Game {
         v.x = fx * ahead + sx; v.z = fz * ahead + sz;
 
         this._move(dt);
+        this._fly(dt);
         this.speed = car.speed = ahead;
         car.setState(pace < 20 ? 'IDLE' : pace < 250 ? 'WALK' : 'RUN');
         car.lean = this.steer * constrain(pace / 400, 0, 1);
@@ -139,12 +160,22 @@ class DriftGame extends Game {
     }
 
     _move(dt) {
-        const car = this.character, v = this.vel, p = car.position;
-        const x = p.x + v.x * dt, z = p.z + v.z * dt;
-        const free = this.environment.resolveCircleBlocksXZ(x, z, this.carColliderRadius);
-        const px = free.x - x, pz = free.z - z, push = Math.hypot(px, pz);
-        p.x = free.x; p.z = free.z;
-        p.y = -this.environment.getHeightAt(p.x, p.z);
+        const car = this.character, v = this.vel, p = car.position, env = this.environment, r = this.carColliderRadius;
+        // Two circles, nose and tail, moved in short steps.
+        const fx = Math.sin(car.rotation) * 36, fz = Math.cos(car.rotation) * 36, steps = Math.max(1, Math.ceil(Math.hypot(v.x, v.z) * DRIFT_SCALE * dt / 16));
+        let px = 0, pz = 0;
+        this._smash();
+        for (let i = 0; i < steps; i++) {
+            p.x += v.x * DRIFT_SCALE * dt / steps; p.z += v.z * DRIFT_SCALE * dt / steps;
+            for (let pass = 0; pass < 2; pass++) [1, -1].forEach((end) => {
+                const x = p.x + fx * end, z = p.z + fz * end, free = env.resolveCircleBlocksXZ(x, z, r);
+                if (!free.collided) return;
+                p.x += free.x - x; p.z += free.z - z;
+                px += free.x - x; pz += free.z - z;
+            });
+        }
+        const push = Math.hypot(px, pz);
+        p.y = -env.getHeightAt(p.x, p.z);
         if (push < 0.01) return;
         // Against a wall: lose what goes into it, keep what goes along it.
         const nx = px / push, nz = pz / push, into = -(v.x * nx + v.z * nz);
@@ -158,6 +189,39 @@ class DriftGame extends Game {
         }
     }
 
+    /** Small street things fly away instead of stopping the car. */
+    _smash() {
+        const p = this.character.position, v = this.vel, pace = Math.hypot(v.x, v.z), env = this.environment;
+        if (pace < 60) return;
+        for (let i = env._solids.length - 1; i >= 0; i--) {
+            const o = env._solids[i], h = o.collision.aabb.halfExtents;
+            if (Math.abs(o.pos.x - p.x) > h.x + 92 || Math.abs(o.pos.z - p.z) > h.z + 92) continue;
+            if (Math.min(h.x, h.z) > 58 || Math.max(h.x, h.z) > 110 || String(o.assetId).startsWith('__') || /^(Tree|Pine|Birch|Palm|Tank)_/.test(o.assetId)) continue;
+            env._solids.splice(i, 1);
+            this._flying.push({ o, home: { ...o.pos }, turn: { ...o.rot }, vx: v.x * 1.7 + (Math.random() - 0.5) * 200, vy: -260 - pace * 0.7, vz: v.z * 1.7 + (Math.random() - 0.5) * 200, age: 0 });
+            this.sound('hit');
+            this.fx.hit(5, 0);
+            this.fx.burst(o.pos.x, -40, o.pos.z, '#ffd9a0', 7, 260, 7);
+            v.x *= 0.95; v.z *= 0.95;
+        }
+    }
+
+    _fly(dt) {
+        this._flying.forEach((f) => {
+            if (f.age > 1.6) return;
+            f.age += dt; f.vy += 1300 * dt;
+            const p = f.o.pos;
+            p.x += f.vx * dt; p.y = Math.min(0, p.y + f.vy * dt); p.z += f.vz * dt;
+            f.o.rot.x += 6 * dt; f.o.rot.z = (f.o.rot.z || 0) + 4 * dt;
+            if (f.age > 1.6) p.y = 9000;             // gone until the next round
+        });
+    }
+
+    _tidy() {
+        (this._flying || []).forEach((f) => { Object.assign(f.o.pos, f.home); f.o.rot = f.turn; this.environment._solids.push(f.o); });
+        this._flying = [];
+    }
+
     _scoreSlide(dt, side, pace) {
         const p = this.character.position;
         if (this.sliding) {
@@ -167,7 +231,7 @@ class DriftGame extends Game {
             this.combo = 1 + Math.min(4, Math.floor(this._slid / 1.1));
             this.boost = Math.min(1, this.boost + dt * 0.34);
             this._mark();
-            if ((this._smoke = (this._smoke || 0) - dt) < 0) { this._smoke = 0.05; const b = this.character.rotation; this.fx.dust(p.x - Math.sin(b) * 36, p.y, p.z - Math.cos(b) * 36, 1, '#aeb4c8', 16); }
+            if ((this._smoke = (this._smoke || 0) - dt) < 0) { this._smoke = 0.05; const b = this.character.rotation; this.fx.dust(p.x - Math.sin(b) * 62, p.y, p.z - Math.cos(b) * 62, 1, '#aeb4c8', 16); }
         } else if (this.run > 0 && (this._rest += dt) > 0.7) {
             const won = Math.round(this.run * this.combo);
             this.score += won;
@@ -178,15 +242,15 @@ class DriftGame extends Game {
 
     _mark() {
         const p = this.character.position, last = this._lastMark;
-        if (last && Math.hypot(p.x - last.x, p.z - last.z) < 26) return;
+        if (last && Math.hypot(p.x - last.x, p.z - last.z) < 50) return;
         this._lastMark = { x: p.x, z: p.z };
         this.marks.push({ x: p.x, y: p.y, z: p.z, r: this.character.rotation });
-        if (this.marks.length > 44) this.marks.shift();
+        if (this.marks.length > 60) this.marks.shift();
     }
 
     _flame() {
         const p = this.character.position, r = this.character.rotation;
-        this.fx.bits.length < 60 && this.fx.bits.push({ x: p.x - Math.sin(r) * 44, y: p.y - 18, z: p.z - Math.cos(r) * 44, vx: 0, vy: -20, vz: 0, life: 0.25, age: 0, size: 17, color: Math.random() < 0.5 ? '#ffd24a' : '#ff5c8a', g: 0 });
+        this.fx.bits.length < 60 && this.fx.bits.push({ x: p.x - Math.sin(r) * 76, y: p.y - 30, z: p.z - Math.cos(r) * 76, vx: 0, vy: -20, vz: 0, life: 0.25, age: 0, size: 28, color: Math.random() < 0.5 ? '#ffd24a' : '#ff5c8a', g: 0 });
         this.fx.shake = Math.max(this.fx.shake, 2.5);
     }
 
@@ -233,13 +297,14 @@ class DriftGame extends Game {
         if (diff > PI) diff -= TWO_PI;
         if (diff < -PI) diff += TWO_PI;
         this.camera.theta += diff * (1 - Math.exp(-5.5 * dt));
-        const far = 500 + pace * 0.22 + (this.boosting ? 60 : 0);
+        const far = 640 + pace * 0.4 + (this.boosting ? 90 : 0);
         this.camera.radius += (far - this.camera.radius) * (1 - Math.exp(-3 * dt));
         this.camera.update(car.position, this._zeroMouse, this.environment._propObstacles);
     }
 
     // ── The map ─────────────────────────────────────────────────────────────
     updateMapData(mapData) {
+        this._flying = [];
         this.environment.updateData(mapData);
         this.freeRoam = false;
         this.restart();
@@ -271,17 +336,20 @@ class DriftGame extends Game {
         const p = this.character.position;
         ambientLight(70, 72, 95);
         directionalLight(180, 200, 255, -0.4, 0.8, -0.4);
-        pointLight(255, 70, 180, p.x - 200, -260, p.z);
-        pointLight(70, 220, 255, p.x + 200, -260, p.z);
+        if (typeof AGWorld === 'undefined' || AGWorld.lit) {            // neon, where the machine can afford it
+            pointLight(255, 70, 180, p.x - 330, -320, p.z);
+            pointLight(70, 220, 255, p.x + 330, -320, p.z);
+        }
+        if (typeof AGWorld !== 'undefined') AGWorld.setFog(this.fogFar || 5200);
         this.environment.draw();
         noStroke();
         this.marks.forEach((m, i) => {
             fill(12, 12, 20, 60 + i * 2);
-            [-19, 19].forEach((off) => {
+            [-32, 32].forEach((off) => {
                 push();
                 translate(m.x + Math.cos(m.r) * off, m.y - 1.2, m.z - Math.sin(m.r) * off);
                 rotateY(m.r); rotateX(HALF_PI);
-                plane(9, 30);
+                plane(15, 60);
                 pop();
             });
         });
@@ -289,7 +357,10 @@ class DriftGame extends Game {
             const next = this._next();
             if (next) this.guide(p, next.pos, p.y, '#6ee7a8');
         }
+        push();
+        translate(p.x, p.y, p.z); scale(1.7); translate(-p.x, -p.y, -p.z);
         this.character.display();
+        pop();
         this.fx.draw();
     }
 

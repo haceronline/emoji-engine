@@ -30,6 +30,7 @@ class Game {
     // ── The round ───────────────────────────────────────────────────────────
     /** Called by App every frame. */
     tick(dt) {
+        if (this.demo) { this.demo.step(this, dt); this.fx.update(dt); this.input.endFrame(); return; }      // the front page
         if (typeof AGShell !== 'undefined' && AGShell.paused()) {
             if (this.input) { this.input.update(); this.input.release(); }
             if (!this.started) this.idle(dt);        // the place stays alive behind the menu
@@ -102,6 +103,15 @@ class Game {
         return { x: Math.sin(a), z: Math.cos(a), amount };
     }
 
+    /** Lean the stick towards a point of the world (the previews use it). */
+    steerTo(x, z, amount = 1) {
+        const rel = this.camera.theta + Math.PI - Math.atan2(x, z);
+        this.input.virtualMove = { x: Math.sin(rel) * amount, y: Math.cos(rel) * amount, active: amount > 0 };
+    }
+
+    /** Plays by itself for the front page. Games that can, override it. */
+    autopilot() { return false; }
+
     /** The camera swings behind a player who turns, unless it is being dragged. */
     followTurn(dt, strength = 0.9) {
         if (mouseIsPressed) return;
@@ -119,6 +129,7 @@ class Game {
     sound(name) { if (typeof AGAudio !== 'undefined') AGAudio.play(name); }
 
     _emit(name, detail = {}) {
+        if (this.demo) return;                    // nothing counts while it plays by itself
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(name, { detail }));
     }
 
@@ -232,7 +243,11 @@ class Game {
 
     /** Gradiente vertical de fondo. top/bottom = [r,g,b]. */
     _drawBackdropGradient(top, bottom) {
-        if (typeof AGWorld !== 'undefined' && AGWorld.ready) { AGWorld.sky(top, bottom); return; }
+        if (typeof AGWorld !== 'undefined' && AGWorld.ready) {
+            AGWorld.sky(top, bottom);
+            if (typeof AGBackdrop !== 'undefined') AGBackdrop.draw(top, bottom, this.backdrop);
+            return;
+        }
         try {
             push(); resetMatrix(); noStroke();
             const w = (typeof width  !== 'undefined' ? width  : 800);
@@ -353,8 +368,12 @@ class Body {
         if (this.vy >= 0) this.launched = false;
 
         const x0 = this.pos.x, z0 = this.pos.z, y0 = this.pos.y;
-        const free = world.walls ? world.walls(x0 + this.vx * dt, z0 + this.vz * dt, y0) : { x: x0 + this.vx * dt, z: z0 + this.vz * dt };
-        this.pos.x = free.x; this.pos.z = free.z;
+        // In short steps, so no wall is thin enough to be jumped over.
+        const steps = world.walls ? Math.max(1, Math.ceil(this.pace * dt / (this.radius * 0.4))) : 1;
+        for (let i = 0; i < steps; i++) {
+            const nx = this.pos.x + this.vx * dt / steps, nz = this.pos.z + this.vz * dt / steps, free = world.walls ? world.walls(nx, nz, y0) : { x: nx, z: nz };
+            this.pos.x = free.x; this.pos.z = free.z;
+        }
         const y = y0 + this.vy * dt;
         const ground = world.floor(this.pos.x, this.pos.z, y0);
         if (ground !== null && this.vy >= 0 && y >= ground - (this.grounded ? 14 : 0)) {

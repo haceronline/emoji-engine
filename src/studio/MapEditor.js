@@ -19,8 +19,6 @@ class MapEditor {
         this.initUI();
         this.loadAssets();
 
-        // Load map last
-        this.game.environment.loadMap();
         this.refreshObjectList();
         this.refreshInspector();
         this.refreshPlaytestState();
@@ -119,33 +117,9 @@ class MapEditor {
     }
 
     _teleportCharacterToSpawn() {
-        if (!this.gridEditor || !this.game || !this.game.walker) return;
-        const grid = this.gridEditor.grid;
-        const gs = this.gridEditor.gridSize;
-        const CS = this.gridEditor.CELL_SIZE;
-        const OX = this.gridEditor.OFFSET_X;
-        const OZ = this.gridEditor.OFFSET_Z;
-
-        let spawnCell = null;
-        outer: for (let y = 0; y < gs; y++) {
-            for (let x = 0; x < gs; x++) {
-                const cell = grid[y][x];
-                if (cell && cell.type === 'spawn') { spawnCell = cell; break outer; }
-            }
-        }
-        if (!spawnCell) return;
-
-        const wx = OX + spawnCell.x * CS + CS / 2;
-        const wz = OZ + spawnCell.y * CS + CS / 2;
-
-        if (this.game.walker.playerPosition) {
-            this.game.walker.playerPosition.x = wx;
-            this.game.walker.playerPosition.z = wz;
-        }
-        if (this.game.camera) {
-            this.game.camera.targetX = wx;
-            this.game.camera.targetZ = wz;
-        }
+        const start = this.game.environment.getSpawnPoint();
+        const at = this.game.walker && this.game.walker.playerPosition;
+        if (start && at) { at.x = start.x; at.z = start.z; }
     }
 
     _updateModeTabs() {
@@ -161,6 +135,8 @@ class MapEditor {
             gridEditor.mountControls(this.gridToolsHost, this.gridActionsHost);
         }
         if (gridEditor) {
+            gridEditor.onMapChanged = () => { if (this._presetsPanel) this._presetsPanel.rebuild(); };
+            gridEditor.onMapChanged();
             gridEditor.onGridChanged = () => {
                 this.refreshObjectList();
                 this.refreshInspector();
@@ -381,7 +357,7 @@ class MapEditor {
             MapService.freezePlaytestSnapshot(mode, snapshot);
             console.log(`[MapEditor] Playtest snapshot frozen for ${mode}. Objects: ${snapshot.length}`);
         }
-        window.location.href = 'index.html';
+        AGSeam.go('index.html');
     }
 
     summarizeLevel() {
@@ -394,7 +370,7 @@ class MapEditor {
             if (o.type === 'Spawn') summary.spawn += 1;
             else if (o.type === 'Objective') summary.objective += 1;
             else if (o.type === 'InteriorDoor') summary.interiorDoor += 1;
-            else if ((o.assetId || '') === '__floor__') summary.floor += 1;
+            else if (o.assetId === '__ground__') summary.floor += 1;
             else if ((o.assetId || '') === '__wall__') summary.wall += 1;
         }
         return summary;
@@ -471,6 +447,18 @@ class MapEditor {
     }
 
     draw() {
+        // The square under the mouse and the open plot, marked on the ground
+        const g = this.gridEditor, plot = MapZones.PLOT, tile = MapZones.TILE;
+        const frame = (x, z, size, color, line) => {
+            push(); noStroke(); fill(color); emissiveMaterial(color); translate(x + size / 2, -5, z + size / 2);
+            [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([a, b]) => { push(); translate(a * size / 2, 0, b * size / 2); box(a ? line : size + line, 10, a ? size + line : line); pop(); });
+            pop();
+        };
+        if (g && g.isVisible) {
+            const ox = g.OFFSET_X, oz = g.OFFSET_Z, i = g.inside, h = g.hover;
+            if (i) frame(ox + i.x * plot, oz + i.y * plot, plot, '#5b7cfa', 12);
+            if (h) frame(ox + (i ? i.x * plot + h.x * tile : h.x * plot), oz + (i ? i.y * plot + h.y * tile : h.y * plot), i ? tile : plot, '#ffd24a', i ? 6 : 22);
+        }
         if (this.selectedObject) {
             let pos = this.selectedObject.pos;
             push();

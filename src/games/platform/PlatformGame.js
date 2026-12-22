@@ -42,6 +42,7 @@ const PLATFORM_LEVELS = [
 class PlatformGame extends Game {
     constructor() {
         super();
+        this.backdrop = { theme: 'none', clouds: 14, ground: 900 };
         this.environment = null;                  // no map: the levels are here
         this.character = new Character(CONFIG);
         this.body = new Body(this.character, { speed: 330, sprint: 430, jumpSpeed: 640, accel: 12, airControl: 0.6, radius: 24 });
@@ -57,7 +58,7 @@ class PlatformGame extends Game {
     _build() {
         const level = PLATFORM_LEVELS[this.level];
         let x = 0, y = 0, z = 0, dir = 0, last = 0;       // dir: 0 = +z, 1 = -x, 2 = -z, 3 = +x (right turns)
-        this.blocks = []; this.gems = [];
+        this.blocks = []; this._path = null; this.gems = [];
         const ways = [[0, 1], [-1, 0], [0, -1], [1, 0]];
         level.blocks.forEach(([kind, gap, rise, w, d, o = {}]) => {
             const [fx, fz] = ways[dir], move = o.move || null;
@@ -221,6 +222,7 @@ class PlatformGame extends Game {
         ambientLight(74, 80, 96);
         directionalLight(228, 218, 196, -0.45, 0.85, -0.35);
         this._clouds(p);
+        AGDecor.draw(AGDecor.islands(this.level, this._path || (this._path = this.blocks.map((b) => ({ x: b.x, y: b.y, z: b.z }))), level.grass || '#7cc47a'));
         this.blocks.forEach((b) => this._drawBlock(b, level.color));
         this.gems.forEach((g) => { if (!g.got) this.drawGem(g.on.x, g.on.y - g.up, g.on.z); });
         const ground = this._floor(p.x, p.z, p.y);

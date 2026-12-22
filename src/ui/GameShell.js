@@ -203,7 +203,7 @@ const AGShell = (function () {
         /** Something covers the game: it waits. */
         paused() {
             return document.body.classList.contains('play-panels-open')
-                || !!document.querySelector('#ag-tutorial.show, dialog[open], #settings-backdrop.open')
+                || !!document.querySelector('dialog[open], #settings-backdrop.open')
                 || result && result.classList.contains('show');
         },
         refreshIntro: () => root && showIntro()

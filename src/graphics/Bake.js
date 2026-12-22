@@ -1,0 +1,175 @@
+// src/graphics/Bake.js
+// Turns many small pieces into one mesh with its colours inside, so a tree of
+// fifteen parts, or the ground of a whole town, is a single draw.
+//
+//   const m = AGBake.mesh();  m.quad(...); m.part(...); m.model(asset.model);
+//   AGBake.draw(m.done('my-id'));
+//   AGBake.asset('Tree_1', 2);      a registry model, in one of 4 shades
+
+const AGBake = (function () {
+    'use strict';
+
+    const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];      // 3 rows of 4
+    const rgb = {};
+
+    function colorOf(c) {
+        if (Array.isArray(c)) return c;
+        if (c && c.levels) return c.levels.slice(0, 3);
+        const hex = String(c || '#cccccc');
+        if (!rgb[hex]) {
+            let h = hex.replace('#', '');
+            if (h.length === 3) h = [...h].map((x) => x + x).join('');
+            const n = parseInt(h.slice(0, 6), 16);
+            rgb[hex] = Number.isFinite(n) ? [n >> 16, n >> 8 & 255, n & 255] : [204, 204, 204];
+        }
+        return rgb[hex];
+    }
+
+    function times(a, b) {
+        const o = new Array(12);
+        for (let r = 0; r < 12; r += 4) for (let c = 0; c < 4; c++) {
+            o[r + c] = a[r] * b[c] + a[r + 1] * b[4 + c] + a[r + 2] * b[8 + c] + (c === 3 ? a[r + 3] : 0);
+        }
+        return o;
+    }
+
+    /** Move, turn (Y, X, Z, like SceneRenderer) and scale, as one matrix. */
+    function place(pos, rot, scale) {
+        const p = pos || {}, r = rot || {}, s = scale || {};
+        let m = [1, 0, 0, p.x || 0, 0, 1, 0, p.y || 0, 0, 0, 1, p.z || 0];
+        const turn = (a, make) => { if (a) m = times(m, make(Math.cos(a), Math.sin(a))); };
+        turn(r.y, (c, n) => [c, 0, n, 0, 0, 1, 0, 0, -n, 0, c, 0]);
+        turn(r.x, (c, n) => [1, 0, 0, 0, 0, c, -n, 0, 0, n, c, 0]);
+        turn(r.z, (c, n) => [c, -n, 0, 0, n, c, 0, 0, 0, 0, 1, 0]);
+        return times(m, [s.x || 1, 0, 0, 0, 0, s.y || 1, 0, 0, 0, 0, s.z || 1, 0]);
+    }
+
+    // p5's own primitives, as shapes of the same size.
+    const ring = (r, h, top = r) => ({ shape: 'lathe', p: [[0, 0], [r, 0], [top, h], [0, h]], n: 16 });
+    const ball = { shape: 'lathe', p: Array.from({ length: 9 }, (_, i) => [30 * Math.sin(i / 8 * Math.PI) + 0.001, 30 - 30 * Math.cos(i / 8 * Math.PI)]), n: 16, smooth: true };
+    const PRIMITIVE = {
+        Cube: [{ shape: 'round', w: 50, h: 50, d: 50, r: 0.5 }], Sphere: [ball], Cylinder: [ring(25, 50)], Cone: [ring(25, 50, 0.01), { x: 1, y: -1, z: 1 }],
+        Plane: [{ shape: 'round', w: 50, h: 50, d: 1, r: 0.2 }], Ellipsoid: [ball, { x: 40 / 30, y: 28 / 30, z: 32 / 30 }], Torus: [{ shape: 'torus', r: 24, t: 8, n: 20 }]
+    };
+
+    class Mesh {
+        constructor() { this.v = []; this.n = []; this.c = []; this.f = []; }
+
+        vertex(x, y, z, nx, ny, nz, color, shade = 1) {
+            this.v.push(new p5.Vector(x, y, z));
+            this.n.push(new p5.Vector(nx, ny, nz));
+            this.c.push(Math.min(1, color[0] / 255 * shade), Math.min(1, color[1] / 255 * shade), Math.min(1, color[2] / 255 * shade), 1);
+            return this.v.length - 1;
+        }
+
+        /** Four corners in order around the edge. */
+        quad(a, b, c, d, n, color, shade = 1) {
+            const k = colorOf(color), i = [a, b, c, d].map((q) => this.vertex(q[0], q[1], q[2], n[0], n[1], n[2], k, shade));
+            this.f.push([i[0], i[1], i[2]], [i[0], i[2], i[3]]);
+        }
+
+        /** A flat rectangle on the ground (y is down). */
+        flat(x, z, w, d, y, color, shade = 1) {
+            this.quad([x, y, z], [x + w, y, z], [x + w, y, z + d], [x, y, z + d], [0, -1, 0], color, shade);
+        }
+
+        /** An AGShapes shape through a matrix. `tint(color, x, y, z, ny)` may repaint each point. */
+        part(params, matrix, color, tint = null) {
+            const g = AGShapes.geometry(params);
+            if (!g) return this;
+            const m = matrix || IDENTITY, base = this.v.length, k = colorOf(color);
+            const s = [0, 1, 2].map((c) => m[c] * m[c] + m[4 + c] * m[4 + c] + m[8 + c] * m[8 + c] || 1);
+            g.vertices.forEach((p, i) => {
+                const q = g.vertexNormals[i], ax = q.x / s[0], ay = q.y / s[1], az = q.z / s[2];
+                let nx = m[0] * ax + m[1] * ay + m[2] * az, ny = m[4] * ax + m[5] * ay + m[6] * az, nz = m[8] * ax + m[9] * ay + m[10] * az;
+                const l = Math.hypot(nx, ny, nz) || 1;
+                nx /= l; ny /= l; nz /= l;
+                const x = m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3], y = m[4] * p.x + m[5] * p.y + m[6] * p.z + m[7], z = m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11];
+                this.vertex(x, y, z, nx, ny, nz, tint ? tint(k, x, y, z, ny) : k);
+            });
+            g.faces.forEach(([a, b, c]) => this.f.push([a + base, b + base, c + base]));
+            return this;
+        }
+
+        /** A model from MODELS (its own position is ignored). */
+        model(object, matrix = null, shade = 1, paint = null) {
+            const walk = (o, m, root) => {
+                if (o.visible === false) return;
+                const here = times(m, place(root ? null : o.pos, root ? null : o.rot, root ? null : o.scale));
+                const c = colorOf(paint && paint[String(o.color).toLowerCase()] || o.color), k = shade === 1 ? c : c.map((x) => Math.min(255, x * shade));
+                if (o.type === 'Shape') this.part(o.params, here, k);
+                else if (PRIMITIVE[o.type]) this.part(PRIMITIVE[o.type][0], PRIMITIVE[o.type][1] ? times(here, place(null, null, PRIMITIVE[o.type][1])) : here, k);
+                (o.children || []).forEach((q) => walk(q, here, false));
+            };
+            walk(object, matrix || IDENTITY, true);
+            return this;
+        }
+
+        done(id) {
+            const g = new p5.Geometry(1, 1, function () {});
+            g.vertices = this.v;
+            g.vertexNormals = this.n;
+            g.vertexColors = this.c;
+            g.uvs = new Array(this.v.length * 2).fill(0);
+            g.faces = this.f;
+            g.gid = `bake|${id}`;
+            this.v = this.n = this.c = this.f = null;
+            return g;
+        }
+    }
+
+    const assets = new Map();
+    let library = null;          // id → model, read once per page
+    const SHADES = [1, 0.95, 1.04, 0.9];
+    // The same model in other colours, so a street is not a row of copies.
+    const PAINT = {
+        Car: { '#f2bd42': ['#f2bd42', '#d24b41', '#4b7bc6', '#f2eee6'] },
+        House: { '#e8dcc3': ['#e8dcc3', '#cfe0dc', '#f0cdb0', '#f2eee6'], '#b5533f': ['#b5533f', '#4d6a86', '#8a4a3c', '#5f7f5c'] },
+        Shop: { '#d9cbb0': ['#d9cbb0', '#c4d6de', '#e9c7b4', '#d6dcc0'], '#d24b41': ['#d24b41', '#3f918d', '#4b7bc6', '#e9863c'], '#8c4a3f': ['#8c4a3f', '#3d5560', '#6a4a62', '#80603c'] },
+        Bldg: { '#5c6a80': ['#5c6a80', '#b98567', '#d8d2c4', '#7c9a92'], '#48546a': ['#48546a', '#8e5f47', '#b3ab9b', '#577068'] },
+        Container: { '#c9573f': ['#c9573f', '#3f7fa8', '#d9a441', '#4f8a5d'], '#b54b35': ['#b54b35', '#346b8f', '#bf8d33', '#43764f'], '#d96a50': ['#d96a50', '#4f92bc', '#e6b656', '#5f9b6c'] },
+        Tent: { '#e9863c': ['#e9863c', '#3f918d', '#4b7bc6', '#d24b41'], '#f3a35d': ['#f3a35d', '#5fb0ab', '#6f98d6', '#e3736a'] }
+    };
+
+    const AGBake = {
+        mesh: () => new Mesh(),
+        place, times, colorOf,
+
+        draw(g) {
+            noStroke();
+            fill(255);
+            model(g);
+        },
+
+        /** Forget a mesh that will not be used again (its memory lives in the GPU). */
+        drop(g) { if (g && typeof _renderer !== 'undefined') _renderer._freeBuffers(g.gid); },
+
+        /** The definition of a model by id, or null. */
+        definition(id) {
+            if (!library) this.refresh();
+            return library.get(id) || null;
+        },
+
+        /** Read the models again (after editing them). */
+        refresh() {
+            library = new Map();
+            if (typeof AssetRegistry !== 'undefined') AssetRegistry.getAll().forEach((a) => { if (a && a.id && a.model) library.set(a.id, a); });
+            assets.forEach((g) => this.drop(g));
+            assets.clear();
+        },
+
+        /** Mesh of a registry model. `shade` 0-3 gives small colour differences. */
+        asset(id, shade = 0) {
+            const key = `${id}|${shade & 3}`;
+            if (!assets.has(key)) {
+                const def = this.definition(id), swap = PAINT[String(id).split('_')[0]], paint = swap && {};
+                if (swap) Object.keys(swap).forEach((c) => { paint[c] = swap[c][shade & 3]; });
+                assets.set(key, def ? this.mesh().model(def.model, null, swap ? 1 : SHADES[shade & 3], paint).done(key) : null);
+            }
+            return assets.get(key);
+        }
+    };
+    return AGBake;
+})();
+
+if (typeof window !== 'undefined') window.AGBake = AGBake;

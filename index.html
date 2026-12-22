@@ -10,12 +10,18 @@
     <meta property="og:title" content="ProceduralEngine">
     <meta property="og:description" content="Build and play 3D worlds in the browser. 8 game modes, 5 studios, no build step.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9v14l-13 7L3 23V9z' fill='%235b7cfa'/%3E%3Cpath d='M16 16 29 9v14l-13 7z' fill='%233a55c4'/%3E%3Cpath d='M16 16 3 9l13-7 13 7z' fill='%239db1ff'/%3E%3C/svg%3E">
+    <link rel="prefetch" href="scene_studio.html">
+    <link rel="prefetch" href="map_studio.html">
+    <link rel="prefetch" href="modelling_studio.html">
+    <link rel="prefetch" href="animation_studio.html">
+    <link rel="prefetch" href="customization.html">
     <link rel="stylesheet" href="src/studio/ui/studio.css">
 
     <style>
         /* Settings can letterbox the view: keep it centred. */
         body { margin: 0; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100dvh; }
     </style>
+    <script src="src/ui/Seam.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/lil-gui@0.19.1/dist/lil-gui.umd.min.js"></script>
     <!-- Core -->
@@ -24,8 +30,10 @@
     <script src="src/core/DataModel.js"></script>
     <script src="src/core/Contracts.js"></script>
     <script src="src/core/MapService.js"></script>
+    <script src="src/core/MapZones.js"></script>
     <script src="src/core/GameRegistry.js"></script>
     <script src="src/core/MapPresets.js"></script>
+    <script src="src/core/MyMaps.js"></script>
     <script src="src/core/EmojiMapSpec.js"></script>
     <script src="src/core/Progress.js"></script>
     <script src="src/core/AssetRegistry.js"></script>
@@ -44,7 +52,8 @@
     <script src="src/ui/SettingsPanel.js"></script>
     <script src="src/ui/PlayPanels.js"></script>
     <script src="src/ui/MapSelector.js"></script>
-    <script src="src/ui/PlayTutorial.js"></script>
+    <script src="src/ui/Demos.js"></script>
+    <script src="src/ui/Feed.js"></script>
     <script src="src/ui/GameShell.js"></script>
     <script src="src/ui/MobileControls.js"></script>
 
@@ -56,6 +65,11 @@
     <script src="src/graphics/Mannequin.js"></script>
     <script src="src/graphics/Renderer.js"></script>
     <script src="src/graphics/Shapes.js"></script>
+    <script src="src/graphics/Bake.js"></script>
+    <script src="src/graphics/Terrain.js"></script>
+    <script src="src/graphics/Decor.js"></script>
+    <script src="src/graphics/Backdrop.js"></script>
+    <script src="src/graphics/Place.js"></script>
     <script src="src/graphics/SceneRenderer.js"></script>
     <script src="src/core/Environment.js"></script>
 
@@ -85,7 +99,9 @@
     <script src="src/games/urban_explorer/NPC.js"></script>
 
     <!-- Games & App -->
+    <script src="src/core/Pilot.js"></script>
     <script src="src/core/Game.js"></script> <!-- Abstract Base -->
+    <script src="src/games/urban_explorer/StreetLife.js"></script>
     <script src="src/games/urban_explorer/WalkerGame.js"></script>
     <script src="src/games/neon_drift/Car.js"></script>
     <script src="src/games/neon_drift/DriftGame.js"></script>

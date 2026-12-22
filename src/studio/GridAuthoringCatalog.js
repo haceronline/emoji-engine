@@ -24,7 +24,7 @@ const GridAuthoringCatalog = (() => {
     // What you walk on. Anything else can stand on top of it.
     const GROUNDS = { floor: '#7b8393', grass: '#6c9b55', sand: '#cfb27a', wood: '#a87b50', road: '#484d59', water: '#3f9abb' };
     // Models you can walk through or under; the rest stop you.
-    const PASSABLE = new Set(['Arch', 'Bridge', 'Flower', 'Lantern', 'Flag', 'Balloon', 'Cone', 'Pallet', 'Ladder', 'Ramp']);
+    const PASSABLE = new Set(['Arch', 'Bridge', 'Flower', 'Lantern', 'Flag', 'Balloon', 'Cone', 'Pallet', 'Ladder', 'Ramp', 'Mushroom', 'Bush']);
 
     function getEmoji(type, assets) {
         if (type === 'objective')     return '🎯';
@@ -42,8 +42,8 @@ const GridAuthoringCatalog = (() => {
     function defaultCollisionType(type) {
         if (type === 'wall' || type === 'water') return 'block';
         if (type === 'objective' || type === 'interior_door' || type === 'collectible') return 'trigger';
-        const [, model, copy] = /^([A-Za-z]+)(_\d+)?$/.exec(type) || [];
-        return copy && typeof PrefabLibrary !== 'undefined' && PrefabLibrary.META[model] && !PASSABLE.has(model) ? 'block' : 'none';
+        if (GROUNDS[type] || type === 'spawn' || type === 'npc') return 'none';
+        return PASSABLE.has(String(type).split('_')[0]) ? 'none' : 'block';      // your own models are solid too
     }
 
     function applyRectStroke(start, end, gridSize, clickFn) {

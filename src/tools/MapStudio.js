@@ -4,7 +4,9 @@
 let game;
 let mapEditor;
 let gridEditor;
-let mapCamera;      // looks at the whole map, not at the player
+let mapCamera;      // looks at the map, not at the player
+const view = { key: null, x: 0, z: 0, radius: 0 };
+window.addEventListener('wheel', () => { view.radius = 0; }, { passive: true });
 
 function showError(e) {
     let d = document.getElementById('error-log');
@@ -28,16 +30,18 @@ function setup() {
     try {
         createCanvas(windowWidth, windowHeight, WEBGL);
         AGStage.setup(() => mapCamera, {
-            panels: ['#map-left-panel', '#map-grid-editor', '#map-right-panel'], zoom: { min: 300, max: 4200 }
+            panels: ['#map-left-panel', '#map-grid-editor', '#map-right-panel'], zoom: { min: 300, max: 9500 }
         });
         mapCamera = new OrbitCamera();
-        mapCamera.radius = 1500;
-        mapCamera.phi = 2.35;
+        mapCamera.radius = 6600;
+        mapCamera.floor = 0;
+        mapCamera.phi = 2.42;
         mapCamera.theta = 0.35;
 
         // Initialize Game Engine (Shared Core)
         game = new StudioGame();
         game.init();
+        [game.walker, game.drift].forEach((g) => { g.fogFar = 16000; g.environment.sight = 16000; });
         game.disableStateControl = true; // No character control in Map Editor
 
         // Initialize Map Editor
@@ -52,6 +56,15 @@ function setup() {
                 mapEditor.bindGridEditor(gridEditor);
             }
         }
+
+        // Rise from where the player is standing to see the whole map
+        const from = AGSeam.last() && AGSeam.spot();
+        if (from && !CONFIG.settings.reduceMotion) {
+            Object.assign(view, { x: from.x, z: from.z, key: 'map', radius: mapCamera.radius });
+            const pose = AGSeam.last().camera;
+            if (pose) { mapCamera.radius = Math.min(1600, pose.radius); mapCamera.phi = pose.phi; mapCamera.theta = pose.theta + from.facing; mapCamera._cut = true; view.phi = 2.42; }
+        }
+        AGSeam.watch(() => mapCamera, () => ({ camera: null }));
 
         window.game = game;
         window.mapEditor = mapEditor;
@@ -69,13 +82,18 @@ function draw() {
         game.update();
         mapEditor.update();
 
-        // Centre of the 8×8 map
-        const g = gridEditor, half = g.gridSize * g.CELL_SIZE / 2;
+        // The whole map, or close over the open plot: the camera travels between them
+        const g = gridEditor, plot = g.CELL_SIZE, at = g.inside, key = at ? `${at.x}_${at.y}` : 'map', k = 1 - Math.exp(-5 * Math.min(0.05, deltaTime / 1000));
+        if (view.key !== key) { if (view.key !== null && (view.key === 'map') !== (key === 'map')) view.radius = at ? 1150 : 6600; view.key = key; }
+        const to = at ? [g.OFFSET_X + (at.x + 0.5) * plot, g.OFFSET_Z + (at.y + 0.5) * plot] : [0, 0];
+        view.x += (to[0] - view.x) * k; view.z += (to[1] - view.z) * k;
+        if (view.radius) { mapCamera.radius += (view.radius - mapCamera.radius) * k; if (Math.abs(view.radius - mapCamera.radius) < 8) view.radius = 0; }
+        if (view.phi) { mapCamera.phi += (view.phi - mapCamera.phi) * k; if (mouseIsPressed || Math.abs(view.phi - mapCamera.phi) < 0.01) view.phi = 0; }
         mapCamera.phi = constrain(mapCamera.phi, 1.7, 3.05);
-        mapCamera.update(createVector(g.OFFSET_X + half, 82, g.OFFSET_Z + half), game.sharedInput.getMouseDelta());
+        mapCamera.update(createVector(view.x, 82, view.z), game.sharedInput.getMouseDelta());
         AGStage.lens();
         AGWorld.begin();
-        AGWorld.setFog(6500);
+        AGWorld.setFog(15000);
         game.draw();            // the same world PLAY renders
         mapEditor.draw();
         AGStage.end();

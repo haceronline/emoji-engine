@@ -312,6 +312,8 @@ class Environment {
         this._npcs = [];
         this._interiorDoors = [];
         this._interiorDoorById = {};
+        this._solids = [];
+        this._ground = null;
 
         for (let i = 0; i < this.obstacles.length; i++) {
             const obj = this.obstacles[i];
@@ -328,6 +330,71 @@ class Environment {
                 }
             }
             else this._legacyObstacles.push(obj);
+            if (obj.assetId === '__ground__') this._ground = obj;
+            if (obj.pos && obj.collision.type === 'block' && obj.type !== 'Objective') this._solids.push(obj);
+        }
+        // Nobody walks off the edge of a map.
+        const g = this._ground, e = g && typeof AGTerrain !== 'undefined' ? (g.around === 'sea' ? 0 : AGTerrain.EDGE - 8) : 0;
+        this._limits = g && typeof AGTerrain !== 'undefined' ? [g.pos.x - e, g.pos.x + AGTerrain.SPAN + e, g.pos.z - e, g.pos.z + AGTerrain.SPAN + e] : null;
+        this._stale = true;
+    }
+
+    // Meshes that depend on the whole map: the ground, the walls, the outskirts.
+    _bake() {
+        this._stale = false;
+        (this._meshes || []).forEach((m) => AGBake.drop(m));
+        this._meshes = [];
+        this._groundMesh = this._wallMesh = null;
+        this._outside = [];
+        const n = Environment._count = (Environment._count || 0) + 1;
+        if (this._ground) {
+            this._groundMesh = AGTerrain.ground(this._ground, `ground-${n}`, this.mode === 'DRIFT');
+            this._outside = AGTerrain.neighbours(this._ground);
+            this._meshes.push(this._groundMesh);
+        }
+        const walls = this._propObstacles.filter((o) => o.assetId === '__wall__');
+        if (walls.length) {
+            const m = AGBake.mesh();
+            walls.forEach((w) => { const at = AGBake.place(w.pos, w.rot, w.scale); (w.children || []).forEach((c) => m.part(c.params || { shape: 'prism', p: [[-25, 0], [25, 0], [25, 50], [-25, 50]], d: 50 }, AGBake.times(at, AGBake.place(c.pos, c.rot, c.scale)), c.color)); });
+            this._wallMesh = m.done(`walls-${n}`);
+            this._meshes.push(this._wallMesh);
+        }
+        this._loose = this._propObstacles.filter((o) => !['__wall__', '__ground__', '__water__'].includes(o.assetId) && !this._baked(o));
+        this._models = this._propObstacles.filter((o) => this._baked(o));
+        // How big each one looks decides how far away it is drawn.
+        this._models.concat(this._outside).forEach((o) => {
+            const def = AGBake.definition(o.assetId), s = AGShapes.size(def.model);
+            Object.defineProperty(o, '_reach', { value: Math.hypot(s.w * o.scale.x, s.h * o.scale.y, s.d * o.scale.z) / 2, configurable: true });
+        });
+    }
+
+    _baked(o) { return !(o.children && o.children.length) && !String(o.assetId).startsWith('__') && !!AGBake.definition(o.assetId); }
+
+    // Draw only what the camera can see: near enough, and inside its cone.
+    _drawModels(list) {
+        const cam = _renderer._curCamera, v = cam.cameraMatrix.mat4, P = _renderer.uPMatrix.mat4, far = this.sight || 5200;
+        const tx = 1 / P[0], ty = 1 / Math.abs(P[5]), cx = Math.hypot(1, tx), cy = Math.hypot(1, ty), ox = P[8] * tx, oy = P[9] * ty;
+        const M = _renderer.uMVMatrix.mat4, moved = this.shift;      // the panels draw the world moved
+        const V = moved ? M : v;
+        for (const o of list) {
+            if (this.skip && this.skip(o)) continue;
+            const r = o._reach * (this.shrink || 1), p = o.pos, y = -r * 0.6;
+            const z = -(V[2] * p.x + V[6] * y + V[10] * p.z + V[14]);
+            if (z < -r || z > far + r) continue;
+            const ex = V[0] * p.x + V[4] * y + V[8] * p.z + V[12], ey = V[1] * p.x + V[5] * y + V[9] * p.z + V[13];
+            if (Math.abs(ex - ox * z) > z * tx + r * cx || Math.abs(ey - oy * z) > z * ty + r * cy) continue;
+            const reach = r * 26;                        // small things fade away by shrinking
+            if (z > reach) continue;
+            const k = (z > reach * 0.85 ? (reach - z) / (reach * 0.15) : 1) * (this.grow ? this.grow(o) : 1);
+            if (k <= 0.01) continue;
+            push();
+            translate(p.x, p.y || 0, p.z);
+            rotateY(o.rot.y || 0);
+            if (o.rot.x) rotateX(o.rot.x);
+            if (o.rot.z) rotateZ(o.rot.z);
+            scale(o.scale.x * k, o.scale.y * k, o.scale.z * k);
+            model(AGBake.asset(o.assetId, o.shade || 0));
+            pop();
         }
     }
 
@@ -355,49 +422,49 @@ class Environment {
         return target;
     }
 
-    /** `feetY` (y down): things whose top is under the feet don't get in the way. */
+    /** How high a solid thing reaches (0 = you cannot get on top of it). */
+    topOf(obj) {
+        const h = obj.collision.aabb.halfExtents;
+        if (obj.assetId === '__wall__') return h.y === 100 ? 139 : h.y;       // 100: walls saved by older versions
+        return h.y > 8 && Math.min(h.x, h.z) > 16 ? h.y : 0;
+    }
+
+    /**
+     * Push a circle out of every solid thing. Repeats until it is clear of all of
+     * them, so corners and narrow gaps hold too.
+     * `feetY` (y down): things whose top is under the feet don't get in the way.
+     */
     resolveCircleBlocksXZ(nextX, nextZ, radius = 28, feetY = null) {
-        let x = nextX;
-        let z = nextZ;
-        let collided = false;
-        for (let i = 0; i < this._propObstacles.length; i++) {
-            const obj = this._propObstacles[i];
-            if (!obj.collision || obj.collision.type !== 'block') continue;
-            const aabbRaw = obj.collision.aabb || {};
-            const heRaw = aabbRaw.halfExtents || { x: 50, z: 50 };
-            if (feetY !== null && heRaw.y > 8 && (Math.min(heRaw.x, heRaw.z) > 16 || obj.assetId === '__wall__') && -(obj.assetId === '__wall__' ? 139 : heRaw.y) >= feetY - 12) continue;
-            const broadX = Math.max(1, Number(heRaw.x) || 1) + radius + 2;
-            const broadZ = Math.max(1, Number(heRaw.z) || 1) + radius + 2;
-            const centerX = (obj.pos && obj.pos.x) || 0;
-            const centerZ = (obj.pos && obj.pos.z) || 0;
-            if (Math.abs(x - centerX) > broadX || Math.abs(z - centerZ) > broadZ) continue;
-            const aabb = this._aabbForInstance(obj, this._tmpAabb);
-            if (!aabb) continue;
-            const minX = aabb.cx - aabb.halfX;
-            const maxX = aabb.cx + aabb.halfX;
-            const minZ = aabb.cz - aabb.halfZ;
-            const maxZ = aabb.cz + aabb.halfZ;
-            const closestX = Math.max(minX, Math.min(x, maxX));
-            const closestZ = Math.max(minZ, Math.min(z, maxZ));
-            let dx = x - closestX;
-            let dz = z - closestZ;
-            let distSq = dx * dx + dz * dz;
-            if (distSq >= radius * radius) continue;
-            collided = true;
-            if (distSq < 0.0001) {
-                const pushX = Math.min(Math.abs(x - minX), Math.abs(maxX - x));
-                const pushZ = Math.min(Math.abs(z - minZ), Math.abs(maxZ - z));
-                if (pushX < pushZ) {
-                    x = (x < aabb.cx) ? (minX - radius) : (maxX + radius);
+        let x = nextX, z = nextZ, collided = false;
+        const near = this._solids.filter((obj) => {
+            const h = obj.collision.aabb.halfExtents, o = obj.collision.aabb.offset;
+            if (Math.abs(x - obj.pos.x - o.x) > h.x + radius * 3 || Math.abs(z - obj.pos.z - o.z) > h.z + radius * 3) return false;
+            const top = feetY === null ? 0 : this.topOf(obj);
+            return !(top && -top >= feetY - 12);
+        });
+        for (let pass = 0; pass < 5; pass++) {
+            let moved = false;
+            for (const obj of near) {
+                const a = this._aabbForInstance(obj, this._tmpAabb);
+                const minX = a.cx - a.halfX, maxX = a.cx + a.halfX, minZ = a.cz - a.halfZ, maxZ = a.cz + a.halfZ;
+                const dx = x - Math.max(minX, Math.min(x, maxX)), dz = z - Math.max(minZ, Math.min(z, maxZ)), d2 = dx * dx + dz * dz;
+                if (d2 >= radius * radius) continue;
+                collided = moved = true;
+                if (d2 < 0.0001) {                      // the centre is inside: leave by the closest side
+                    const out = [[x - minX, minX - radius, x < a.cx], [maxX - x, maxX + radius], [z - minZ, minZ - radius], [maxZ - z, maxZ + radius]];
+                    let k = 0;
+                    out.forEach((o, i) => { if (o[0] < out[k][0]) k = i; });
+                    if (k < 2) x = out[k][1]; else z = out[k][1];
                 } else {
-                    z = (z < aabb.cz) ? (minZ - radius) : (maxZ + radius);
+                    const d = Math.sqrt(d2), push = radius - d + 0.01;
+                    x += dx / d * push; z += dz / d * push;
                 }
-            } else {
-                const dist = Math.sqrt(distSq);
-                const push = (radius - dist) + 0.001;
-                x += (dx / dist) * push;
-                z += (dz / dist) * push;
             }
+            if (!moved) break;
+        }
+        if (this._limits) {
+            const l = this._limits, cx = Math.max(l[0] + radius, Math.min(l[1] - radius, x)), cz = Math.max(l[2] + radius, Math.min(l[3] - radius, z));
+            if (cx !== x || cz !== z) { x = cx; z = cz; collided = true; }
         }
         return { x, z, collided };
     }
@@ -440,8 +507,26 @@ class Environment {
     }
 
     draw() {
-        this._drawFloorGrid();
+        this.drawScenery();
+        if (!this._groundMesh) this._drawFloorGrid();
         this._drawObstacles();
+    }
+
+    /** Ground, walls and models, without anything of the game. */
+    drawScenery() {
+        if (typeof AGBake !== 'undefined' && typeof AGTerrain !== 'undefined') {
+            if (this._stale) this._bake();
+            noStroke();
+            fill(255);
+            if (this._groundMesh) {
+                if (typeof AGWorld !== 'undefined') AGWorld.quiet(true);
+                model(this._groundMesh);
+                if (typeof AGWorld !== 'undefined') AGWorld.quiet(false);
+            }
+            if (this._wallMesh) model(this._wallMesh);
+            this._drawModels(this._models);
+            this._drawModels(this._outside);
+        }
     }
 
     _drawFloorGrid() {
@@ -454,20 +539,20 @@ class Environment {
         push();
         noStroke();
 
-        // Outer ground (extends to horizon)
-        push();
-        translate(0, 3, 0);
-        rotateX(PI / 2);
-        fill(g ? g.far : 18, g ? g.farG : 20, g ? g.farB : 26);
-        plane(30000, 30000);   // the fog swallows it long before the edge
-        pop();
-
         // Inner "play field" disc — lighter, warmer, frames the action
         push();
-        translate(0, 2, 0);
+        translate(0, 5, 0);
         rotateX(PI / 2);
         fill(g ? g.near : 30, g ? g.nearG : 34, g ? g.nearB : 44);
         ellipse(0, 0, 3200, 3200, 48);
+        pop();
+
+        // Outer ground (extends to horizon). After the disc: what the disc hides is not shaded
+        push();
+        translate(0, 12, 0);
+        rotateX(PI / 2);
+        fill(g ? g.far : 18, g ? g.farG : 20, g ? g.farB : 26);
+        plane(30000, 30000);   // the fog swallows it long before the edge
         pop();
 
         // The guide grid is for empty worlds; a map brings its own ground.
@@ -497,28 +582,30 @@ class Environment {
             if (!this.renderer) this.renderer = new SceneRenderer();
             // The spawn marker is an editor aid; in PLAY it would stick through the player.
             const playing = typeof window !== 'undefined' && !!window.app;
-            this.renderer.draw(playing
-                ? this._propObstacles.filter((o) => o.type !== 'Spawn')
-                : this._propObstacles);
+            const loose = this._loose || this._propObstacles;
+            this.renderer.draw(playing || this.hideSpawn ? loose.filter((o) => o.type !== 'Spawn') : loose);
         }
 
         // Draw gameplay objectives
+        this._beams = [];
         for (let marker of this._objectives) {
             const pos = marker.pos || { x: 0, y: 0, z: 0 };
             const done = !!(marker.metadata && marker.metadata.completed);
             const shut = !!(marker.metadata && marker.metadata.locked);      // its turn has not come yet
             const t = millis() / 1000, ink = done ? '#3b8f63' : shut ? '#7d8494' : '#6ee7a8';
+            const race = this.mode === 'DRIFT', open = !done && !shut, wide = race ? 4.6 : 1, x = pos.x, y = pos.y, z = pos.z;
+            if (race && !open) continue;
             push();
             noStroke();
             fill(ink); emissiveMaterial(ink);
-            push(); translate(pos.x, pos.y - 5, pos.z); rotateX(PI / 2); scale(1, 1, 0.5);
             const pulse = done ? 0.8 : 1 + Math.sin(t * 4) * 0.05;
-            scale(pulse); torus(52, 4.5, 32, 6); pop();
-            if (!done && !(shut && this.mode === 'DRIFT')) {      // a flag you can see from far away
-                const x = pos.x, y = pos.y, z = pos.z;
-                push(); translate(x, y - 85, z); cylinder(3.5, 170, 8, 1); pop();
-                push(); translate(x + 30, y - 146 + Math.sin(t * 3) * 2, z); rotateY(Math.sin(t * 3) * 0.12); box(56, 36, 3); pop();
+            push(); translate(x, y - 5, z); rotateX(PI / 2); scale(wide * pulse, wide * pulse, 0.5 * wide); torus(52, race ? 2.4 : 4.5, 32, 6); pop();
+            if (!done) {                                     // a flag you can see from far away
+                const s = 1.7;
+                push(); translate(x, y - 85 * s, z); cylinder(3.5 * s, 170 * s, 8, 1); pop();
+                push(); translate(x + 30 * s, y - 146 * s + Math.sin(t * 3) * 2, z); rotateY(Math.sin(t * 3) * 0.12); box(56 * s, 36 * s, 3); pop();
             }
+            if (open) this._beams.push([x, z, race ? 34 : 24, 2600, ink]);
             pop();
         }
 
@@ -534,9 +621,10 @@ class Environment {
             noStroke();
             fill(gem.color || '#ffd24a');
             // Octahedron-ish gem: two cones base-to-base.
-            push(); translate(0, 13, 0); cone(22, 26, 6, 1); pop();
-            push(); translate(0, -7, 0); rotateX(PI); cone(22, 14, 6, 1); pop();
+            push(); translate(0, 13, 0); cone(26, 30, 6, 1); pop();
+            push(); translate(0, -7, 0); rotateX(PI); cone(26, 16, 6, 1); pop();
             // Soft glow ring under it.
+            this._beams.push([pos.x, pos.z, 13, 620, '#ffd24a']);
             pop();
             push();
             translate(pos.x, pos.y - 3, pos.z);
@@ -583,6 +671,17 @@ class Environment {
             }
             pop();
         }
+
+        // Columns of light over what you can go for, last because they are see-through.
+        this._beams.forEach(([x, z, r, h, c]) => {
+            const k = color(c);
+            push();
+            noStroke();
+            translate(x, -h / 2, z);
+            k.setAlpha(46); fill(k); emissiveMaterial(k);
+            scale(r, h / 100, r); cylinder(1, 100, 10, 1, false, false);
+            pop();
+        });
 
         if (this.showCollisionDebug) {
             this._drawCollisionOverlay();

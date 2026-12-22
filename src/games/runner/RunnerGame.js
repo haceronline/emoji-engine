@@ -11,6 +11,7 @@ const RUNNER_ROWS = [                     // [metres from which it appears, lane
 class RunnerGame extends Game {
     constructor() {
         super();
+        this.backdrop = { theme: 'city' };
         this.environment = null;
         this.character = new Character(CONFIG);
         this.body = new Body(this.character, { radius: 24 });

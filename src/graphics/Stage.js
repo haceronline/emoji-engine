@@ -1,6 +1,6 @@
 // src/graphics/Stage.js
-// The set every studio is filmed on: same light, sky and shadows as PLAY, a
-// seamless floor, wheel zoom, and a view that stays centred in the space the
+// The set every studio is filmed on: the world of PLAY around the subject (see
+// Place.js), or a plain floor when there is none; wheel zoom, and a view that stays centred in the space the
 // panels leave free. Needs WorldLight.js.
 
 const AGStage = (function () {
@@ -21,7 +21,7 @@ const AGStage = (function () {
             if (!el || !el.offsetWidth) return;
             const r = el.getBoundingClientRect();
             if (r.width > W * 0.6 || r.width > r.height * 2.5) {
-                if (r.top + r.bottom > H) box.bottom = Math.min(box.bottom, r.top);
+                if (r.top + r.bottom > box.top + box.bottom) box.bottom = Math.min(box.bottom, r.top);
                 else box.top = Math.max(box.top, r.bottom);
             } else if (r.left + r.right < W) box.left = Math.max(box.left, r.right);
             else box.right = Math.min(box.right, r.left);
@@ -40,6 +40,7 @@ const AGStage = (function () {
             getCamera = camera;
             zoom = Object.assign(zoom, options.zoom);
             panels = options.panels || [];
+            if (typeof AGSeam !== 'undefined') AGSeam.watch(getCamera);
             pixelDensity(Math.min(window.devicePixelRatio || 1, 2));
             if (typeof AGWorld !== 'undefined') AGWorld.install(_renderer);
             window.addEventListener('wheel', (e) => {
@@ -80,6 +81,7 @@ const AGStage = (function () {
 
         /** Lens for this frame; also shifts the picture into the free area. */
         lens() {
+            if (typeof AGSeam !== 'undefined') AGSeam.step();
             const box = freeArea();
             // Keep the subject's size relative to the free height and width.
             const freeW = box.right - box.left, freeH = box.bottom - box.top;
@@ -94,6 +96,11 @@ const AGStage = (function () {
         /** Start a frame. The camera must already be placed. */
         begin(options = {}) {
             const world = typeof AGWorld !== 'undefined' && AGWorld.ready;
+            if (world && typeof AGPlace !== 'undefined' && AGPlace.ready) {        // the world of the game, around the subject
+                AGWorld.begin();
+                AGPlace.draw(options);
+                return;
+            }
             const top = options.top || [15, 16, 20], bottom = options.bottom || [52, 55, 64];
             if (!world) background(bottom[0], bottom[1], bottom[2]);
             else {

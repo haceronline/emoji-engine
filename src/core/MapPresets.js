@@ -1,194 +1,296 @@
 // src/core/MapPresets.js
-// The maps the engine ships with, drawn as text: 8 rows of 8 characters.
+// The maps the engine ships with, drawn as text: 8 rows of 8 plots.
 //
-//   S start   G goal   * gem   P person   # wall   D door
-//   . stone   , grass   : sand   w wood   r road   ~ water   (space) nothing
-//   - covered by the bigger model that starts above or to its left
-//   any other letter is a model: see MODELS below, or a map's own `models`
+//   . stone   , grass   : sand   w wood   r street   ~ water   # wall
+//   any other letter is a ready-made plot (see ZONE below and MapZones.js)
 //
-// A model stands on whatever ground is closest to it. `toCells()` turns a map
-// into the cells MAPS edits and PLAY loads: { type, x, y, w, h, rot, ground }.
+// A second drawing of the same size puts life on top:
+//   S start   G goal   * gem   P person   D door
+//
+// `toCells()` turns a map into what MAPS edits and PLAY loads.
 
 (function () {
     'use strict';
 
     const GROUND = { '.': 'floor', ',': 'grass', ':': 'sand', w: 'wood', r: 'road', '~': 'water' };
     const GROUNDS = new Set(Object.values(GROUND));
-    const GAME = { S: 'spawn', G: 'objective', '*': 'collectible', P: 'npc', '#': 'wall', D: 'interior_door' };
-
-    // letter: [model, quarter turns, width, height, ground]
-    const MODELS = {
-        t: ['Tree'], p: ['Pine'], y: ['Palm'], b: ['Birch'], u: ['Bush'], f: ['Flower'], m: ['Mushroom'], c: ['Cactus'], O: ['Boulder'], o: ['Rock'], g: ['Log'],
-        B: ['Bldg'], H: ['House', 0, 2, 2], s: ['Shop', 0, 2, 1], F: ['Fountain', 0, 2, 2], A: ['Arch'], K: ['Tank'], C: ['Crate'], j: ['Tent'], x: ['Campfire'],
-        l: ['StreetLamp'], L: ['Lantern'], e: ['Bench'], v: ['Vending'], k: ['Kiosk'], M: ['Mailbox'], n: ['Cone'], T: ['Tires'],
-        '=': ['Bridge', 0, 1, 1, 'water'], '%': ['Bridge', 1, 1, 1, 'water']
+    const GAME = { S: 'spawn', G: 'objective', '*': 'collectible', P: 'npc', D: 'interior_door' };
+    const ZONE = {
+        T: 'tower', H: 'homes', s: 'shops', F: 'plaza', p: 'park', f: 'forest', b: 'beach', d: 'desert', c: 'camp', R: 'ruins', m: 'market',
+        y: 'yard', k: 'parking', g: 'garage', l: 'lake', L: 'living', B: 'bedroom', A: 'arcade'
     };
 
-    const map = (id, name, mode, emoji, description, rows, models = {}) => {
-        const preset = { id, name, mode, emoji, description, rows, models };
-        preset.cells = cellsOf(preset);
+    const map = (id, name, mode, emoji, description, rows, life, around) => {
+        const preset = { id, name, mode, emoji, description, rows, life, around };
+        let cells = null;                       // furnished the first time it is needed
+        Object.defineProperty(preset, 'cells', { enumerable: true, get: () => cells || (cells = cellsOf(preset)) });
         return preset;
     };
 
-    function nearestGround(rows, x, y) {
-        for (let r = 1; r < 8; r++) {
-            const count = {};
-            for (let j = y - r; j <= y + r; j++) for (let i = x - r; i <= x + r; i++) {
-                const g = GROUND[(rows[j] || '')[i]];
-                if (g && g !== 'water') count[g] = (count[g] || 0) + 1;
-            }
-            const best = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
-            if (best) return best;
-        }
-        return 'floor';
+    /** Turn a plot so that its front looks at a street (or at a path, or at the middle). */
+    function facing(rows, x, y) {
+        const near = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([a, b]) => (rows[y + b] || '')[x + a]);
+        for (const open of ['r', '.w', ',:', 'FpkbcR']) { const i = near.findIndex((c) => c && open.includes(c)); if (i >= 0) return i; }
+        return 0;
     }
 
-    function cellsOf({ rows, models }) {
+    const plot = (zone, x, y, turn) => {
+        const def = MapZones.get(zone);
+        return { type: def.ground, zone, x, y, w: 1, h: 1, rot: 0, sub: MapZones.furnish(zone, Math.floor(MapZones.hash(x, y, 1) * 8), def.solo ? 0 : turn) };
+    };
+
+    function cellsOf({ rows, life }) {
         const cells = [];
         rows.forEach((row, y) => [...row].forEach((ch, x) => {
-            if (ch === ' ' || ch === '-') return;
-            if (GROUND[ch] && !models[ch]) { cells.push({ type: GROUND[ch], x, y }); return; }
-            const ground = nearestGround(rows, x, y);
-            if (GAME[ch]) { cells.push({ type: GAME[ch], x, y, ground }); return; }
-            const [name, rot = 0, w = 1, h = 1, own] = models[ch] || MODELS[ch];
-            cells.push({ type: `${name}_1`, x, y, w, h, rot, ground: own || ground });
+            if (ch === ' ') return;
+            const cell = ch === '#' ? { type: 'wall', x, y, ground: groundNear(rows, x, y) } : GROUND[ch] ? { type: GROUND[ch], x, y } : plot(ZONE[ch], x, y, facing(rows, x, y));
+            cells.push(cell);
+            [...((life[y] || '')[x] || ' ').trim()].forEach((mark) => {
+                cell.sub = cell.sub || [];
+                const street = cell.type === 'road' && !cell.zone;
+                cell.sub.push({ type: GAME[mark], ...MapZones.freeTile(cell.sub, 1, street ? [3.5, 3.5] : undefined), w: 1, h: 1, rot: 0 });
+            });
         }));
         return cells;
     }
 
+    function groundNear(rows, x, y) {
+        for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const g = GROUND[(rows[y + b] || '')[x + a]]; if (g && g !== 'water') return g; }
+        return 'floor';
+    }
+
     const ALL = [
         // ── On foot ─────────────────────────────────────────────────────
-        map('walker-sunset-plaza', 'Sunset Plaza', 'WALKER', '🌅', 'Shops, trees and a fountain. The flag waits by the north side.', [
-            's-Bs-Bs-',
-            'l*.G...*',
-            't,u..u,t',
-            'E..F-.*Q',
-            'E*.--..Q',
-            't,u..u,t',
-            '*.*P..*l',
-            'uM.S..vu'
-        ], { E: ['Bench', 1], Q: ['Bench', 3], v: ['Vending', 2], M: ['Mailbox', 2] }),
-
-        map('walker-park-path', 'Park Path', 'WALKER', '🌳', 'A pond, a bridge and two flags in opposite corners.', [
-            'pbpptpbp',
-            'pG.*,*,p',
-            't,.,~~,b',
-            'u*..==*Q',
-            'p,.,~~.p',
-            'tf*P,,*t',
-            'p,S.g,Gp',
-            'bpubptpp'
-        ], { Q: ['Bench', 3] }),
-
-        map('walker-rooftop', 'Rooftop', 'WALKER', '🌇', 'Two terraces and one narrow bridge over the pool.', [
-            'aaaaaaaa',
-            'iK*w*uGi',
-            'iYw*wPwi',
-            '~~~%~~~~',
-            '~~~%~~~~',
-            'iqwwww*i',
-            'iU*SwoLi',
-            'aaaaaaaa'
-        ], { a: ['Railing'], i: ['Railing', 1], Y: ['Table'], q: ['Plant'], U: ['Arcade', 1], o: ['Sofa', 2], u: ['Plant'] }),
-
-        map('walker-laberinto', 'Labyrinth', 'WALKER', '🌀', 'Two barriers force a zigzag from north to south.', [
-            '########',
-            '#S,*,,L#',
-            '######,#',
-            '#*,,*,,#',
-            '#,######',
-            '#,,*,P,#',
-            '#L#f#*G#',
-            '########'
+        map('walker-sunset-plaza', 'Sunset Plaza', 'WALKER', '🌅', 'Shops, homes and a big fountain. The flag is across town.', [
+            'TTrsTrTH',
+            'TprssrHp',
+            'rrrrrrrr',
+            'smrFprHH',
+            'sprpFrHp',
+            'rrrrrrrr',
+            'HprTTrkT',
+            'HHrsTrTp'
+        ], [
+            '     G  ',
+            ' *      ',
+            '*  P   *',
+            '   *   P',
+            ' P  *   ',
+            '  S   * ',
+            ' *      ',
+            '   P    '
         ]),
 
-        map('walker-dos-mundos', 'Two Worlds', 'WALKER', '🌗', 'One wall between the forest and the city. Find the way through.', [
-            'ptpp#BkB',
-            'pG,j#*.v',
-            'p*x,#l.M',
-            'b,,,...*',
-            'pf*g#...',
-            'to,P#*V-',
-            'u*,,#S.l',
-            'pbup#uks'
-        ], { v: ['Vending', 3], M: ['Mailbox', 3], V: ['Bike', 0, 2, 1], s: ['Bldg'] }),
+        map('walker-park-path', 'Park Path', 'WALKER', '🌳', 'A lake in the middle and two flags at opposite ends.', [
+            'ffpffppf',
+            'p,,,p,,p',
+            'f,l~~l,f',
+            'p,~~~~,p',
+            'R,~~~~,c',
+            'p,l~~l,f',
+            'f,,p,,,p',
+            'ffppffHf'
+        ], [
+            '        ',
+            ' G  * P ',
+            '      * ',
+            '*      *',
+            '*     P ',
+            ' P     *',
+            ' S *  G ',
+            '        '
+        ]),
 
-        map('walker-desert-camp', 'Desert Camp', 'WALKER', '🏜️', 'Cross the oasis and warm up by the fire.', [
-            'OcOOcOOO',
-            'O:*:::GO',
-            'c::*:A:c',
-            'O~~:::*:',
-            'y~~:x:PO',
-            'O*y:j-:O',
-            'c::S--*N',
-            'OOcOcOOO'
-        ], { j: ['Tent', 3, 2, 2], N: ['Barrel'], }),
+        map('walker-rooftop', 'Port Town', 'WALKER', '⚓', 'Cranes of containers on one side, wooden piers on the other.', [
+            'yyr~~~~~',
+            'yyrwwww~',
+            'rrr~~~w~',
+            'yyrw~~~~',
+            'gkrwwww~',
+            'rrr~~~w~',
+            'TsrmF~~~',
+            'TTrsH~~~'
+        ], [
+            '        ',
+            '  *  *  ',
+            '      G ',
+            '  *     ',
+            '    * * ',
+            'P       ',
+            '  * P   ',
+            '  S     '
+        ], 'sea'),
 
-        map('walker-harbor', 'Harbor', 'WALKER', '⚓', 'Containers on one side, water on the other. Walk out on the pier.', [
-            'XXKX~~~~',
-            '--*-~~Gw',
-            '*....www',
-            'XC.C~~~~',
-            '-*.P~w*~',
-            'C.X*.w~~',
-            'KS-*~~~~',
-            'CC.l~~~~'
-        ], { X: ['Container', 0, 1, 2] }),
-
-        map('walker-loft', 'Loft', 'WALKER', '🛋️', 'Two rooms, one doorway. Who left the lamp on?', [
+        map('walker-laberinto', 'Labyrinth', 'WALKER', '🌀', 'High walls and only one way through.', [
             '########',
-            '#bhNwhd#',
-            '#-w*wwc#',
-            '#*wwwwG#',
-            '###w####',
-            '#V*wY*q#',
-            '#t*SwwP#',
+            '#,pf,fp#',
+            '#####,##',
+            '#fp,pRp#',
+            '#p######',
+            '#fp,fpf#',
+            '#c##p#p#',
             '########'
-        ], { b: ['Bed', 0, 1, 2], h: ['Shelf'], N: ['FloorLamp'], d: ['Desk'], c: ['Chair', 2], V: ['TV', 1], Y: ['Sofa', 3], q: ['Plant'], t: ['Table'] }),
+        ], [
+            '        ',
+            ' S * *  ',
+            '        ',
+            ' * P *  ',
+            '        ',
+            ' * *    ',
+            '    * G ',
+            '        '
+        ], 'hills'),
+
+        map('walker-dos-mundos', 'Two Worlds', 'WALKER', '🌗', 'A wall between the forest and the city. Find the opening.', [
+            'fffp#TTT',
+            'f,,,#rrr',
+            'fc,f#rsm',
+            ',,,,,rrr',
+            'f,Rf#rFk',
+            'p,,,#rrr',
+            'fp,l#TsT',
+            'ffff#TTT'
+        ], [
+            '        ',
+            ' G P  * ',
+            ' *      ',
+            '*  *   *',
+            '      * ',
+            ' *P    S',
+            '   *    ',
+            '        '
+        ], 'city'),
+
+        map('walker-desert-camp', 'Desert Oasis', 'WALKER', '🏜️', 'Cross the dunes, rest by the water, find the ruins.', [
+            'dddddddd',
+            'd:::d::d',
+            'd:b~~b:d',
+            '::~~~~::',
+            'd:b~~b:R',
+            'd:::c::d',
+            'dd:::d:d',
+            'dddddddd'
+        ], [
+            '        ',
+            ' G *  * ',
+            '*     P ',
+            '*      *',
+            ' P     *',
+            '  * *   ',
+            '  S   * ',
+            '        '
+        ], 'desert'),
+
+        map('walker-harbor', 'Island', 'WALKER', '🏝️', 'A beach all around and a village in the middle.', [
+            '~~~~~~~~',
+            '~bb::bb~',
+            '~brrrrb~',
+            '~:rmHr:~',
+            '~brFpr:w',
+            '~brrrrbw',
+            '~bb::bb~',
+            '~~~~~~~~'
+        ], [
+            '        ',
+            ' *  G * ',
+            '   *    ',
+            ' P  P  ',
+            ' * *   *',
+            '  *   *P',
+            '  * S * ',
+            '        '
+        ], 'sea'),
+
+        map('walker-loft', 'Giant House', 'WALKER', '🛋️', 'Eight rooms and a game room. Who left the lamp on?', [
+            '########',
+            '#LA#BLA#',
+            '#wL#wAL#',
+            '#B##w###',
+            '#LwAwLw#',
+            '#Bw#wAB#',
+            '#LB#LwA#',
+            '########'
+        ], [
+            '        ',
+            ' *  * * ',
+            ' P   *  ',
+            '        ',
+            '   *    ',
+            ' * PS * ',
+            ' G*    *',
+            '        '
+        ], 'hills'),
 
         // ── At the wheel ────────────────────────────────────────────────
-        map('drift-neon-speedway', 'Neon Speedway', 'DRIFT', '🏎️', 'A walled oval with a garage in the middle and cones on the corners.', [
-            '########',
-            '#nrGrrn#',
-            '#rrrrrr#',
-            '#GrH-rr#',
-            '#rr--rG#',
-            '#rrrrrr#',
-            '#nSrGrn#',
-            '########'
-        ]),
+        map('drift-neon-speedway', 'Neon Speedway', 'DRIFT', '🏎️', 'A wide oval around the garages. Learn to slide here.', [
+            'TTsTTsTT',
+            'TrrrrrrT',
+            'srgkkgrs',
+            'Trkp,krT',
+            'TrkFpkrT',
+            'srgkkgrs',
+            'TrrrrrrT',
+            'TTsTTsTT'
+        ], [
+            '        ',
+            ' G  G G ',
+            '        ',
+            '      G ',
+            ' G      ',
+            '        ',
+            ' G S  G ',
+            '        '
+        ], 'city'),
 
         map('drift-city-sprint', 'City Sprint', 'DRIFT', '🏙️', 'A street circuit between towers, with tight corners.', [
-            'BtBkBtBB',
-            'BrrGrrrB',
-            'lr,fu,rt',
-            'BrGrr,GB',
-            'tu,ur,rl',
-            'B,t,G,rB',
-            'uuM,rSru',
-            'tuultuut'
-        ]),
+            'TTTsTTTT',
+            'TrrrrTsT',
+            'srTsrrrT',
+            'TrrTpFrs',
+            'TTrsmprT',
+            'srrTrrrT',
+            'TrrrrTTs',
+            'TTsTTTTT'
+        ], [
+            '        ',
+            ' G  G   ',
+            '      G ',
+            '        ',
+            '      G ',
+            ' G  G   ',
+            '   S    ',
+            '        '
+        ], 'city'),
 
-        map('drift-desert-rally', 'Desert Rally', 'DRIFT', '🌵', 'Loose sand, tall rocks and one long loop.', [
-            'OOcOOcOO',
-            'O:rGrr:O',
-            'crr::rrO',
-            'Or:Ty:Gc',
-            'OG:oT:rO',
-            'crr::rrO',
-            'O:rSrG:c',
-            'OOOcOOOO'
-        ])
+        map('drift-desert-rally', 'Desert Rally', 'DRIFT', '🌵', 'One long loop between dunes and an oasis.', [
+            'dddddddd',
+            'drrrrrrd',
+            'dr:dd:rd',
+            'drrr:brd',
+            'dddr:~rd',
+            'drrr:brd',
+            'drdddcrd',
+            'drrrrrrd'
+        ], [
+            '        ',
+            ' G  G G ',
+            '        ',
+            ' G    G ',
+            '   G    ',
+            ' G      ',
+            '        ',
+            '   S  G '
+        ], 'desert')
     ];
 
-    /** Final cells of a preset: one thing per square, each with its ground. */
+    /** The cells of a preset: one per plot, each with what stands inside (`sub`). */
     function toCells(preset) {
         const grid = {};
         (preset.cells || []).forEach((c) => {
-            const cell = { w: 1, h: 1, rot: 0, ...c };
-            const key = `${c.x}_${c.y}`, old = grid[key];
+            const cell = { w: 1, h: 1, rot: 0, ...c }, key = `${c.x}_${c.y}`, old = grid[key];
             if (old && GROUNDS.has(old.type) && !GROUNDS.has(cell.type)) cell.ground = cell.ground || old.type;
             else if (old && GROUNDS.has(cell.type) && !GROUNDS.has(old.type)) { old.ground = old.ground || cell.type; return; }
+            if (cell.sub) cell.sub = cell.sub.map((s) => ({ ...s }));
             grid[key] = cell;
         });
         return Object.values(grid);
@@ -196,7 +298,7 @@
 
     window.MapPresets = {
         GROUNDS,
-        toCells,
+        toCells, plot, facing,
         getAll() { return ALL.slice(); },
         getByMode(mode) { return ALL.filter((p) => p.mode === mode); },
         getById(id) { return ALL.find((p) => p.id === id) || null; }

@@ -88,12 +88,8 @@ class MapSelector {
         if (!preset || !Array.isArray(preset.cells)) return [];
         if (typeof GridTilePropFactory === 'undefined') return [];
         const assets = this._assetsMap();
-        const opts = { OFFSET_X: -1280, OFFSET_Z: -1280, CELL_SIZE: 160, mode: preset.mode };
-
-        const cells = MapPresets.toCells(preset).map((c, i) => ({
-            ...c, id: `ms_${preset.id}_${i}`, collisionType: GridAuthoringCatalog.defaultCollisionType(c.type)
-        }));
-        return GridTilePropFactory.buildAll(cells, assets, opts);
+        const cells = MapPresets.toCells(preset).map((c, i) => ({ ...c, id: `ms_${i}`, collisionType: GridAuthoringCatalog.defaultCollisionType(c.type) }));
+        return GridTilePropFactory.buildAll(cells, assets, { mode: preset.mode, around: preset.around });
     }
 
     applyPreset(preset) {
@@ -116,11 +112,12 @@ class MapSelector {
         const g = window.game;
         if (!g || !g.environment) return;
         if (g.levels && g.levels()) return;
-        const hasContent = (g.environment.obstacles && g.environment.obstacles.length > 0);
-        if (hasContent) return;
-        if (typeof MapPresets === 'undefined') return;
-        const presets = MapPresets.getByMode(this._mode());
-        if (presets.length > 0) this.applyPreset(presets[0]);
+        // Maps saved before the world had real sizes are built again from their drawing.
+        const props = g.environment.obstacles || [], ready = props.length > 0 && (props.some((o) => o.assetId === '__ground__') || !props.some((o) => o.assetId === '__floor__'));
+        if (ready || typeof MapPresets === 'undefined') return;
+        const mode = this._mode(), old = props.length && mode === 'WALKER' && !MapService.activeMapId(mode) ? MyMaps.importOld() : null;
+        const map = MyMaps.find(old || MapService.activeMapId(mode)) || MapPresets.getByMode(mode)[0];
+        if (map) this.applyPreset(map);
     }
 
     render() {
@@ -138,7 +135,7 @@ class MapSelector {
             }, () => g.loadLevel(i)));
             return;
         }
-        presets.forEach((preset) => this._row({
+        presets.concat(MyMaps.list(mode).map(MyMaps.asPreset)).forEach((preset) => this._row({
             icon: `<span class="ms-emoji">${preset.emoji || '🗺️'}</span>`, name: preset.name, note: preset.description,
             active: preset.id === activeId, record: `${mode}/${preset.id}`, stars: true
         }, () => this.applyPreset(preset)));

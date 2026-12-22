@@ -69,6 +69,8 @@ function setup() {
             );
         }
 
+        AGSeam.arrive(game.walker.camera);
+
         // Resizing logic
         updateCanvasSize();
         AGStage.phoneSheets([['#studio-sidebar-left', 'Your models'], ['#studio-inspector', 'Properties']]);
@@ -87,7 +89,8 @@ function draw() {
         cam.update(createVector(0, 0, 0), game.sharedInput.getMouseDelta());
 
         AGStage.lens();
-        AGStage.begin();
+        const shown = modeller._topLevelAncestorOf(modeller.selection);
+        AGStage.begin({ space: 340, size: shown ? MapZones.sizeOf(shown.id) : 1 });
         modeller.update();
         modeller.draw();
         AGStage.end();
