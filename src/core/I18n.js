@@ -13,6 +13,9 @@ const AGI18n = (function () {
     'use strict';
 
     const TEXTS = {
+        // CABALLO MODE
+        'Caballo mode': 'Modo caballo', 'Work out': 'Hacer ejercicio', 'Make money': 'Hacer dinero', 'WIN THE GAME': 'GANAR EL JUEGO', 'Music on': 'Música prendida', 'Music off': 'Música apagada', 'Music': 'Música',
+        'Run, jump and slide until you burn 100 kcal.': 'Corre, salta y deslízate hasta quemar 100 kcal.', 'Grab coins, smash things and knock out enemies until you make $1000.': 'Junta monedas, rompe cosas y tumba enemigos hasta hacer $1000.', 'Three laps against three horses. First place wins the game.': 'Tres vueltas contra tres caballos. El primer lugar gana el juego.',
         // The road to the crown, and the animation desk
         'Win the game': 'Gana el juego',
         'Win the crown': 'Gana la corona',
@@ -20,7 +23,7 @@ const AGI18n = (function () {
         'Now get every star': 'Ahora consigue todas las estrellas',
         'Next stop': 'Siguiente parada',
         'The road to the crown': 'El camino a la corona',
-        '👑 Wear it': '👑 Ponértela',
+        '🔄 Play again': '🔄 Jugar otra vez', '👑 Wear it': '👑 Ponértela',
         '★ Get every star': '★ Conseguir todas',
         'Cross the city': 'Cruza la ciudad',
         'Choose who you are': 'Elige quién eres',
@@ -391,7 +394,7 @@ const AGI18n = (function () {
         'Tires': 'Llantas', 'Table': 'Mesa', 'Sofa': 'Sofá', 'Bed': 'Cama',
         'Shelf': 'Estante', 'Desk': 'Escritorio', 'Plant': 'Planta', 'Floor Lamp': 'Lámpara de pie',
         'TV': 'TV', 'Tank': 'Tanque', 'Container': 'Contenedor', 'Pallet': 'Tarima',
-        'Pipes': 'Tuberías', 'Ladder': 'Escalera de mano', 'Campfire': 'Fogata', 'Arcade': 'Maquinita',
+        'Pipes': 'Tuberías', 'Ladder': 'Escalera de mano', 'Campfire': 'Fogata', 'Arcade': 'Maquinita', 'Boombox': 'Grabadora', 'Speaker': 'Bocina', 'Horseshoe': 'Herradura',
         'Film Light': 'Luz de cine', 'Film Camera': 'Cámara de cine', 'Harbor': 'Puerto',
         'Desert Rally': 'Rally del desierto',
         'A street circuit between towers, with tight corners.': 'Un circuito urbano entre torres, con curvas cerradas.',

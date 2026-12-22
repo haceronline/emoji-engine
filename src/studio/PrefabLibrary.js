@@ -135,6 +135,9 @@ const PrefabLibrary = (() => {
         Torch: () => [C(BARK, 5, 6, 96, 0, 0, 0, 9), L(INK, [[0, 0], [8, 0], [13, 16], [0, 16]], 0, 92, 0, 12), L(ORANGE, [[0, 0], [10, 4], [12, 14], [5, 32], [0, 44]], 0, 104, 0, 9, true), L(GLOW, [[0, 0], [6, 3], [7, 9], [3, 20], [0, 27]], 1, 105, 5, 8, true)],
         Crystal: () => each([[0, 0, 15, 92, 0, 0], [22, 6, 10, 58, 0, -18], [-20, 8, 11, 66, 0, 16], [4, -18, 9, 48, 14, 0], [6, 20, 8, 38, -18, -6]], ([x, z, r, h, a, b]) => L('#8f7be0', [[0, 0], [r * 0.7, 0], [r, h * 0.7], [0, h]], x, 0, z, 6, false, [a, 0, b])).concat([R(SLATE, 38, 9, 34, 0, 3, 0, 3)]),
         Arcade: () => [B(NAVY, 64, 168, 60, 0, 0, -6, 5), B(PINK, 66, 28, 66, 0, 142, -3, 4), B(INK, 54, 46, 8, 0, 92, 24, 3, [-12, 0, 0]), B(TEAL, 46, 38, 9, 0, 96, 25, 2, [-12, 0, 0]), B(PINK, 62, 8, 32, 0, 76, 32, 3, [12, 0, 0]), C(INK, 2, 2, 12, -14, 84, 34, 8), S(RED, 5, 5, 5, -14, 98, 34), ...each([[8, YELLOW], [20, WHITE]], ([x, c]) => C(c, 4, 4, 3, x, 83, 36, 10))],
+        Boombox: () => [B(INK, 150, 78, 44, 0, 0, 0, 9), B(STEEL, 138, 20, 5, 0, 52, 21, 2), ...each([-48, 48], (x) => [C(STEEL, 27, 27, 5, x, 26, 20, 24, [90, 0, 0]), C('#17181d', 22, 18, 5, x, 26, 23, 24, [90, 0, 0]), S(YELLOW, 8, 8, 5, x, 28, 26)]).flat(), B(RED, 34, 24, 5, 0, 18, 21, 2), ...each([-24, -8, 8, 24], (x) => B(YELLOW, 9, 5, 9, x, 78, 8, 1)), ...each([-58, 58], (x) => B(STEEL, 7, 24, 9, x, 76, -6, 2)), B(STEEL, 123, 8, 10, 0, 98, -6, 3)],
+        Speaker: () => [B('#22232a', 104, 200, 76, 0, 0, 0, 7), ...each([[52, 38], [136, 30]], ([y, r]) => [C(STEEL, r + 4, r + 4, 5, 0, y - 2, 38, 28, [90, 0, 0]), C('#0f1014', r, r * 0.7, 6, 0, y - 3, 41, 28, [90, 0, 0]), S(YELLOW, r * 0.34, r * 0.34, 7, 0, y, 42)]).flat(), ...each([-26, 0, 26], (x) => S(RED, 7, 7, 5, x, 182, 38))],
+        Horseshoe: () => [...each([-58, -35, -12, 12, 35, 58].map((a) => a * 2.4), (a) => B(YELLOW, 26, 44, 16, Math.sin(a * DEG) * 52, 66 - Math.cos(a * DEG) * 52 - 22, 0, 5, [0, 0, a - 90])), ...each([-108, -40, 40, 108], (a) => S(INK, 5, 5, 4, Math.sin(a * DEG) * 52, 66 - Math.cos(a * DEG) * 52, 9))],
         FilmLight: () => [...each([0, 120, 240], (a) => C(INK, 2.5, 2.5, 96, Math.cos(a * DEG) * 16, -4, -Math.sin(a * DEG) * 16, 7, [0, a, 20])), C(STEEL, 3, 3, 100, 0, 80, 0, 8), B(INK, 56, 44, 26, 0, 168, 0, 4, [14, 0, 0]), B(GLOW, 48, 36, 6, 0, 169, 13, 2, [14, 0, 0]), ...each([-1, 1], (s) => B(INK, 3, 40, 26, s * 36, 164, 24, 1, [14, s * 28, 0]))],
         FilmCamera: () => [...each([90, 210, 330], (a) => C(INK, 2.5, 2.5, 116, Math.cos(a * DEG) * 20, -4, -Math.sin(a * DEG) * 20, 7, [0, a, 20])), B(INK, 30, 34, 58, 0, 110, -4, 4), C(INK, 12, 14, 26, 0, 114, 36, 16, [-90, 0, 0]), C(GLASS, 11, 11, 3, 0, 125.5, 49, 16, [90, 0, 0]), ...each([-18, 14], (z) => C('#3f424b', 17, 17, 9, 0, 152, z, 18, [0, 0, 90])), B(STEEL, 14, 12, 18, 16, 128, -26, 3)],
 
@@ -173,7 +176,7 @@ const PrefabLibrary = (() => {
     ];
 
     // Bump when recipes change: untouched models are refreshed, edited ones stay.
-    const VERSION = 5;
+    const VERSION = 6;
     // Only what is seen counts: storing a model adds fields of the editor to it.
     const xyz = (v) => v && { x: v.x, y: v.y, z: v.z };
     const plain = (c) => {
@@ -198,7 +201,7 @@ const PrefabLibrary = (() => {
     cat('transit', 'Car:🚕 Bike:🚲 TrafficLight:🚦 BusStop:🚏 GasPump:⛽ Cone:🔶 Barrier:🚧 Tires:🛞 Flag:🏁');
     cat('home', 'Table:🍽️ Chair:💺 Sofa:🛋️ Bed:🛏️ Shelf:📚 Desk:🖥️ Plant:🪴 FloorLamp:🔆 TV:📺');
     cat('props', 'Crate:📦 Barrel:🛢️ Tank:🟢 Container:🟥 Pallet:🟫 Pipes:🔧 Ladder:🧗 Lantern:🏮');
-    cat('fun', 'Tent:⛺ Campfire:🔥 Balloon:🎈 Torch:🕯️ Crystal:🔮 Arcade:🕹️ FilmLight:🔦 FilmCamera:🎥');
+    cat('fun', 'Tent:⛺ Campfire:🔥 Balloon:🎈 Torch:🕯️ Crystal:🔮 Arcade:🕹️ Boombox:📻 Speaker:🔊 Horseshoe:🧲 FilmLight:🔦 FilmCamera:🎥');
     cat('faces', 'Grin:😀 Neutral:😐 Sad:😢 Cool:😎 Love:😍 Surprised:😮 Robot:🤖 Ghost:👻 Alien:👽 Skull:💀');
 
     // ─────────────────────────────────────────────────────────────────

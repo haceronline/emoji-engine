@@ -18,7 +18,7 @@ const MapZones = (() => {
         Tree: 2.1, Pine: 2.7, Birch: 2.2, Palm: 2.3, Bush: 1.2, Flower: 0.8, Mushroom: 0.5, Cactus: 1.6, Rock: 1.1, Boulder: 2.1, Log: 1.3,
         StreetLamp: 1.9, Bench: 1.15, Fountain: 1.75, Hydrant: 1.15, TrashCan: 1.05, Sign: 1.5, Vending: 1.05, Mailbox: 1.1, Kiosk: 1.6,
         Car: 1.6, Bike: 1.05, TrafficLight: 1.7, BusStop: 1.5, GasPump: 1.2, Barrier: 1.1, Flag: 2, Tires: 0.95,
-        Tank: 2.6, Container: 1.8, Crate: 1.15, Barrel: 1.05, Pallet: 1.1, Pipes: 1.25, Ladder: 1.3, Tent: 1.4, Torch: 1.1, Crystal: 1.4, Arcade: 1.05, TV: 1.05, Shelf: 1.05
+        Tank: 2.6, Container: 1.8, Crate: 1.15, Barrel: 1.05, Pallet: 1.1, Pipes: 1.25, Ladder: 1.3, Tent: 1.4, Torch: 1.1, Crystal: 1.4, Arcade: 1.05, Speaker: 1.15, Boombox: 0.9, Horseshoe: 1.1, TV: 1.05, Shelf: 1.05
     };
     // Things you bump into at the trunk or the post, not at the leaves or the lamp.
     const SLIM = { Tree: 34, Pine: 38, Birch: 24, Palm: 28, StreetLamp: 20, Sign: 14, TrafficLight: 20, FloorLamp: 16, Flag: 14, Torch: 14, Balloon: 8 };

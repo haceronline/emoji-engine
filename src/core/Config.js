@@ -160,14 +160,14 @@ const CONFIG = {
             characterType: this.characterType
         };
         if (typeof AGStorage !== 'undefined') {
-            AGStorage.setSession('session_config', data, { legacyKeys: ['ANTIGRAVITY_SESSION_CONFIG'] });
+            AGStorage.setSession(AGEdition.key('session_config'), data, { legacyKeys: AGEdition.on ? [] : ['ANTIGRAVITY_SESSION_CONFIG'] });
         } else if (typeof sessionStorage !== 'undefined') {
             sessionStorage.setItem('ANTIGRAVITY_SESSION_CONFIG', JSON.stringify(data));
         }
         // Who you are and your preferences outlive the tab.
         if (typeof AGStorage !== 'undefined') {
             const { sky, ground, ...colors } = this.colors;
-            AGStorage.setLocal('profile', {
+            AGStorage.setLocal(AGEdition.key('profile'), {
                 colors, meta: this.meta, face: this.face, accessories: this.accessories,
                 settings: this.settings, characterType: this.characterType
             });
@@ -180,7 +180,7 @@ const CONFIG = {
 
     load: function () {
         const data = (typeof AGStorage !== 'undefined')
-            ? (AGStorage.getSession('session_config', ['ANTIGRAVITY_SESSION_CONFIG']) || AGStorage.getLocal('profile'))
+            ? (AGStorage.getSession(AGEdition.key('session_config'), AGEdition.on ? [] : ['ANTIGRAVITY_SESSION_CONFIG']) || AGStorage.getLocal(AGEdition.key('profile')))
             : ((typeof sessionStorage !== 'undefined')
                 ? (() => {
                     const raw = sessionStorage.getItem('ANTIGRAVITY_SESSION_CONFIG');
@@ -259,6 +259,8 @@ function updateAnatomyFromMeta() {
     CONFIG.anatomy.neckRadius = _map(b, 0, 1, 10, 22);
     CONFIG.anatomy.maxLegExtension = CONFIG.anatomy.thighLength + CONFIG.anatomy.shinLength - 10;
 }
+
+if (AGEdition.on) AGEdition.dress(CONFIG);
 
 // The factory look, for "Reset" in ME
 CONFIG.factory = JSON.parse(JSON.stringify({

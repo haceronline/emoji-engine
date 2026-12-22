@@ -121,7 +121,7 @@ class Feed {
     /** Into what is on screen. `back`: into the game of before instead. */
     play(back = false) {
         const c = this.cards[this.at];
-        try { sessionStorage.setItem('ag_feed', '1'); } catch (e) { /* asks again next time */ }
+        try { sessionStorage.setItem(AGEdition.key('ag_feed'), '1'); } catch (e) { /* asks again next time */ }
         if (c.href && !back) { CONFIG.gameMode = this._was; AGSeam.go(c.href); return; }
         if (c.id === 'QUEST' && !back) { document.body.classList.remove('ag-feed'); CONFIG.gameMode = this._was; if (AGQuest.next()) AGQuest.go(); else { this.play(true); AGRoad.show(); } return; }
         const mode = c.href || back ? this._was : c.id;
@@ -139,7 +139,7 @@ window.addEventListener('load', () => {
         const feed = window.__feed = new Feed(), logo = document.getElementById('nav-logo');
         if (logo) logo.addEventListener('click', (e) => { e.preventDefault(); feed.show(); });
         let seen = false;
-        try { seen = !!sessionStorage.getItem('ag_feed'); } catch (e) { /* first time, then */ }
+        try { seen = !!sessionStorage.getItem(AGEdition.key('ag_feed')); } catch (e) { /* first time, then */ }
         const home = location.hash === '#feed';
         if (home) history.replaceState(null, '', location.pathname);
         if (home || (!seen && !AGSeam.last() && !window.__agPlaytestSnapshotActive)) feed.show();

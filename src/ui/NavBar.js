@@ -68,7 +68,7 @@ class NavBar {
         // ── Izquierda: logo ──────────────────────────────────────────────
         const logo = document.createElement('a');
         logo.id = 'nav-logo';
-        logo.href = './#feed';
+        logo.href = `${AGEdition.home}#feed`;
         logo.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.5 29.5 9v14L16 30.5 2.5 23V9z" fill="#ffc93c"/><path d="M16 1.5 29.5 9 16 16.5 2.5 9z" fill="#ffe28a"/><path d="M29.5 9v14L16 30.5v-14z" fill="#f0a92b"/><path d="M6.2 15.2v3.2M11.6 18.2v3.2" stroke="#3b2a12" stroke-width="2.2" stroke-linecap="round"/><path d="M5.8 21.3q3 5 6.4 3.6" stroke="#3b2a12" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Emoji Engine</span>`;
         logo.setAttribute('aria-label', 'Emoji Engine');
         bar.appendChild(logo);
@@ -77,9 +77,10 @@ class NavBar {
         const links = document.createElement('div');
         links.id = 'nav-links';
         const pages = [
-            ['PLAY', './', 'play'], ['MAP', 'map/', 'map'], ['MODEL', 'model/', 'model'], ['MOVE', 'move/', 'move'], ['ME', 'me/', 'me']
+            ['PLAY', AGEdition.home, 'play'], ['MAP', 'map/', 'map'], ['MODEL', 'model/', 'model'], ['MOVE', 'move/', 'move'], ['ME', 'me/', 'me']
         ];
         pages.forEach(([label, href, id]) => {
+            if (AGEdition.pages && !AGEdition.pages.includes(id)) return;
             const a = document.createElement('a');
             a.textContent = label;
             a.href = href;
@@ -112,7 +113,7 @@ class NavBar {
         actions.id = 'nav-actions';
 
         // What this is, roadmap and license
-        if (typeof InfoPanel !== 'undefined') {
+        if (typeof InfoPanel !== 'undefined' && !AGEdition.on) {
             const info = this._iconBtn('💡', 'About this project');
             info.classList.add('nav-glyph');
             info.onclick = () => {

@@ -30,7 +30,9 @@ class GridEditor {
 
         // Configuration
         this.currentRotation = 0; // 0, 1, 2, 3 (x90 deg)
-        this.brushSize = 1;
+        this.zoom = 1;                           // 1 the whole board, 2 a quarter of it, 4 four squares
+        this.look = { x: 0, y: 0 };              // first square in view
+        this._near = { x: 4, y: 4 };             // the last one touched: zooming goes there
         this.brushMode = 'PAINT'; // PAINT | RECT | LINE
         this.isPointerDown = false;
         this.isEraseStroke = false;
@@ -128,10 +130,7 @@ class GridEditor {
             this.brushMode = id;
             this._updateBrushModeButtons();
         });
-        this._brushButtons = seg('brushSize', [[1, '1'], [2, '2'], [4, '4']], (size) => {
-            this.brushSize = size;
-            this._updateBrushButtons();
-        });
+        this._brushButtons = seg('zoom', [[1, '🔍 1×'], [2, '2×'], [4, '4×']], (zoom) => this.setZoom(zoom));
         bar.append(this._brushModeButtons, this._brushButtons);
         this.container.appendChild(bar);
         this._updateBrushButtons();
@@ -140,9 +139,27 @@ class GridEditor {
         // Row 0 is −Z (far side of the 3D view), column 0 is −X (left).
         this.gridEl = document.createElement('div');
         this.gridEl.id = 'map-board';
-        this.container.appendChild(this.gridEl);
+        this.frame = document.createElement('div');
+        this.frame.id = 'map-frame';
+        this.frame.appendChild(this.gridEl);
+        [['←', -1, 0, 'Left'], ['→', 1, 0, 'Right'], ['↑', 0, -1, 'Up'], ['↓', 0, 1, 'Down']].forEach(([icon, x, y, name]) => {
+            const b = document.createElement('button');
+            b.className = `map-pan ${name.toLowerCase()}`; b.textContent = icon; b.setAttribute('aria-label', name);
+            b.onclick = () => this.pan(x, y);
+            this.frame.appendChild(b);
+        });
+        let turned = 0;
+        this.frame.addEventListener('wheel', (e) => {
+            if (this.zoom === 1) return;
+            e.preventDefault();
+            if (e.timeStamp - turned < 140 || Math.hypot(e.deltaX, e.deltaY) < 4) return;
+            turned = e.timeStamp;
+            if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) this.pan(Math.sign(e.deltaX), 0); else this.pan(0, Math.sign(e.deltaY));
+        }, { passive: false });
+        this.container.appendChild(this.frame);
         this.gridEl.onmouseleave = () => { this.hover = null; };
 
+        this.pan(0, 0);
         this.renderGrid();
     }
 
@@ -412,19 +429,37 @@ class GridEditor {
 
     // --- Logic ---
 
+    /** See the whole board (1), a quarter (2) or four squares (4), around the last one touched. */
+    setZoom(zoom) {
+        this.zoom = zoom;
+        const n = this.gridSize / zoom;
+        this.look = { x: Math.round(this._near.x + 0.5 - n / 2), y: Math.round(this._near.y + 0.5 - n / 2) };
+        this.pan(0, 0);
+        this._updateBrushButtons();
+        this.renderGrid();
+    }
+
+    /** Move what is in view by some squares. */
+    pan(x, y) {
+        const n = this.gridSize / this.zoom, last = this.gridSize - n, to = (v) => Math.max(0, Math.min(last, v));
+        this.look = { x: to(this.look.x + x), y: to(this.look.y + y) };
+        if (x || y) this._near = { x: this.look.x + n / 2 - 0.5, y: this.look.y + n / 2 - 0.5 };
+        this.gridEl.style.width = `${this.zoom * 100}%`;
+        this.gridEl.style.transform = `translate(${-this.look.x / this.gridSize * 100}%, ${-this.look.y / this.gridSize * 100}%)`;
+        const at = { left: this.look.x > 0, right: this.look.x < last, up: this.look.y > 0, down: this.look.y < last };
+        this.frame.querySelectorAll('.map-pan').forEach((b) => { b.hidden = !at[b.classList[1]]; });
+    }
+
     handleCellClick(x, y, forcedTool = null) {
-        const tool = forcedTool || this.selectedTool, n = this.brushSize;
+        const tool = forcedTool || this.selectedTool;
+        this._near = { x, y };
         if (tool === 'select') {
             const obj = this.grid[y][x];
             this.selectedObjectId = obj ? obj.id : null;
             this.renderGrid();
             return false;
         }
-        const single = ['spawn', 'objective', 'collectible', 'npc', 'interior_door'].includes(tool);
-        let changed = false;
-        for (let j = y; j < Math.min(this.gridSize, y + (single ? 1 : n)); j++) for (let i = x; i < Math.min(this.gridSize, x + (single ? 1 : n)); i++) {
-            changed = (this.inside ? this._paintTile(i, j, tool) : this._paintPlot(i, j, tool)) || changed;
-        }
+        const changed = this.inside ? this._paintTile(x, y, tool) : this._paintPlot(x, y, tool);
         if (changed) this.renderGrid();
         return changed;
     }
@@ -656,7 +691,7 @@ class GridEditor {
             if (!plain && o.type !== 'wall') {
                 const icon = document.createElement('span');
                 icon.textContent = GridAuthoringCatalog.getEmoji(o.type, this.assets);
-                icon.style.fontSize = `${Math.min(110, 6 + 20 * Math.min(o.w || 1, o.h || 1))}px`;
+                icon.style.fontSize = `${Math.min(110 * this.zoom, (6 + 20 * Math.min(o.w || 1, o.h || 1)) * this.zoom)}px`;
                 el.appendChild(icon);
             }
             this.gridEl.appendChild(el);
@@ -665,7 +700,7 @@ class GridEditor {
 
     // A plot seen from above, tile by tile.
     _thumb(cell) {
-        const c = document.createElement('canvas'), u = 16;
+        const c = document.createElement('canvas'), u = this.zoom > 1 ? 40 : 16;
         c.width = c.height = u * 8;
         const g = c.getContext('2d'), { GROUNDS } = GridAuthoringCatalog;
         const marks = [];
@@ -680,9 +715,9 @@ class GridEditor {
             g.fillText(GridAuthoringCatalog.getEmoji(s.type, this.assets), x + w / 2, y + h / 2 + 1);
         });
         marks.forEach((s) => {
-            const x = Math.max(24, Math.min(104, (s.x + 0.5) * u)), y = Math.max(24, Math.min(104, (s.y + 0.5) * u));
-            g.fillStyle = '#0d0f14d0'; g.beginPath(); g.arc(x, y, 24, 0, 7); g.fill();
-            g.font = '30px sans-serif'; g.fillText(GridAuthoringCatalog.getEmoji(s.type, this.assets), x, y + 2);
+            const r = u * 1.5, x = Math.max(r, Math.min(u * 8 - r, (s.x + 0.5) * u)), y = Math.max(r, Math.min(u * 8 - r, (s.y + 0.5) * u));
+            g.fillStyle = '#0d0f14d0'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+            g.font = `${u * 1.9}px sans-serif`; g.fillText(GridAuthoringCatalog.getEmoji(s.type, this.assets), x, y + 2);
         });
         return c;
     }
@@ -837,7 +872,7 @@ class GridEditor {
 
     _updateBrushButtons() {
         if (!this._brushButtons) return;
-        this._brushButtons.querySelectorAll('button').forEach((b) => b.classList.toggle('active', Number(b.dataset.brushSize) === this.brushSize));
+        this._brushButtons.querySelectorAll('button').forEach((b) => b.classList.toggle('active', Number(b.dataset.zoom) === this.zoom));
     }
 
     _updateBrushModeButtons() {

@@ -7,7 +7,7 @@
 (function () {
     'use strict';
 
-    const KEY = 'ag_progress';
+    const KEY = AGEdition.key('ag_progress');
 
     function _read() {
         try {

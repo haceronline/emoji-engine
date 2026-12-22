@@ -183,8 +183,8 @@ class CharacterRenderer {
 
     get skin() {
         let skin = this.config.meta.skin;
-        // MOVE poses a person, whoever you are in the games.
-        if (skin === 'quadruped') { if (typeof Quadruped !== 'undefined' && document.documentElement.dataset.page !== 'move') return skin; skin = this.config.meta.biped; }
+        // MOVE poses a person, whoever you are in the games (in CABALLO MODE, the horse).
+        if (skin === 'quadruped') { if (typeof Quadruped !== 'undefined' && (AGEdition.on || document.documentElement.dataset.page !== 'move')) return skin; skin = this.config.meta.biped; }
         return skin === 'mannequin' && typeof Mannequin !== 'undefined' && typeof AGShapes !== 'undefined' ? 'mannequin' : 'classic';
     }
 
@@ -215,11 +215,19 @@ class CharacterRenderer {
     _displayAnimal(pose, extra) {
         const { kind, coat } = Quadruped.mine(this.config), act = extra.act || (extra.crouch > 0.5 ? 'lie' : Mannequin.TWINS[pose.state]) || 'dance';
         const step = extra.step !== undefined ? extra.step : (pose.time || 0) / TWO_PI, t = millis() / 1000;
+        // A move of your own: the horse does it its way.
+        const own = AGEdition.on && !extra.act && (!Mannequin.TWINS[pose.state] || pose.spine || (pose.arms && pose.arms.left)) ? Quadruped.fromJoints(this._joints(pose, extra)) : null;
         push();
-        if (act === 'jump' && !extra.onFeet) translate(0, -60 * Math.max(0, sin(t * 3.4)), 0);
+        if (!own && act === 'jump' && !extra.onFeet) translate(0, -60 * Math.max(0, sin(t * 3.4)), 0);
         scale(OrbitCamera.characterRenderHeight(this.config) / 160);
-        Quadruped.draw(kind, act, t, step, { coat, face: this.config.face, hat: this.config.accessories, build: this.config.meta.build, memo: this._memo || (this._memo = {}) });
+        Quadruped.draw(kind, act, t, step, { coat, face: this.config.face, hat: this.config.accessories, build: this.config.meta.build, chain: AGEdition.on, pose: own, memo: this._memo || (this._memo = {}) });
         pop();
+    }
+
+    // The joints of a person for a pose of the animator.
+    _joints(pose, extra = {}) {
+        const a = this.config.anatomy;
+        return Mannequin.fromPose({ ...pose, lift: extra.onFeet ? 0 : this._lift(pose) * 78 / (a.thighLength + a.shinLength) }, (side) => this.stateArm(side, pose.time || 0, pose.state));
     }
 
     _displayMannequin(pose, extra) {
@@ -235,9 +243,7 @@ class CharacterRenderer {
             }
             if (extra.onFeet && act !== 'slide' && act !== 'lie') M.ground(j, 0);
         } else {
-            const a = this.config.anatomy;
-            j = M.fromPose({ ...pose, lift: extra.onFeet ? 0 : this._lift(pose) * 78 / (a.thighLength + a.shinLength) },
-                (side) => this.stateArm(side, pose.time || 0, pose.state));
+            j = this._joints(pose, extra);
         }
         // Changing move: melt into it for a moment instead of jumping there.
         const name = act || pose.state;

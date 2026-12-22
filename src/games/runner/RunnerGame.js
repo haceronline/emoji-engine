@@ -3,6 +3,9 @@
 //   n  low fence, jump it      u  beam, slide under it      X  wall, change lane
 // 40 units are one metre.
 //
+// Hitting something costs a heart, never the rhythm: you bounce off it, and your body
+// gets past it on its own (_solve) before you take over again.
+//
 // Whoever waits on the road lends you their body for a while, with their power.
 
 const RUNNER_ROWS = [                     // [metres from which it appears, lanes]
@@ -73,7 +76,7 @@ class RunnerGame extends Game {
         this.lane = 1;
         this.far = 0; this.vy = 0; this.y = 0; this.x = 0;
         this.pace = 0; this.hearts = 3; this.safe = 0; this.slide = 0;
-        this.combo = 0; this.best = 0; this.got = 0;
+        this.combo = 0; this.best = 0; this.got = 0; this.fix = null;
         this.rows = []; this.gems = []; this.gifts = []; this.form = null; this.formFor = 0; this.been = new Set(); this._bag = []; this._gift = 34; this._zone = 0;
         this._next = 1100; this._last = null; this._told = 0;
         this._stick = 0; this._swipe = null;
@@ -123,25 +126,26 @@ class RunnerGame extends Game {
     // ── Frame ───────────────────────────────────────────────────────────────
     update(dt) {
         super.update(dt);
-        const input = this.input, sx = input.getAxisInput().x, sy = input.getAxisInput().y, swipe = this._swipe;
+        const input = this.input, sx = input.getAxisInput().x, sy = input.getAxisInput().y, swipe = this.fix ? null : this._swipe;
         this._swipe = null;
         const keys = input.keys;
         const stick = Math.abs(sx) > 0.5 && !keys.KeyA && !keys.KeyD && !keys.ArrowLeft && !keys.ArrowRight ? Math.sign(sx) : 0;
         let turn = (input.tap('KeyD', 'ArrowRight') || swipe === 'right' ? 1 : 0) - (input.tap('KeyA', 'ArrowLeft') || swipe === 'left' ? 1 : 0);
         if (stick && stick !== this._stick) turn = stick;
         this._stick = stick;
-        if (turn) {
+        if (turn && !this.fix) {
             const lane = constrain(this.lane + turn, 0, 2);
             if (lane !== this.lane) { this.lane = lane; this.sound('dash'); }
         }
-        const down = input.tap('KeyS', 'ArrowDown', 'KeyC') || swipe === 'down' || (sy < -0.7 && !this._low);
+        const down = !this.fix && (input.tap('KeyS', 'ArrowDown', 'KeyC') || swipe === 'down' || (sy < -0.7 && !this._low));
         this._low = sy < -0.7;
-        this._wantJump = input.tap('Space', 'KeyW', 'ArrowUp') || swipe === 'up' ? 0.14 : (this._wantJump || 0) - dt;
+        this._wantJump = !this.fix && (input.tap('Space', 'KeyW', 'ArrowUp') || swipe === 'up') ? 0.14 : (this._wantJump || 0) - dt;
 
         // Speed builds up; a hit costs some of it.
         const form = this.form || {};
         const top = (420 + Math.min(1, this.metres / 1500) * 480) * (form.speed || 1);
         this.pace += (top - this.pace) * (1 - Math.exp(-1.6 * dt));
+        if (this.fix) this._solve(dt);
         this.far += this.pace * dt;
 
         const ground = this.y >= 0;
@@ -206,23 +210,46 @@ class RunnerGame extends Game {
         }
     }
 
+    /** After a hit: thrown back, then a free lane (or a jump, or a slide) without you doing anything. */
+    _crash(row) {
+        const cost = (i) => row.lanes[i] === 'X' ? 99 : Math.abs(i - this.lane) + (row.lanes[i] === '.' ? 0 : 0.5), lane = [0, 1, 2].sort((a, b) => cost(a) - cost(b))[0];
+        this.fix = { row, lane, kind: row.lanes[lane], t: 0 };
+        row.hit = 0.6;
+        this.vy = Math.min(this.vy, 0); this.slide = 0; this._wantSlide = false;
+        this.far = Math.min(this.far, row.z - 44);
+        this.fx.pop('💥', this.x, this.y - 150, row.z - 40, true);
+    }
+
+    _solve(dt) {
+        const f = this.fix, was = f.t, left = f.row.z - this.far;
+        f.t += dt;
+        if (f.t < 0.42) { this.pace = -460 * (1 - f.t / 0.42); return; }                        // thrown back
+        if (was < 0.42) { this.pace = 300; if (f.lane !== this.lane) { this.lane = f.lane; this.sound('dash'); } }
+        if (f.kind === 'n' && !f.up && left < Math.max(80, this.pace * 0.32)) { f.up = true; this._wantJump = 0.14; }
+        if (f.kind === 'u' && left < this.pace * 0.35 && this.y >= 0) this.slide = 0.2;
+        if (left < -50) { this.fix = null; this.safe = 0.8; }
+    }
+
     _meet() {
         const form = this.form || {};
         for (const row of this.rows) {
-            if (row.done || row.z > this.far) continue;
+            // A wall right in front, or a fence nobody is jumping, is met at its face, not inside it.
+            const cell = row.lanes[this.lane], straight = Math.abs(this.lanes[this.lane] - this.x) < 12, face = !row.done && straight && this.y >= 0 && (cell === 'X' || (cell === 'n' && this._wantJump <= 0)) ? 40 : 0;
+            if (row.done || row.z - face > this.far) continue;
             row.done = true;
+            if (this.fix && this.fix.row === row) continue;
             const kinds = new Set([0, 1, 2].filter((i) => Math.abs(this.lanes[i] - this.x) < 74).map((i) => row.lanes[i]));
             const hit = !form.pass && !form.fly && ((kinds.has('X') && this.y > -165) || (kinds.has('n') && this.y > -46) || (kinds.has('u') && this.slide <= 0 && this.y > -178 && !(form.low && this.y > -20)));
             if (!hit) { this.combo += 1; this.best = Math.max(this.best, this.combo); if (this.combo % 10 === 0) this.fx.pop(`${this.combo} in a row!`, this.x, -230, this.far, true); continue; }
             if (form.smash) { this.sound('hit'); this.fx.shake = Math.max(this.fx.shake, 8); this.fx.burst(this.x, -70, row.z, '#ffd24a', 16, 420, 12); row.gone = true; continue; }      // straight through
             if (this.safe > 0) continue;
-            this.combo = 0; this.hearts -= 1; this.safe = 1.5; this.pace *= 0.45;
+            this.combo = 0; this.hearts -= 1; this._crash(row);
             this.sound('hit');
             this.fx.hit(22, 110);
             this.fx.burst(this.x, -60, this.far + 20, '#ff7d9a', 14, 300);
             if (this.hearts <= 0) this._end();
         }
-        this.rows = this.rows.filter((r) => r.z > this.far - 500);
+        this.rows = this.rows.filter((r) => r.z > this.far - 700);
     }
 
     _end() {
@@ -238,14 +265,15 @@ class RunnerGame extends Game {
         const b = this.body, c = this.character;
         b.pos.set(this.x, this.y, this.far);
         c.onFeet = true;
-        const air = this.y < 0;
-        c.act = this.over ? 'fall' : this.slide > 0 && !air ? 'slide' : air && this.vy > 60 ? 'fall' : null;
+        const air = this.y < 0, thrown = this.fix && this.fix.t < 0.42;
+        this.rows.forEach((r) => { if (r.hit > 0) r.hit -= dt; });
+        c.act = this.over ? 'lie' : thrown ? 'crash' : this.slide > 0 && !air ? 'slide' : air && this.vy > 60 ? 'fall' : null;
         c.crouch += ((this.slide > 0 ? 1 : 0) - c.crouch) * (1 - Math.exp(-20 * dt));
-        c.setState(!this.started ? 'IDLE' : air ? 'JUMP_IDLE' : 'RUN');
+        c.setState(!this.started || this.over ? 'IDLE' : air || thrown ? 'JUMP_IDLE' : 'RUN');
         c.step = this.far / 260;
         c.animator.timeScale = air ? 0 : 1 + this.pace / 900;
         if (air) c.animator.currentTime = 0.19;
-        b.facing = constrain(side / Math.max(300, this.pace), -0.6, 0.6);
+        b.facing = thrown ? Math.sin(this.fix.t * 34) * 0.25 : constrain(side / Math.max(300, this.pace), -0.6, 0.6);
         c.update(dt, createVector(0, 0, this.pace), 0, b.facing);
         this.camera.theta = PI;
         this.camera.smooth = 30;
@@ -277,7 +305,12 @@ class RunnerGame extends Game {
         if (from < 0) { this._slab(0, 0, -400, 430, 800, RUNNER_PLACES[0].road); this._slab(0, 7, -400, 9000, 800, RUNNER_PLACES[0].side); }
         for (let n = Math.floor((z0 - 400) / 160); n < (z0 + 3000) / 160; n++) [-62, 62].forEach((x) => this.block(x, -1.5, n * 160, 6, 3, 80, '#e8e6da', 1));
         for (let n = Math.floor((z0 - 600) / 1600); n <= Math.floor((z0 + 3900) / 1600); n++) this._street(n);
-        this.rows.forEach((r, n) => { if (r.z > z0 - 300 && !r.gone) [0, 1, 2].forEach((l) => this._obstacle(r.lanes[l], this.lanes[l], r.z, l)); });
+        this.rows.forEach((r, n) => { if (r.z > z0 - 300 && !r.gone) {
+            const k = r.hit > 0 ? r.hit / 0.6 : 0;                      // what was hit wobbles
+            if (k) { push(); translate(0, 0, r.z); rotateX(-Math.sin(k * 16) * 0.16 * k); translate(0, 0, -r.z); }
+            [0, 1, 2].forEach((l) => this._obstacle(r.lanes[l], this.lanes[l], r.z, l));
+            if (k) pop();
+        } });
         this.gems.forEach((g) => { if (g.z < z0 + 2600) this.drawGem(g.x, g.y + (g.low ? 6 : 0), g.z, 0.8); });
         const s = millis() / 1000;
         this.gifts.forEach((g) => {
@@ -288,7 +321,7 @@ class RunnerGame extends Game {
         });
         if (this.y < 0) this.blob(this.x, 0, this.far, 34, 110);
         if (this.form) this.ring(this.x, this.y - 4, this.far, 60 + Math.sin(s * 14) * 6, this.form.magnet ? '#6fd3ff' : '#ffd24a', 9);
-        if (this.safe <= 0 || this.over || Math.floor(this.safe * 12) % 2 === 0) this._me(s);
+        if (this.fix || this.safe <= 0 || this.over || Math.floor(this.safe * 12) % 2 === 0) this._me(s);
         this.fx.draw();
     }
 
@@ -298,7 +331,7 @@ class RunnerGame extends Game {
         if (!f || last) { this.body.draw(); return; }
         this._grow = Math.min(1, (this._grow || 0) + deltaTime / 260);
         const k = this._grow, pop = 1 + Math.sin(k * Math.PI) * 0.45 - (1 - k) * 0.6, id = Object.keys(RUNNER_BODIES).find((n) => RUNNER_BODIES[n] === f);
-        const act = this.over ? 'lie' : !this.started ? 'stand' : this.slide > 0 ? 'lie' : this.y < 0 ? (this.vy > 60 ? 'fall' : 'jump') : 'run';
+        const act = this.over ? 'lie' : !this.started ? 'stand' : this.fix && this.fix.t < 0.42 ? 'crash' : this.slide > 0 ? 'lie' : this.y < 0 ? (this.vy > 60 ? 'fall' : 'jump') : 'run';
         this._thing(id, this.x, this.y, this.far, this.body.facing, act, s, pop, true);
     }
 
@@ -306,9 +339,10 @@ class RunnerGame extends Game {
         const f = RUNNER_BODIES[id], own = CONFIG.accessories, hat = !mine ? null : own && own.type && own.type !== 'none' ? own : { type: 'cap', color: '#e8443a', secondaryColor: '#ffffff' };
         push();
         translate(x, y, z); rotateY(turn); scale(grow);
+        if (mine && act === 'crash' && !f.kind) rotateX(-0.35);
         if (f.kind) {
             scale(f.size);
-            Quadruped.draw(f.kind, act, s, this.far / 260, { face: CONFIG.face, hat, memo: mine ? this._memo || (this._memo = {}) : null });
+            Quadruped.draw(f.kind, act, s, this.far / 260, { face: CONFIG.face, hat, coat: f.coat, chain: AGEdition.on, memo: mine ? this._memo || (this._memo = {}) : null });
         } else {
             const bob = f.pass ? -14 - Math.sin(s * 6) * 9 : 0, half = f.tall / 2;
             if (f.roll && mine) { push(); translate(0, -half, 0); rotateX(-this.far / half); this.prop(f.prop, 0, half, 0, f.tall); pop(); }

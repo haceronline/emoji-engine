@@ -5,6 +5,9 @@
 //
 //   Quadruped.draw('dog', 'run', seconds, cycles, { coat, face, hat, build, memo })
 //
+// Moves made for people in MOVE play here too: fromJoints() turns arms into front
+// legs, legs into back legs, and both arms up into a horse that rears.
+//
 // Space: as in Mannequin.js, y is up, the ground is 0 and they face +z.
 
 const Quadruped = (function () {
@@ -45,7 +48,11 @@ const Quadruped = (function () {
         look: (t) => ({ look: 0.8 * sin(t * 1.4), nod: 0.12 * sin(t * 2.3), wag: sin(t * 8) * 0.4 }),
         push: (t, s) => ({ ...AT.walk(t, s), neck: 0.3, nod: 0.45 }),
         dance: (t) => { const a = sin(t * 5.2); return { legs: four((i) => { const up = max(0, a * (i % 3 ? 1 : -1)); return [up * 0.7, up * 1.3]; }), roll: a * 0.13, lift: abs(sin(t * 10.4)) * 7, look: a * 0.35, nod: 0.1 * sin(t * 10.4), wag: sin(t * 16) }; },
-        cheer: (t) => ({ legs: [[1.2 + 0.4 * sin(t * 9), 1.1], [1.2 - 0.4 * sin(t * 9), 1.1], [0.05, 0.1], [0.05, 0.1]], pitch: 0.85, lift: abs(sin(t * 5)) * 12, nod: 0.45, wag: sin(t * 14) })
+        cheer: (t) => ({ legs: [[1.2 + 0.4 * sin(t * 9), 1.1], [1.2 - 0.4 * sin(t * 9), 1.1], [0.05, 0.1], [0.05, 0.1]], pitch: 0.85, lift: abs(sin(t * 5)) * 12, nod: 0.45, wag: sin(t * 14) }),
+        crash: (t) => ({ legs: [[1.15, 0.5], [0.9, 0.8], [0.7, 1.2], [0.5, 1.1]], pitch: 0.5, neck: -0.3, nod: 0.4, lift: 8, look: sin(t * 26) * 0.35, wag: sin(t * 30) }),
+        // Both back legs at once, and the brakes: front legs dug in, sitting on the tail
+        kick: () => ({ legs: [[-0.12, 0.1], [0.12, 0.1], [-1.75, 0.1], [-1.55, 0.25]], pitch: -0.42, nod: -0.25, wag: 0.8 }),
+        skid: (t) => ({ legs: [[0.85, 0.05], [0.7, 0.05], [0.9, 1.7], [0.75, 1.6]], pitch: 0.2, neck: -0.25, nod: 0.2, wag: sin(t * 20) * 0.5 })
     };
 
     const num = (a, b, k) => a + (b - a) * k;
@@ -82,7 +89,7 @@ const Quadruped = (function () {
         else if (K.tail === 'bush') { egg(0, -4, -8, 6, 6, 10, [0.4]); egg(0, -10, -22, 9.5, 9.5, 15, [0.5]); ink(K.ink); egg(0, -16, -34, 7, 7, 9, [0.5]); }
         else if (K.tail === 'puff') { ink('#ffffff'); if (K.name === 'Panda') ink(coat.body); egg(0, 2, -2, 8); }
         else if (K.tail === 'curl') bit([[0, 2, 3], [4, 5, 2.8], [8, 3, 2.7], [8, -1, 2.6], [4, 1, 2.4]]);
-        else if (K.tail === 'hair') { ink(K.ink); egg(0, 2, -6, 7, 9, 8); egg(0, 16, -12, 7, 18, 7, [-0.25]); egg(0, 34, -13, 5, 14, 5); }
+        else if (K.tail === 'hair') { ink(coat.mane || K.ink); egg(0, 2, -6, 7, 9, 8); egg(0, 16, -12, 7, 18, 7, [-0.25]); egg(0, 34, -13, 5, 14, 5); }
         else { for (let i = 0; i < 6; i++) egg(0, i * 6, -2 - i * 1.6, 2.6, 4, 2.6); ink(K.ink); egg(0, 38, -12, 5.5, 8, 5.5); }
         pop();
     }
@@ -110,7 +117,7 @@ const Quadruped = (function () {
         ink(coat.head);
         egg(0, 0, 0, r);
         drawEars(K, r, coat);
-        if (K.mane === 'crest') { ink(K.ink); egg(0, -r * 0.95, r * 0.3, r * 0.3, r * 0.28, r * 0.45); }
+        if (K.mane === 'crest') { ink(coat.mane || K.ink); egg(0, -r * 0.95, r * 0.3, r * 0.3, r * 0.28, r * 0.45); }
         if (K.name === 'Panda') { ink(K.ink); [-1, 1].forEach((s) => egg(s * r * 0.4, -r * 0.14, r * 0.84, r * 0.25, r * 0.32, r * 0.12, [0, 0, s * 0.4])); }
         AGLook.face(o.face, [r * 1.01, r * 1.01, r * (K.name === 'Panda' ? 1.09 : 1.01)]);
         if (K.trunk) { ink(coat.head); for (let i = 0; i < 9; i++) egg(0, r * 0.12 + i * 5.4, r * 0.96 + sin(i * 0.42) * 9, r * (0.25 - i * 0.012)); }
@@ -120,15 +127,47 @@ const Quadruped = (function () {
         pop();
     }
 
+    // A gold chain halfway up the neck, with its medal
+    function drawChain(p, r) {
+        const at = (k) => [num(p.chest[1], p.head[1], k), num(p.chest[2], p.head[2], k)], [y, z] = at(0.3), tilt = Math.atan2(p.head[2] - p.chest[2], p.head[1] - p.chest[1]);
+        ink('#ffc21a'); emissiveMaterial(70, 46, 0);
+        push(); translate(0, -y, z); rotateX(HALF_PI - tilt + 0.25);
+        push(); scale(r * 1.2); AGShapes.draw({ shape: 'torus', r: 1, t: 0.17, n: 24 }); pop(); pop();
+        push(); translate(0, -y + r * 0.95, z + r * 1.15); rotateX(HALF_PI - 0.25); cylinder(r * 0.52, r * 0.2, 20, 1); pop();
+        emissiveMaterial(0, 0, 0);
+    }
+
+    /** A pose of Mannequin.js, in the angles of an animal. */
+    function fromJoints(j) {
+        const to = (a, b) => [b[0] - a[0], b[1] - a[1], b[2] - a[2]], mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);
+        const swing = (a, b) => { const d = to(a, b), L = Math.hypot(...d) || 1; return Math.acos(max(-1, min(1, -d[1] / L))) * (d[2] < -L * 0.12 ? -1 : 1); };
+        const arm = (s) => { const a = swing(j[`s${s}`], j[`e${s}`]), b = swing(j[`e${s}`], j[`w${s}`]); return [a, b - a]; }, leg = (s) => { const a = swing(j[`h${s}`], j[`k${s}`]); return [max(-1.5, min(1.6, a)), max(0, a - swing(j[`k${s}`], j[`a${s}`]))]; };
+        const A = arm('L'), B = arm('R'), up = (max(0, A[0] - 0.9) + max(0, B[0] - 0.9)) / 2, front = ([a, b]) => [max(-1.3, min(1.9, a)), max(0, min(2, abs(b) - 0.35))];
+        const trunk = to(mid(j.hL, j.hR), j.neck), face = to(j.head, j.nose);
+        return {
+            legs: [front(A), front(B), leg('L'), leg('R')],
+            pitch: max(-0.5, min(1, up * 0.7 - Math.atan2(trunk[2], trunk[1]) * 0.45)), roll: -Math.atan2(trunk[0], trunk[1]) * 0.6,
+            lift: max(0, min(j.aL[1] - 7, j.aR[1] - 7, j.tL[1] - 3, j.tR[1] - 3)), neck: 0,
+            nod: max(-0.7, min(0.9, -Math.atan2(face[1], Math.hypot(face[0], face[2])))), look: max(-1.3, min(1.3, Math.atan2(face[0], face[2]))), wag: B[0] * 0.3
+        };
+    }
+
+    /** Where the joints of that animal are, by the names of a person's (y up). */
+    function joints(kind, pose) {
+        const p = solve(KINDS[kind] || KINDS.dog, { ...REST, ...pose }), out = { neck: p.chest, head: p.head };
+        ['L', 'R'].forEach((s, i) => { ['s', 'e', 'w'].forEach((n, k) => { out[n + s] = p.legs[i][k]; }); ['h', 'k', 'a'].forEach((n, k) => { out[n + s] = p.legs[i + 2][k]; }); });
+        return out;
+    }
+
     /** What an animal of this kind looks like when nobody painted it. */
     const coat = (kind) => { const [head, body, limb, shoes] = (KINDS[kind] || KINDS.dog).coat; return { head, body, limb, shoes }; };
 
     function draw(kind, move, t, step = 0, o = {}) {
         const K = KINDS[kind] || KINDS.dog, name = AT[move] ? move : LIKE[move] || 'stand', { between, LIMB } = Mannequin.tools, colors = o.coat || coat(kind);
         // Short legs take more steps for the same distance.
-        let q = { ...REST, ...AT[name](t, step * min(2, 95 / (K.leg + 28)), K) };
+        let q = { ...REST, ...(o.pose || AT[name](t, step * min(2, 95 / (K.leg + 28)), K)) };
         const m = o.memo;
-        if (m) {                                                    // melt from one move into the next
+        if (m && !o.pose) {                                                    // melt from one move into the next
             if (m.name !== name) { m.from = m.last; m.name = name; m.since = t; }
             const k = (t - m.since) / 0.16;
             if (m.from && k >= 0 && k < 1) q = mix(m.from, q, k * k * (3 - 2 * k));
@@ -154,14 +193,15 @@ const Quadruped = (function () {
         ink(colors.body);
         between(LIMB, [p.chest[0], p.chest[1] - 4, p.chest[2] - 3], p.head, r * 0.72, r * 0.72);
         if (K.neck[0] > 60) { ink(K.ink); [0.25, 0.45, 0.65].forEach((k, i) => egg((i % 2 ? -1 : 1) * r * 0.42, -num(p.chest[1], p.head[1], k), num(p.chest[2], p.head[2], k) + 3, 6)); }
-        if (K.mane === 'crest') { ink(K.ink); [0.2, 0.42, 0.64, 0.86, 1.08].forEach((k) => egg(0, -num(p.chest[1], p.head[1], k) - 5, num(p.chest[2], p.head[2], k) - r * 0.5, 5, 9, 9)); }
+        if (K.mane === 'crest') { ink(colors.mane || K.ink); [0.2, 0.42, 0.64, 0.86, 1.08].forEach((k) => egg(0, -num(p.chest[1], p.head[1], k) - 5, num(p.chest[2], p.head[2], k) - r * 0.5, 5, 9, 9)); }
+        if (o.chain) drawChain(p, r * 0.72);
         drawTail(K, p, q, colors);
         drawHead(K, p, q, o, colors);
         pop();
     }
 
     return {
-        KINDS, MOVES, draw, coat,
+        KINDS, MOVES, draw, coat, fromJoints, joints,
         height(kind) { const K = KINDS[kind] || KINDS.dog; return K.leg + K.r * 0.7 + K.neck[0] + K.hr; },
         /** The animal the player chose in ME. */
         mine(config) { const m = config.meta; return { kind: KINDS[m.animal] ? m.animal : 'dog', coat: m.coat || coat(m.animal) }; }

@@ -264,7 +264,13 @@ body.map-3d #map-right-panel { left: 240px; }
 .map-bar { display: flex; flex-wrap: wrap; gap: 8px; }
 [data-brush-mode=OPEN] { display: none; }
 @media (hover: none) { body:not(.map-inside) [data-brush-mode=OPEN] { display: block; } }      /* no pointer to hover: pick ⤢, then a square */
-#map-board { width: 100%; aspect-ratio: 1; flex: none; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); gap: 3px; user-select: none; }
+#map-frame { position: relative; width: 100%; aspect-ratio: 1; flex: none; overflow: hidden; border-radius: 8px; }
+.map-pan { position: absolute; z-index: 4; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: #0d0f14d9; color: #fff; font-size: 17px; cursor: pointer; }
+.map-pan[hidden] { display: none; }
+.map-pan:hover { background: var(--c-accent); }
+.map-pan.left { left: 6px; top: calc(50% - 19px); } .map-pan.right { right: 6px; top: calc(50% - 19px); }
+.map-pan.up { top: 6px; left: calc(50% - 19px); } .map-pan.down { bottom: 6px; left: calc(50% - 19px); }
+#map-board { width: 100%; transform-origin: 0 0; transition: width .22s, transform .22s; aspect-ratio: 1; flex: none; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); gap: 3px; user-select: none; }
 .map-cell { position: relative; min-width: 0; min-height: 0; border-radius: 7px; overflow: hidden; cursor: pointer; }
 .map-cell:hover { box-shadow: 0 0 0 2px #ffd24a; z-index: 1; }
 .map-cell canvas { display: block; width: 100%; height: 100%; }

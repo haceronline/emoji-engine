@@ -60,7 +60,7 @@ function setup() {
         // Rise from where the player is standing to see the whole map
         const from = AGSeam.last() && AGSeam.spot();
         if (from && !CONFIG.settings.reduceMotion) {
-            Object.assign(view, { x: from.x, z: from.z, key: 'map', radius: mapCamera.radius });
+            Object.assign(view, { x: from.x, z: from.z, key: 'map|1', radius: mapCamera.radius });
             const pose = AGSeam.last().camera;
             if (pose) { mapCamera.radius = Math.min(1600, pose.radius); mapCamera.phi = pose.phi; mapCamera.theta = pose.theta + from.facing; mapCamera._cut = true; view.phi = 2.42; }
         }
@@ -83,9 +83,10 @@ function draw() {
         mapEditor.update();
 
         // The whole map, or close over the open plot: the camera travels between them
-        const g = gridEditor, plot = g.CELL_SIZE, at = g.inside, key = at ? `${at.x}_${at.y}` : 'map', k = 1 - Math.exp(-5 * Math.min(0.05, deltaTime / 1000));
-        if (view.key !== key) { if (view.key !== null && (view.key === 'map') !== (key === 'map')) view.radius = at ? 1150 : 6600; view.key = key; }
-        const to = at ? [g.OFFSET_X + (at.x + 0.5) * plot, g.OFFSET_Z + (at.y + 0.5) * plot] : [0, 0];
+        const g = gridEditor, plot = g.CELL_SIZE, at = g.inside, n = g.gridSize / g.zoom, key = `${at ? `${at.x}_${at.y}` : 'map'}|${g.zoom}`, k = 1 - Math.exp(-5 * Math.min(0.05, deltaTime / 1000));
+        if (view.key !== key) { if (view.key !== null) view.radius = (at ? 1150 : 6600) / Math.pow(g.zoom, at ? 0.7 : 0.85); view.key = key; }
+        const mid = [(g.look.x + n / 2) / g.gridSize, (g.look.y + n / 2) / g.gridSize];      // what the board shows, 0 to 1
+        const to = at ? [g.OFFSET_X + (at.x + mid[0]) * plot, g.OFFSET_Z + (at.y + mid[1]) * plot] : [g.OFFSET_X * (1 - 2 * mid[0]), g.OFFSET_Z * (1 - 2 * mid[1])];
         view.x += (to[0] - view.x) * k; view.z += (to[1] - view.z) * k;
         if (view.radius) { mapCamera.radius += (view.radius - mapCamera.radius) * k; if (Math.abs(view.radius - mapCamera.radius) < 8) view.radius = 0; }
         if (view.phi) { mapCamera.phi += (view.phi - mapCamera.phi) * k; if (mouseIsPressed || Math.abs(view.phi - mapCamera.phi) < 0.01) view.phi = 0; }

@@ -207,7 +207,7 @@ class WalkerGame extends Game {
             if (Math.hypot(n.pos.x - eye.eyeX, n.pos.z - eye.eyeZ) > 3400) return;
             const inLine = this.line.includes(n), step = n._walked / (n.gait === 'run' ? 250 : 138), pose = this.over ? 'dance' : inLine ? (n.gait || 'stand') : 'wave';
             push(); translate(n.pos.x, this.getFloorHeightAt(n.pos.x, n.pos.z), n.pos.z); rotateY(n.facing);
-            if (n.animal) Quadruped.draw(n.animal, pose, t + n.phase0, step, { face: n.look.face, memo: n._memo || (n._memo = {}) });
+            if (n.animal) Quadruped.draw(n.animal, pose, t + n.phase0, step, { face: n.look.face, ...n.dress, memo: n._memo || (n._memo = {}) });
             else Mannequin.draw(Mannequin.pose(pose, t + n.phase0, step), n.look);
             pop();
             if (!inLine) this.ring(n.pos.x, 0, n.pos.z, 58, '#ffd24a', 5);

@@ -34,7 +34,7 @@
 
         // ── Consulta ──────────────────────────────────────────────────────
         get(id)   { return _registry.get(id) || null; },
-        getAll()  { return _order.map(id => _registry.get(id)).filter(Boolean); },
+        getAll()  { return (AGEdition.games || _order).map(id => _registry.get(id)).filter(Boolean); },
         has(id)   { return _registry.has(id); },
 
         // Modos que tienen factory (listos para jugar)

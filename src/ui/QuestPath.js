@@ -8,7 +8,7 @@
 
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     const page = document.documentElement.dataset.page || 'play';
-    const Q = AGQuest, total = Q.STOPS.length;
+    const Q = AGQuest, total = Q.STOPS.length, PRIZE = Q.STOPS[total - 1].icon, cup = AGEdition.on;      // a crown; a cup in CABALLO MODE
     let pill, coach, road;
 
     const css = el('style');
@@ -78,7 +78,7 @@
     function refresh(bump) {
         if (!pill) return;
         const next = Q.next(), stars = Q.stars();
-        pill.replaceChildren(el('i', '', '👑'), el('span', '', next ? `${Q.done()}/${total}` : `★ ${stars.got}/${stars.of}`));
+        pill.replaceChildren(el('i', '', PRIZE), el('span', '', next ? `${Q.done()}/${total}` : `★ ${stars.got}/${stars.of}`));
         if (next) pill.append(el('span', 'to', '›'), el('i', 'to', next.icon));
         pill.style.setProperty('--v', next ? Q.done() / total : stars.got / stars.of);
         if (bump) { pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump'); }
@@ -94,7 +94,7 @@
         coach = el('div', made ? 'done' : ''); coach.id = 'ag-coach'; coach.setAttribute('role', 'status');
         coach.append(el('span', '', made ? '✅' : stop.icon), el('span', '', stop.name));
         if (made && next) { const b = el('button', 'std-btn go', `▶ ${next.icon}`); b.setAttribute('aria-label', 'Next stop'); b.title = next.name; b.onclick = () => Q.go(); coach.append(b); }
-        else coach.append(Object.assign(el('button', 'btn-icon', '👑'), { onclick: show, title: 'The road to the crown' }));
+        else coach.append(Object.assign(el('button', 'btn-icon', PRIZE), { onclick: show, title: cup ? 'WIN THE GAME' : 'The road to the crown' }));
         document.body.append(coach);
         const mine = coach;
         setTimeout(() => mine.classList.add('small'), made ? 3500 : 7000);       // said once, then out of the way
@@ -114,10 +114,10 @@
             b.onclick = () => { road.close(); Q.go(s); };
             stops.append(b);
         });
-        const go = el('button', 'std-btn go', next ? `▶ ${next.icon}` : '👑');
+        const go = el('button', 'std-btn go', next ? `▶ ${next.icon}` : PRIZE);
         go.setAttribute('aria-label', next ? 'Next stop' : 'Close');
         go.onclick = () => { road.close(); if (next) Q.go(); };
-        const title = el('h2', '', next ? 'Win the crown' : 'You won the game!'), sub = el('p', '', next ? next.name : 'Now get every star');
+        const title = el('h2', '', next ? (cup ? 'WIN THE GAME' : 'Win the crown') : 'You won the game!'), sub = el('p', '', next ? next.name : 'Now get every star');
         title.dataset.words = sub.dataset.words = '';
         road.replaceChildren(x, title, sub, stops, go);
         road.showModal();
@@ -134,13 +134,13 @@
         const w = el('div'); w.id = 'ag-win'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'You won the game!');
         const stars = Q.stars(), facts = el('div', 'facts'), acts = el('div', 'acts'), crowd = el('div', 'crowd'), title = el('h2', '', 'You won the game!');
         title.dataset.words = '';
-        facts.append(el('span', '', `🏁 ${total}/${total}`), el('span', '', `★ ${stars.got}/${stars.of}`), el('span', '', `💎 ${AGProgress.totalGems()}`));
+        facts.append(el('span', '', `🏁 ${Q.done()}/${total}`), el('span', '', `★ ${stars.got}/${stars.of}`), el('span', '', `💎 ${AGProgress.totalGems()}`));
         const button = (text, run, main) => { const b = el('button', 'std-btn' + (main ? ' std-btn-primary' : ''), text); b.dataset.words = ''; b.onclick = () => { w.remove(); run(); }; acts.append(b); return b; };
-        const wear = button('👑 Wear it', () => { CONFIG.accessories.type = 'crown'; CONFIG.save(); AGSeam.go('me/'); }, true);
+        const wear = cup ? button('🔄 Play again', () => { if (window.game) window.game.begin(); }, true) : button('👑 Wear it', () => { CONFIG.accessories.type = 'crown'; CONFIG.save(); AGSeam.go('me/'); }, true);
         button('★ Get every star', () => { if (window.game && window.game.begin) window.game.begin(); show(); });
-        [...'🥳🐶🤖🐱👽🦊😎🐸🐯🥰🦁🐼'].forEach((c, i) => { const s = el('span', '', c); s.style.animationDelay = `${-i * 0.13}s`; crowd.append(s); });
+        [...(AGEdition.on ? '🐴🐎🏇🐴🐎🏇🐴🐎🏇🐴' : '🥳🐶🤖🐱👽🦊😎🐸🐯🥰🦁🐼')].forEach((c, i) => { const s = el('span', '', c); s.style.animationDelay = `${-i * 0.13}s`; crowd.append(s); });
         for (let i = 0; i < 26; i++) { const r = el('span', 'rain', ['🎉', '⭐', '💛', '🎊', '✨'][i % 5]); r.style.cssText = `left:${Math.random() * 100}%;animation-duration:${3 + Math.random() * 3}s;animation-delay:${-Math.random() * 5}s`; w.append(r); }
-        w.append(el('div', 'crown', '👑'), title, facts, acts, crowd);
+        w.append(el('div', 'crown', PRIZE), title, facts, acts, crowd);
         document.body.append(w);
         wear.focus();
         if (typeof AGAudio !== 'undefined') AGAudio.play('victory');
@@ -149,7 +149,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         const actions = document.getElementById('nav-actions');
         if (!actions) return;
-        pill = el('button'); pill.id = 'nav-quest'; pill.title = 'The road to the crown'; pill.setAttribute('aria-label', 'The road to the crown');
+        pill = el('button'); pill.id = 'nav-quest'; pill.title = cup ? 'WIN THE GAME' : 'The road to the crown'; pill.setAttribute('aria-label', pill.title);
         pill.onclick = () => { show(); pill.blur(); };
         actions.prepend(pill);
         refresh();

@@ -10,7 +10,7 @@
 // moves that camera; dragging a person or a thing moves it along the floor.
 // World space here is y-up (see Mannequin.js); p5 gets -y.
 
-const SCENE_KEY = 'scene_studio';
+const SCENE_KEY = AGEdition.key('scene_studio');
 const SCENE_LOOKS = {
     world: { name: 'Your world', top: [62, 118, 204], bottom: [242, 222, 204], floor: [122, 128, 140], fog: 5600 },
     green: { name: 'Green screen', flat: [0, 177, 64] },
@@ -345,12 +345,12 @@ class SceneStudio {
     _drawAnimal(person, kind, time) {
         const a = this._animalAt(person, time), l = person.look;
         if (!a) return;
-        const coat = person.who === 'me' ? Quadruped.mine(CONFIG).coat : l && l.skin ? { head: l.skin, body: l.top, limb: l.legs, shoes: l.shoes } : null;
+        const coat = person.who === 'me' ? Quadruped.mine(CONFIG).coat : l && l.skin ? { head: l.skin, body: l.top, limb: l.legs, shoes: l.shoes, mane: l.mane } : null;
         const face = { ...CONFIG.factory.face, style: l && l.face !== 'none' ? l.face : 'Geometric' }, hat = person.who === 'me' ? CONFIG.accessories : l && { type: l.hat, color: l.hatColor, secondaryColor: '#ffffff' };
         push();
         translate(a.x, -a.y, a.z);
         rotateY(a.rot);
-        Quadruped.draw(kind, a.move, a.t, a.step, { coat, face: person.who === 'me' ? CONFIG.face : face, hat, build: person.who === 'me' ? CONFIG.meta.build : undefined });
+        Quadruped.draw(kind, a.move, a.t, a.step, { coat, face: person.who === 'me' ? CONFIG.face : face, hat, build: person.who === 'me' ? CONFIG.meta.build : undefined, chain: AGEdition.on });
         pop();
     }
 

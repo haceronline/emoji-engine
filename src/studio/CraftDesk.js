@@ -127,6 +127,11 @@
                 Object.keys(j).forEach((n) => { out[n] = [j[n][0] * k, -j[n][1] * k, j[n][2] * k]; });
                 return out;
             }
+            if (renderer.skin === 'quadruped') {
+                const k = OrbitCamera.characterRenderHeight(CONFIG) / 160, j = Quadruped.joints(CONFIG.meta.animal, Quadruped.fromJoints(renderer._joints(pose)));
+                Object.keys(j).forEach((n) => { out[n] = [j[n][0] * k, -j[n][1] * k, j[n][2] * k]; });
+                return out;
+            }
             this._computeArmPositions(pose);
             const put = (n, v) => { const w = this._poseToWorld(v); out[n] = [w.x, w.y, w.z]; };
             [['L', 'right'], ['R', 'left']].forEach(([s, side]) => {
@@ -154,7 +159,7 @@
         },
         /** Handles of the smooth figure sit on the smooth figure. null: the classic body, which has its own. */
         figureJoints() {
-            if (!this.canCraft || this.game.character.renderer.skin !== 'mannequin') return null;
+            if (!this.canCraft || this.game.character.renderer.skin === 'classic') return null;
             const j = this.jointsAt(this.view && this.view.twos ? Math.floor(this.currentTime * 12 + 1e-6) / 12 : this.currentTime);
             // The rig calls the arm on its -x side left.
             return { 'leftLeg.hipPos': j.hR, 'leftLeg.kneePos': j.kR, 'leftLeg.anklePos': j.aR, 'rightLeg.hipPos': j.hL, 'rightLeg.kneePos': j.kL, 'rightLeg.anklePos': j.aL,

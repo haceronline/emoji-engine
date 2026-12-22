@@ -594,7 +594,7 @@ class Environment {
             const shut = !!(marker.metadata && marker.metadata.locked);      // its turn has not come yet
             const t = millis() / 1000, ink = done ? '#3b8f63' : shut ? '#7d8494' : '#6ee7a8';
             const race = this.mode === 'DRIFT', open = !done && !shut, wide = race ? 4.6 : 1, x = pos.x, y = pos.y, z = pos.z;
-            if (race && !open) continue;
+            if ((race && !open) || this.hideFlags) continue;
             push();
             noStroke();
             fill(ink); emissiveMaterial(ink);

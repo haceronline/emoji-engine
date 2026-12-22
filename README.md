@@ -34,6 +34,15 @@ Five integrated modules that all write into the same scene model:
 
 ---
 
+## Caballo Mode 🐴
+
+A special edition at [`/caballo`](https://haceronline.github.io/emoji-engine/caballo/): you are a horse, and
+there are three goals: 💪 work out, 💰 make money, 🏆 WIN THE GAME. Double jumps, flips, a hype meter and
+drum-kit sounds. The music is *Poniendo Good Sh\*t Like This* by
+[DRZUPREEME](https://www.youtube.com/watch?v=3FoQvwjghNA), streamed by YouTube's own player; it is not part of
+this repository. The code lives in `src/caballo/`, and its page is made from `index.html` with
+`node scripts/make-caballo.mjs`.
+
 ## Quick start
 
 ```bash

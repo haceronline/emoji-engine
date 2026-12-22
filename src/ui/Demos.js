@@ -88,7 +88,8 @@ const AGDemos = (function () {
     const figure = (g, x, z, turn, move, t, i, step = 0) => {
         const s = stage(g);
         push(); translate(s.x, 0, s.z); rotateY(s.f); translate(x, 0, z); rotateY(turn);
-        Mannequin.draw(Mannequin.pose(move, t, step), g._cast[i % g._cast.length]);
+        if (AGEdition.on) Quadruped.draw('horse', move, t, step, AGEdition.horse(i + 1, CONFIG));
+        else Mannequin.draw(Mannequin.pose(move, t, step), g._cast[i % g._cast.length]);
         pop();
     };
     const show = ({ clear = 300, camera, draw, grow }) => {

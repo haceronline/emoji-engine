@@ -1,0 +1,69 @@
+/* CABALLO MODE: black, gold and spray paint. Only loaded in that edition. */
+html[data-edition=caballo] { --cb-gold: #ffc21a; --cb-pink: #ff2e63; --c-accent: #ffc21a; }
+.std-btn-primary { color: #111114; }
+
+#nav-logo { white-space: nowrap; }
+#cb-brand { padding: 3px 9px 4px; background: var(--cb-gold); color: #111114; font: italic 900 13px/1 'Arial Black', Impact, sans-serif; letter-spacing: -.03em; transform: rotate(-4deg); box-shadow: 3px 3px 0 var(--cb-pink); }
+
+/* Titles like a tag on a wall */
+.fd-card h2 { font: italic 900 clamp(40px, 7.4vw, 104px)/.92 'Arial Black', Impact, sans-serif; text-transform: uppercase; letter-spacing: -.055em; color: var(--cb-gold); transform: rotate(-3deg); transform-origin: left; text-shadow: 3px 3px 0 #111114, 7px 7px 0 var(--cb-pink); }
+.fd-emoji { white-space: nowrap; }
+[data-card=QUEST] .fd-emoji { font-size: clamp(42px, 8vh, 84px); }
+.fd-card .fd-play { background: var(--cb-gold); color: #111114; box-shadow: 5px 5px 0 var(--cb-pink); }
+.fd-rail button[aria-current=true] { border-color: var(--cb-gold); }
+.gs-pop { font: italic 900 20px/1 'Arial Black', Impact, sans-serif; text-shadow: 2px 2px 0 #111114; }
+.gs-pop.big { font-size: 40px; color: var(--cb-gold); text-shadow: 3px 3px 0 #111114, 6px 6px 0 var(--cb-pink); }
+.gs-score b { font: italic 900 46px/1.05 'Arial Black', Impact, sans-serif; color: var(--cb-gold); }
+
+/* Speed lines at the edges */
+#cb-lines { position: fixed; inset: 0; z-index: 900; pointer-events: none; opacity: 0; background: repeating-conic-gradient(from 0deg at 50% 46%, #fff0 0 3.1deg, #fff9 3.5deg 3.8deg, #fff0 4.3deg 7.7deg, #ffc21a99 8deg 8.2deg, #fff0 8.6deg 11.3deg); -webkit-mask: radial-gradient(ellipse at 50% 46%, #0000 52%, #000 95%); mask: radial-gradient(ellipse at 50% 46%, #0000 52%, #000 95%); }
+
+/* Hype */
+#cb-hype { position: fixed; z-index: 905; right: 22px; top: 126px; pointer-events: none; opacity: 0; transform: translateX(30px) rotate(-5deg); transition: opacity .2s, transform .25s; text-align: right; }
+#cb-hype.on { opacity: 1; transform: rotate(-5deg); }
+#cb-hype b { display: block; font: italic 900 clamp(26px, 3.6vw, 50px)/1 'Arial Black', Impact, sans-serif; letter-spacing: -.06em; padding-right: 6px; color: #fff; text-shadow: 2px 2px 0 #111114, 5px 5px 0 var(--ink, #1e9e6a); }
+#cb-hype i { display: block; height: 6px; margin: 8px 0 0 auto; width: 120px; background: linear-gradient(var(--cb-gold) 0 0) right / calc(var(--left, 0) * 100%) 100% no-repeat #0008; }
+#cb-hype[data-rank='2'] { --ink: #2563eb; } #cb-hype[data-rank='3'] { --ink: #7c3aed; } #cb-hype[data-rank='4'] { --ink: var(--cb-pink); }
+#cb-hype[data-rank='5'] { --ink: var(--cb-pink); } #cb-hype[data-rank='5'] b { color: var(--cb-gold); }
+#cb-hype b { transform-origin: right; }
+#cb-hype.hit b { animation: cb-hit .4s cubic-bezier(.2,1.6,.4,1); }
+@keyframes cb-hit { from { transform: scale(2.1) rotate(8deg); } }
+body.ag-feed #cb-hype, body.ag-feed #cb-lines, body.play-panels-open #cb-hype { display: none; }
+
+/* The song: YouTube asks for a player of at least 200 x 200, in view while it plays.
+   Its gold bar moves it anywhere. */
+#cb-song { position: fixed; z-index: 985; right: 16px; bottom: 16px; width: 292px; height: 226px; background: #000; box-shadow: 5px 5px 0 var(--cb-gold); display: none; }
+.cb-song-on #cb-song { display: block; }
+#cb-song > div { display: flex; align-items: center; height: 26px; background: var(--cb-gold); color: #111114; font-size: 12px; font-weight: 700; cursor: grab; touch-action: none; user-select: none; }
+#cb-song a { flex: 1; padding-left: 10px; color: inherit; text-decoration: none; }
+#cb-song button { width: 40px; height: 26px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+#cb-song > section, #cb-song iframe { display: block; width: 100%; height: 200px; border: 0; }
+#cb-song.moving iframe { pointer-events: none; }
+html[data-page=me] #cb-song { right: auto; left: 16px; bottom: 84px; }
+html[data-page=move] #cb-song { right: 304px; bottom: 156px; }
+html[data-page=model] #cb-song { right: 304px; }
+html[data-page=cinematic] #cb-song { width: 264px; bottom: 176px; }
+#cb-room { display: none; position: fixed; left: 0; right: 0; top: 0; height: 330px; z-index: -1; visibility: hidden; pointer-events: none; }
+@media (min-width: 761px) { .cb-song-on #sc-right { bottom: 416px; } }
+
+@media (max-width: 760px) {
+    .cb-song-on #cb-room { display: block; }
+    #cb-brand { font-size: 11px; padding: 3px 6px; }
+    #cb-hype { top: auto; bottom: 320px; right: 14px; }
+    html[data-edition] #cb-song { left: auto; width: 200px; right: 8px; top: 160px; bottom: auto; }
+    html[data-edition]:not([data-page=play]) #cb-song { top: 108px; }
+}
+@media (max-height: 500px) {
+    html[data-edition] #cb-song { width: 200px; right: 158px; left: auto; top: 54px; bottom: auto; }
+    html[data-edition]:not([data-page=play]) #cb-song { top: 54px; }
+    html[data-page=me] #cb-song { left: 8px; right: auto; }
+    #cb-hype { top: 64px; bottom: auto; right: 14px; }
+    .fd-card h2 { font-size: 48px; }
+}
+/* The bar has one more button here */
+@media (max-width: 1180px) { #nav-logo > :not(:first-child):not(#cb-brand) { display: none; } }
+@media (min-width: 761px) and (max-width: 900px) { #cb-brand { display: none; } }
+@media (prefers-reduced-motion: reduce) { #cb-hype b { transform-origin: right; }
+#cb-hype.hit b { animation: none; } #cb-lines { display: none; } }
+/* You are always a horse here */
+[data-do=setCharacterType][data-arg=CAR] { display: none !important; }

@@ -5,7 +5,7 @@
   "scripts": {
     "smoke": "node scripts/smoke.mjs",
     "perf": "node scripts/perf.mjs",
-    "release:check": "npm run smoke && npm run perf"
+    "release:check": "node scripts/make-caballo.mjs --check && npm run smoke && npm run perf"
   },
   "devDependencies": {
     "playwright": "^1.58.2"

@@ -10,8 +10,8 @@
 const AGQuest = (function () {
     'use strict';
 
-    const KEY = 'ag_quest', GO = 'ag_go';
-    const STOPS = [
+    const KEY = AGEdition.key('ag_quest'), GO = AGEdition.key('ag_go');
+    const STOPS = AGEdition.stops || [
         { icon: '🌅', name: 'Cross the city', level: 'WALKER/walker-sunset-plaza' },
         { icon: '🙂', name: 'Choose who you are', page: 'me' },
         { icon: '🦘', name: 'Jump to the flag', level: 'PLATFORM/0' },
@@ -27,7 +27,7 @@ const AGQuest = (function () {
         { icon: '👑', name: 'Win the crown', level: 'PLATFORM/8', final: true }
     ];
     // Levels that can give stars, for whoever wants more after the crown.
-    const ALL_STARS = { WALKER: 10, DRIFT: 6, PLATFORM: 9, RUNNER: 1, GOLF: 10, PUZZLE: 12 };
+    const ALL_STARS = AGEdition.stars || { WALKER: 10, DRIFT: 6, PLATFORM: 9, RUNNER: 1, GOLF: 10, PUZZLE: 12 };
     const page = () => document.documentElement.dataset.page || 'play';
     const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
     const tell = (stop) => window.dispatchEvent(new CustomEvent('ag-quest', { detail: { stop } }));
@@ -40,7 +40,7 @@ const AGQuest = (function () {
         next: () => STOPS.find((s) => !isDone(s)) || null,
         won: () => isDone(STOPS[STOPS.length - 1]),
         /** The last stop opens when the others are done. */
-        open: () => STOPS.every((s) => s.final || isDone(s)),
+        open: () => AGEdition.on || STOPS.every((s) => s.final || isDone(s)),
         stars: () => ({ got: Object.entries(ALL_STARS).reduce((n, [m, k]) => n + Math.min(k * 3, AGProgress.starsIn(m)), 0), of: Object.values(ALL_STARS).reduce((a, b) => a + b * 3, 0) }),
 
         /** Something was made on this page. */
@@ -64,7 +64,7 @@ const AGQuest = (function () {
             if (stop.page) { if (here !== stop.page) AGSeam.go(`${stop.page}/`); return; }
             const [mode, id] = stop.level.split('/'), number = /^\d+$/.test(id);
             if (number) AGProgress.setLevel(mode, Number(id));
-            try { sessionStorage.setItem('ag_feed', '1'); } catch (e) { /* it only opens the front page once more */ }
+            try { sessionStorage.setItem(AGEdition.key('ag_feed'), '1'); } catch (e) { /* it only opens the front page once more */ }
             if (mode === 'SCENES') { if (here === 'cinematic') window.game.loadLevel(Number(id)); else AGSeam.go('cinematic/'); return; }
             CONFIG.gameMode = mode;
             CONFIG.save();

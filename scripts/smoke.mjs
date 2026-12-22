@@ -100,6 +100,33 @@ async function main() {
   const base = `http://${host}:${port}`;
   const results = [];
 
+  // CABALLO MODE, without YouTube: the games must not need the song
+  results.push(
+    await (async () => {
+      const own = await browser.newContext();
+      await own.addInitScript(() => sessionStorage.setItem('caballo_ag_feed', '1'));
+      await own.route(/youtube/, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+      const result = await runPage(own, 'caballo', `${base}/caballo/`, [
+        async (page) => ({ name: 'a-horse-by-default', ok: await page.evaluate(() => AGEdition.on && CONFIG.meta.skin === 'quadruped' && CONFIG.meta.animal === 'horse' && !!window.Caballo) }),
+        async (page) => ({ name: 'three-modules-three-games', ok: await page.evaluate(() => document.querySelectorAll('.nav-link').length === 3 && document.querySelectorAll('#game-rail [data-mode]').length === 3 && AGQuest.STOPS.length === 3) }),
+        async (page) => ({ name: 'horse-in-every-game', ok: await page.evaluate(async () => {
+          for (const id of AGEdition.games) {
+            window.app.loadGame(id);
+            const draw = Quadruped.draw; let horses = 0;
+            window.game.demo = null;
+            Quadruped.draw = function (kind) { if (kind === 'horse') horses++; return draw.apply(this, arguments); };
+            await new Promise((r) => setTimeout(r, 700));
+            Quadruped.draw = draw;
+            if (!horses) return false;
+          }
+          return true;
+        }) })
+      ]);
+      await own.close();
+      return result;
+    })()
+  );
+
   results.push(
     await runPage(context, 'play', `${base}/`, [
       async (page) => ({

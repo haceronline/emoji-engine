@@ -7,7 +7,7 @@
 const AGSeam = (function () {
     'use strict';
 
-    const KEY = 'ag_seam', FRESH = 20000, page = document.documentElement.dataset.page || 'play';
+    const KEY = AGEdition.key('ag_seam'), FRESH = 20000, page = document.documentElement.dataset.page || 'play';
     const bare = (p) => p === 'model' || p === 'move' || p === 'me';       // these have a grid instead of a world
     const still = () => typeof CONFIG !== 'undefined' && CONFIG.settings && CONFIG.settings.reduceMotion;
     let was = null, camera = null, extra = null, tween = null, cover = null;
@@ -70,6 +70,7 @@ const AGSeam = (function () {
 
     /** Go to another panel. */
     function go(href) {
+        if (href.startsWith('./')) href = AGEdition.home + href.slice(2);      // the front page of this edition
         if (going) return;
         if (still()) { location.href = href; return; }
         going = true;
