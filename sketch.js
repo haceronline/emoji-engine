@@ -85,11 +85,13 @@ const QUALITY_STEPS = [
     () => setDensity(1),
     () => AGWorld.setShadows(false),
     () => setDensity(0.6),
-    () => AGWorld.setEnabled(false),     // p5's own lighting: the cheapest path
+    () => AGWorld.setLite(true),
     () => setDensity(0.5)                // no graphics card at all
 ];
 let qualityStep = 0;
-let slowMs = 0;
+let slowMs = 0, settled = 0;
+const settle = () => { slowMs = 0; settled = performance.now() + 2500; };
+['antigravity-game-change', 'ag-round-ready', 'load'].forEach((n) => window.addEventListener(n, settle));
 
 function setDensity(d) {
     if (pixelDensity() <= d) return false;
@@ -98,12 +100,20 @@ function setDensity(d) {
 }
 
 function adaptQuality(ms) {
-    if (document.hidden || ms > 400) return;         // tab switch, not a slow GPU
+    // A tab switch or a game being loaded is not a slow GPU.
+    if (document.hidden || ms > 400 || performance.now() < settled) return;
     slowMs = ms > 26 ? slowMs + ms : Math.max(0, slowMs - ms * 2);
     if (slowMs < 1500) return;
     slowMs = 0;
     // A step that changes nothing here (density already low) goes straight to the next.
     while (qualityStep < QUALITY_STEPS.length && QUALITY_STEPS[qualityStep++]() === false);
+}
+
+// innerWidth also counts whatever sticks out of the page: a canvas made from it
+// would keep the page too wide for good.
+function room() {
+    const w = document.documentElement.clientWidth || windowWidth;
+    return [w, Math.round(windowHeight * w / windowWidth)];
 }
 
 function windowResized() {
@@ -113,7 +123,7 @@ function windowResized() {
 function updateCanvasSize() {
     const fixed = { Square: [600, 600], Vertical: [400, 711], Horizontal: [800, 450] };
     const aspect = (typeof CONFIG !== 'undefined' && CONFIG.view) ? CONFIG.view.aspect : 'Full';
-    const [w, h] = fixed[aspect] || [windowWidth, windowHeight];
+    const [w, h] = fixed[aspect] || room();
     resizeCanvas(w, h);
     // Fixed lens, so the framing doesn't depend on window size. Tall screens get
     // a wider one to keep the sides of the scene visible.

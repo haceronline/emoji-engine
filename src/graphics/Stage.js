@@ -51,8 +51,14 @@ const AGStage = (function () {
             this.resize();
         },
 
+        /** Free size of the page. innerWidth also counts whatever sticks out of it. */
+        room() {
+            const w = document.documentElement.clientWidth || windowWidth;
+            return [w, Math.round(windowHeight * w / windowWidth)];
+        },
+
         resize() {
-            resizeCanvas(windowWidth, windowHeight);
+            resizeCanvas(...this.room());
         },
 
         /**
@@ -113,7 +119,7 @@ const AGStage = (function () {
             ambientLight(104, 108, 124);
             directionalLight(226, 214, 196, -0.5, 0.85, -0.4);
             directionalLight(120, 150, 210, 0.7, 0.3, 0.4);
-            if (world && AGWorld.lit) return;
+            if (world) return;
             push();
             noStroke();
             fill(40, 44, 58);

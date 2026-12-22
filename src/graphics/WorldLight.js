@@ -120,6 +120,15 @@ vec3 toneMap(vec3 x) {   // ACES fit (Narkowicz)
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
+// LITE: the same picture without the costly extras, for the slowest machines.
+#ifdef LITE
+vec3 toLinear(vec3 c) { return c * c; }
+vec3 toScreen(vec3 c) { return sqrt(c); }
+#else
+vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 toScreen(vec3 c) { return pow(c, vec3(1.0 / 2.2)); }
+#endif
+
 void main() {
     vec4 base = isTexture
         ? texture(uSampler, vUV) * vec4(uTint.rgb / 255.0, 1.0) * (uTint.a / 255.0)
@@ -158,7 +167,7 @@ void main() {
     n = normalize(mat3(uInvView) * n);
     if (dot(n, dir) > 0.0) n = -n;
 
-    vec3 albedo = pow(base.rgb / base.a, vec3(2.2));
+    vec3 albedo = toLinear(base.rgb / base.a);
     float up = -n.y * 0.5 + 0.5;
 
     vec3 light = vec3(0.0);
@@ -174,23 +183,29 @@ void main() {
             if (i == 0) {
                 float vis = d > 0.0 ? sunVisibility(world, n) : 0.0;
                 light += uDirectionalDiffuseColors[0] * d * vis * 1.9;
+#ifndef LITE
                 shine = pow(max(dot(n, normalize(l - dir)), 0.0), 48.0) * vis;
+#endif
             } else {
                 light += uDirectionalDiffuseColors[i] * d * 0.45;
             }
         }
+#ifndef LITE
         if (i < uPointLightCount) {
             vec3 l = uPointLightLocation[i] - world;
             float dist2 = dot(l, l);
             light += uPointLightDiffuseColors[i] * max(dot(n, normalize(l)), 0.0) * 0.9 / (1.0 + dist2 / 160000.0);
         }
+#endif
     }
 
+    vec3 lit = albedo * light * 1.15;
+#ifndef LITE
     float rim = pow(1.0 - max(dot(n, -dir), 0.0), 4.0);
-    vec3 lit = albedo * light * 1.15
-             + uSunColor * shine * (uSpecular ? 0.35 : 0.17)
+    lit += uSunColor * shine * (uSpecular ? 0.35 : 0.17)
              + pow(uSkyBottom, vec3(2.2)) * rim * (uSpecular ? 0.45 : 0.10);
-    vec3 color = pow(toneMap(lit), vec3(1.0 / 2.2));
+#endif
+    vec3 color = toScreen(toneMap(lit));
     color = clamp(mix(vec3(dot(color, vec3(0.3, 0.59, 0.11))), color, 1.14), 0.0, 1.0);      // bright and clean, like an emoji
 
     float d = distance(world, eye) / uFogDistance;
@@ -239,7 +254,7 @@ void main() { gl_Position = uMatrix * vec4(aPosition, 1.0); }`;
 precision mediump float;
 void main() {}`;
 
-    let R = null, gl = null, shader = null;
+    let R = null, gl = null, shader = null, full = null, lite = null;
     let sky, flash, depth, vaoScreen, vaoDepth, shadowTex, shadowFbo;
     const shadowSize = 2048;
     let quiet = false, recording = false, uploaded = false, shadowReady = false, shadowsOn = true, enabled = true;
@@ -408,10 +423,36 @@ void main() {}`;
         gl.activeTexture(gl.TEXTURE0);
     }
 
+    function lightShader(frag) {
+        const s = new p5.Shader(R, VERT, frag);
+        s.init();
+        s.agUniforms = {};
+        SKY_NAMES.concat('uShadowMatrix', 'uShadowMap', 'uShadowOn', 'uFogDistance', 'uGone', 'uKeep', 'uGrid').forEach((n) => {
+            s.agUniforms[n] = gl.getUniformLocation(s._glProgram, n);
+        });
+        R._curShader = null;
+        s.useProgram();
+        gl.uniform1i(s.agUniforms.uShadowMap, SHADOW_UNIT);
+        return s;
+    }
+
+    // In p5 a glow stays on for everything drawn after it, frame after frame, until
+    // the whole picture is white. Here a new colour starts without any.
+    function glowEnds(r) {
+        const fill = r.fill;
+        r.fill = function () {
+            this.curEmissiveColor = [0, 0, 0, 0];
+            this._useEmissiveMaterial = false;
+            this._hasSetAmbient = false;
+            return fill.apply(this, arguments);
+        };
+    }
+
     return {
         ready: false,
 
         install(renderer) {
+            if (renderer && renderer.GL) glowEnds(renderer);
             if (!renderer || typeof WebGL2RenderingContext === 'undefined' || !(renderer.GL instanceof WebGL2RenderingContext)) return false;
             R = renderer;
             gl = R.GL;
@@ -426,15 +467,7 @@ void main() {}`;
                 gl.bindVertexArray(null);
                 createShadowMap();
 
-                shader = new p5.Shader(R, VERT, FRAG);
-                shader.init();
-                shader.agUniforms = {};
-                SKY_NAMES.concat('uShadowMatrix', 'uShadowMap', 'uShadowOn', 'uFogDistance', 'uGone', 'uKeep', 'uGrid').forEach((n) => {
-                    shader.agUniforms[n] = gl.getUniformLocation(shader._glProgram, n);
-                });
-                R._curShader = null;
-                shader.useProgram();
-                gl.uniform1i(shader.agUniforms.uShadowMap, SHADOW_UNIT);
+                shader = full = lightShader(FRAG);
             } catch (e) {
                 console.warn('[WorldLight] disabled, using p5 lighting:', e.message);
                 R._curShader = null;
@@ -462,7 +495,7 @@ void main() {}`;
         },
 
         begin() {
-            if (!this.ready || !enabled) return;
+            if (!this.ready) return;
             recording = true;
             uploaded = false;
             casterCount = 0;
@@ -531,9 +564,14 @@ void main() {}`;
         /** Distance at which things start melting into the sky. */
         setFog(distance) { fogDistance = distance; },
         setShadows(on) { shadowsOn = !!on; if (!on) shadowReady = false; },
-        /** false = hand lighting back to p5. The sky and fog colours stay in place. */
-        setEnabled(on) { enabled = !!on; },
-        /** Our own lighting is on (off on the slowest machines). */
+        /** true = the light version: same colours, no shine, rim or lamps. */
+        setLite(on) {
+            if (!this.ready) return;
+            if (on && !lite) lite = lightShader(FRAG.replace('#version 300 es', '#version 300 es\n#define LITE'));
+            shader = on ? lite : full;
+            enabled = !on;
+        },
+        /** There is power for extra lights (not on the slowest machines). */
         get lit() { return this.ready && enabled; },
         stats() { return { ready: this.ready, casters: casterCount, enabled, shadowsOn }; }
     };

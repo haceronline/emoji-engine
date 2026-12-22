@@ -263,6 +263,27 @@ async function main() {
         })
       }),
       async (page) => ({
+        name: 'play-lowest-quality-keeps-its-colors',
+        ok: await page.evaluate(async () => {
+          const was = CONFIG.gameMode, go = (mode) => window.dispatchEvent(new CustomEvent('antigravity-game-change', { detail: { mode } }));
+          AGWorld.setLite(true);
+          let ok = true;
+          for (const mode of ['DRIFT', 'PLATFORM', 'WALKER', 'DRIFT']) {
+            go(mode);
+            await new Promise((r) => setTimeout(r, 400));
+            const gl = _renderer.GL, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+            gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            let white = 0;
+            for (let k = 0; k < px.length; k += 4) if (px[k] > 250 && px[k + 1] > 250 && px[k + 2] > 250) white++;
+            ok = ok && white / (w * h) < 0.2;
+          }
+          AGWorld.setLite(false);
+          go(was);
+          await new Promise((r) => setTimeout(r, 400));
+          return ok;
+        })
+      }),
+      async (page) => ({
         name: 'play-collision-block-and-trigger-runtime',
         ok: await page.evaluate(() => {
           try {

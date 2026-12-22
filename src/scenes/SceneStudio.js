@@ -957,7 +957,7 @@ class SceneStudio {
 
     // ── Layout: the picture fills the window; the frame, what the panels leave ──
     layout() {
-        const phone = window.innerWidth <= 760, W = window.innerWidth, H = window.innerHeight;
+        const [W, H] = AGStage.room(), phone = W <= 760;
         const cinema = !!(this.playing || this.recorder || this.act);          // the panels step aside
         document.body.classList.toggle('sc-cinema', cinema);
         const rect = (id) => { const el = document.getElementById(id); return el && el.offsetWidth ? el.getBoundingClientRect() : null; };

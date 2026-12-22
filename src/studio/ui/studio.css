@@ -429,9 +429,9 @@ body.sc-recording #sc-left, body.sc-recording #sc-right { opacity: .35; pointer-
     #me-moves .ag-pill { flex: none; }
 
     #play-drawer { width: auto; right: 16px; }
-    #gs-top { padding: 7px 12px; left: 60px; }
-    .gs-stats { gap: 16px; } .gs-stats b { font-size: 17px; }
-    #gs-intro { bottom: 210px; width: 88vw; padding: 14px 16px; }
+    #gs-top { padding: 7px 12px; left: 60px; max-width: calc(100vw - 70px); box-sizing: border-box; }
+    .gs-stats { flex-wrap: wrap; gap: 4px clamp(8px, 3vw, 16px); } .gs-stats b { font-size: clamp(14px, 4.3vw, 17px); } .gs-stats div { gap: 5px; }
+    #gs-intro { bottom: 210px; left: calc(50% + 28px); width: calc(100vw - 84px); box-sizing: border-box; padding: 14px 16px; }
     .gs-goal { font-size: 28px; }
 
     #studio-timeline { left: 8px; right: 8px; bottom: 8px; }
