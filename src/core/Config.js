@@ -190,7 +190,7 @@ const CONFIG = {
 
         // Who never chose a look gets the smiling mannequin too.
         const c = data && data.colors;
-        if (c && data.meta && data.meta.skin === 'classic' && c.head === '#FFFFFF' && c.body === '#EEEEEE' && c.limb === '#2A2A2A') { delete data.colors; delete data.meta; delete data.face; }
+        if (c && data.meta && data.meta.skin !== 'mannequin' && data.meta.skin !== 'quadruped' && c.head === '#FFFFFF' && c.body === '#EEEEEE' && c.limb === '#2A2A2A') { delete data.colors; delete data.meta; delete data.face; }
 
         if (data) {
             try {

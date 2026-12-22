@@ -173,9 +173,18 @@ const PrefabLibrary = (() => {
     ];
 
     // Bump when recipes change: untouched models are refreshed, edited ones stay.
-    const VERSION = 4;
+    const VERSION = 5;
+    // Only what is seen counts: storing a model adds fields of the editor to it.
+    const xyz = (v) => v && { x: v.x, y: v.y, z: v.z };
+    const plain = (c) => {
+        const o = { id: c.id, type: c.type, params: c.params, color: c.color, pos: xyz(c.pos), rot: xyz(c.rot), scale: xyz(c.scale) };
+        if (c.visible === false) o.visible = false;
+        if (c.wireframe) o.wireframe = true;
+        if (c.children && c.children.length) o.children = c.children.map(plain);
+        return o;
+    };
     const signature = (model) => {
-        const seen = JSON.stringify([model.color, model.scale, model.children], (k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : (k === 'expanded' || k === 'collapsed' || k === 'emoji' ? undefined : v)));
+        const seen = JSON.stringify([model.color, xyz(model.scale), (model.children || []).map(plain)], (k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v));
         let h = 0;
         for (let i = 0; i < seen.length; i++) h = (Math.imul(h, 31) + seen.charCodeAt(i)) | 0;
         return h;
