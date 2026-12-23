@@ -102,18 +102,18 @@
 
         /** Every tile you can get to from where you start. */
         _flood() {
-            const env = this.g.environment, o = env._ground ? env._ground.pos : { x: -2560, z: -2560 }, p = this.g.playerPosition, cell = (v) => max(0, min(63, floor(v / 80)));
-            const first = cell(p.z - o.z) * 64 + cell(p.x - o.x), list = [first], seen = new Set(list);
+            const env = this.g.environment, o = env._ground ? env._ground.pos : { x: -2560, z: -2560 }, p = this.g.playerPosition, [NX, NZ] = env._ground ? AGTerrain.plotsOf(env._ground).map((n) => n * 8) : [64, 64], cell = (v, n) => max(0, min(n - 1, floor(v / 80)));
+            const first = cell(p.z - o.z, NZ) * NX + cell(p.x - o.x, NX), list = [first], seen = new Set(list);
             for (let i = 0; i < list.length; i++) {
-                const x = list[i] % 64, z = floor(list[i] / 64);
+                const x = list[i] % NX, z = floor(list[i] / NX);
                 [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => {
-                    const X = x + a, Z = z + b, k = Z * 64 + X;
-                    if (X < 0 || Z < 0 || X > 63 || Z > 63 || seen.has(k)) return;
+                    const X = x + a, Z = z + b, k = Z * NX + X;
+                    if (X < 0 || Z < 0 || X >= NX || Z >= NZ || seen.has(k)) return;
                     const wx = o.x + X * 80 + 40, wz = o.z + Z * 80 + 40, f = env.resolveCircleBlocksXZ(wx, wz, 42);
                     if (hypot(f.x - wx, f.z - wz) < 1) { seen.add(k); list.push(k); }
                 });
             }
-            this.reach = (x, z) => seen.has(cell(z - o.z) * 64 + cell(x - o.x));
+            this.reach = (x, z) => seen.has(cell(z - o.z, NZ) * NX + cell(x - o.x, NX));
         }
 
         /** A place to stand in a plot, with r around it, away from the ones taken. */
@@ -699,15 +699,16 @@
     big.onclick = () => look(false);
     window.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) look(!big.open); });
     const pen = map.firstChild.getContext('2d'), INK = { r: '#4a4f5e', T: '#7b86a8', H: '#c08a5b', s: '#d1698a', m: '#e0a04a', F: '#d9d3c4', p: '#4f9d5a', f: '#357a45', ',': '#5fae5c', '.': '#a9b0bd', b: '#ecd59a', d: '#dfb873', y: '#7d7468', k: '#5c6170', g: '#8d6f9c', l: '#4aa3e0', R: '#9c927f', c: '#4f9d5a', '~': '#4aa3e0' };
+    const sizeOf = (ground) => (ground ? AGTerrain.plotsOf(ground) : [8, 8]);
+    const tiles = (c, ground, S) => { const [W, H] = sizeOf(ground); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { c.fillStyle = INK[((ground && ground.plots[y]) || '')[x]] || '#6b7180'; c.fillRect(x * S, y * S, S + 1, S + 1); } };
     let base = null, baseOf = null, plan = null, planOf = null;
     /** The town from above, with its houses, fences and trees: only for the big one. */
     function draft(g, S) {
         const ground = g.environment._ground, o = ground ? ground.pos : { x: -2560, z: -2560 }, k = S / PLOT, key = `${S}:${g.environment.obstacles.length}`;
         if (planOf === key && plan) return plan;
-        planOf = key; plan = document.createElement('canvas'); plan.width = plan.height = S * 8;
+        planOf = key; plan = document.createElement('canvas'); [plan.width, plan.height] = sizeOf(ground).map((n) => n * S);
         const c = plan.getContext('2d');
-        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { c.fillStyle = INK[((ground && ground.plots[y]) || '')[x]] || '#6b7180'; c.fillRect(x * S, y * S, S + 1, S + 1); }
-        c.fillStyle = '#160b3a3d'; c.fillRect(0, 0, S * 8, S * 8);
+        tiles(c, ground, S); c.fillStyle = '#160b3a3d'; c.fillRect(0, 0, plan.width, plan.height);
         g.environment._solids.filter((q) => q.collision && q.collision.aabb).forEach((q) => {
             const h = q.collision.aabb.halfExtents, w = Math.max(3, h.x * 2 * k), d = Math.max(3, h.z * 2 * k), x = (q.pos.x - o.x) * k, y = (q.pos.z - o.z) * k, id = q.assetId || '';
             if (/Tree|Palm|Cact|Bush|Agave|Plant/i.test(id)) { c.fillStyle = '#1d6b4a'; c.beginPath(); c.arc(x, y, Math.max(w, d, S / 14) * .7, 0, 7); c.fill(); return; }
@@ -720,21 +721,24 @@
     }
     const small = pen;
     function paintBig(g) {
-        const c = big.firstChild, side = Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1) / 8) * 8;
-        if (!side) return;
-        if (c.width !== side) c.width = c.height = side;
-        paint(g, c.getContext('2d'), side / 8);
+        const c = big.firstChild, [W, H] = sizeOf(g.environment._ground), S = Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1) / W);
+        c.style.setProperty('--wide', W / H);
+        if (!S) return;
+        if (c.width !== S * W || c.height !== S * H) { c.width = S * W; c.height = S * H; }
+        paint(g, c.getContext('2d'), S);
         big.children[1].textContent = `${g.mundo.now ? g.mundo.now.icon : '🏆'}  ${map.lastChild.textContent}`;
     }
     function paint(g, pen = small, S = 33) {
-        const k = pen === small ? 1 : S / 33 * .62, m = g.mundo, ground = g.environment._ground, o = ground ? ground.pos : { x: -2560, z: -2560 }, at = (q) => [(q.x - o.x) / PLOT * S, (q.z - o.z) / PLOT * S];
+        const k = pen === small ? 1 : S / 33 * .62, m = g.mundo, ground = g.environment._ground, o = ground ? ground.pos : { x: -2560, z: -2560 }, [W, H] = sizeOf(ground), me = g.playerPosition;
+        // The little one shows eight plots around you; what you look for waits at its edge.
+        const near = pen === small, L = near ? max(0, min(W - 8, (me.x - o.x) / PLOT - 4)) : 0, T = near ? max(0, min(H - 8, (me.z - o.z) / PLOT - 4)) : 0, hold = (v) => (near ? max(9, min(8 * S - 9, v)) : v);
+        const at = (q) => [((q.x - o.x) / PLOT - L) * S, ((q.z - o.z) / PLOT - T) * S];
         if (pen !== small) pen.drawImage(draft(g, S), 0, 0);
         else if (baseOf !== ground) {
-            baseOf = ground; base = document.createElement('canvas'); base.width = base.height = 264;
-            const c = base.getContext('2d');
-            for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { c.fillStyle = INK[((ground && ground.plots[y]) || '')[x]] || '#6b7180'; c.fillRect(x * S, y * S, S, S); }
+            baseOf = ground; base = document.createElement('canvas'); base.width = W * S; base.height = H * S;
+            tiles(base.getContext('2d'), ground, S);
         }
-        if (pen === small) pen.drawImage(base, 0, 0);
+        if (pen === small) pen.drawImage(base, -L * S, -T * S);
         const dot = (q, color, r) => { r *= k; const [x, y] = at(q); pen.fillStyle = '#111114'; pen.beginPath(); pen.arc(x, y, r + 3, 0, 7); pen.fill(); pen.fillStyle = color; pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fill(); };
         g.environment.getCollectibles().forEach((c) => { if (!c.metadata.collected) dot(c.pos, GOLD, 3); });
         m.cepas.forEach((c) => { if (!c.found) dot(c, F.CEPAS[c.id].color, 6); });
@@ -745,7 +749,7 @@
         Object.values(m.bosses).forEach((b) => { if (b.state !== 'gone') (b.id !== 'ojo' || m.bosses.cara.state === 'gone') && pen.fillText({ dompe: '👹', cara: '👺', ojo: '👁️' }[b.id], ...at(b)); });
         if (m.trip > 0) m.zetas.forEach((z) => { if (!z.got && z.realm === m.realm) dot(z, '#ffffff', 7); }); else if (m.step === 3) m.frogs.forEach((f) => m.zetas.some((z) => z.realm === f.n && !z.got) && pen.fillText('🐸', ...at(f)));
         const to = m.target();
-        if (to) { const [x, y] = at(to); pen.strokeStyle = '#ffffff'; pen.lineWidth = 5 * k; pen.beginPath(); pen.arc(x, y, (13 + sin(performance.now() / 160) * 4) * k, 0, 7); pen.stroke(); }
+        if (to) { const [x, y] = at(to).map(hold); pen.strokeStyle = '#ffffff'; pen.lineWidth = 5 * k; pen.beginPath(); pen.arc(x, y, (13 + sin(performance.now() / 160) * 4) * k, 0, 7); pen.stroke(); }
         const [x, y] = at(g.playerPosition);
         pen.save(); pen.translate(x, y); pen.rotate(PI - g.body.facing); pen.scale(k, k); pen.fillStyle = '#ffffff'; pen.strokeStyle = '#111114'; pen.lineWidth = 4; pen.beginPath(); pen.moveTo(0, -14); pen.lineTo(10, 10); pen.lineTo(0, 5); pen.lineTo(-10, 10); pen.closePath(); pen.stroke(); pen.fill(); pen.restore();
         map.lastChild.textContent = `🛰️ ${new Date().toLocaleTimeString('es-MX', { hour12: false })}`;                    // the atomic clock

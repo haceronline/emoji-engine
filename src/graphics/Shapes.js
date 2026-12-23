@@ -41,9 +41,9 @@ const AGShapes = (function () {
     }
 
     // A sphere pulled apart into eight corners: flat faces, round edges.
-    function round(o, { w, h, d, r }) {
+    function round(o, { w, h, d, r, fine }) {
         r = Math.max(0.01, Math.min(r, w / 2, h / 2, d / 2));
-        const k = 2, rows = [];
+        const k = fine && Math.min(w, h, d) > 12 ? 4 : 2, rows = [];
         const cx = w / 2 - r, cy = h / 2 - r, cz = d / 2 - r;
         for (let half = 0; half < 2; half++) for (let i = 0; i <= k; i++) {
             const lat = (half + i / k) * Math.PI / 2, ny = -Math.cos(lat), s = Math.sin(lat), row = [];
@@ -66,7 +66,8 @@ const AGShapes = (function () {
         });
     }
 
-    function lathe(o, { p, n = 20, smooth }) {
+    function lathe(o, { p, n = 20, smooth, fine }) {
+        if (fine && n > 6) n = Math.min(40, Math.round(n * 1.8));
         const mid = (Math.min(...p.map((q) => q[1])) + Math.max(...p.map((q) => q[1]))) / 2;
         const segment = [];
         for (let i = 0; i < p.length - 1; i++) {
@@ -143,12 +144,12 @@ const AGShapes = (function () {
     }
 
     // Icosphere with a seeded bump on each vertex. Rocks are faceted; leaves are soft.
-    function lump(o, { shape, seed = 1 }) {
+    function lump(o, { shape, seed = 1, fine }) {
         const t = (1 + Math.sqrt(5)) / 2, unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
         const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(unit);
         let f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
         const rock = shape === 'rock';
-        for (let pass = 0; pass < (rock ? 1 : 2); pass++) {
+        for (let pass = 0; pass < (rock ? 1 : 2) + (fine ? 1 : 0); pass++) {
             const mids = {}, next = [];
             const mid = (a, b) => {
                 const key = a < b ? `${a}_${b}` : `${b}_${a}`;
@@ -163,7 +164,7 @@ const AGShapes = (function () {
         }
         const wave = (q) => Math.sin(q[0] * 5.1 + seed * 1.7) * Math.sin(q[1] * 4.3 + seed * 2.9) * Math.sin(q[2] * 4.7 + seed * 0.7);
         const pos = v.map((q) => {
-            const k = 1 + wave(q) * (rock ? 0.5 : 0.2);
+            const k = 1 + wave(q) * (rock ? 0.5 : 0.2) + (fine ? (rock ? 0.05 : 0.11) * Math.sin(q[0] * 17 + seed) * Math.sin(q[1] * 19 + seed * 2) * Math.sin(q[2] * 16 + 1) : 0);
             return q.map((x) => x * k);
         });
         if (rock) { f.forEach((t3) => o.flat(t3.map((i) => pos[i]))); return; }

@@ -10,7 +10,6 @@
 
 const GridTilePropFactory = (() => {
     const CODE = { floor: '.', grass: ',', sand: ':', wood: 'w', road: 'r', water: '~' };
-    const N = 64;
     const flat = () => ({ x: 0, y: 0, z: 0 }), one = () => ({ x: 1, y: 1, z: 1 });
     const collision = (type, x, y, z, extra) => ({ type, aabb: { offset: flat(), halfExtents: { x, y, z } }, ...extra });
 
@@ -86,11 +85,13 @@ const GridTilePropFactory = (() => {
     function buildAll(cells, assets, opts = {}) {
         const { TILE, SIDE, PLOT, HALF } = MapZones, GROUNDS = GridAuthoringCatalog.GROUNDS;
         const X0 = opts.OFFSET_X !== undefined ? opts.OFFSET_X : -HALF, Z0 = opts.OFFSET_Z !== undefined ? opts.OFFSET_Z : -HALF;
-        const tiles = Array.from({ length: N }, () => new Array(N).fill(' ')), plots = Array.from({ length: SIDE }, () => new Array(SIDE).fill(' '));
+        // As big as its drawing, and never less than 8×8 plots.
+        const reach = (at, size) => Math.max(SIDE, ...cells.map((c) => c[at] + (c[size] || 1))), W = opts.wide || reach('x', 'w'), H = opts.deep || reach('y', 'h'), NX = W * SIDE, NZ = H * SIDE;
+        const tiles = Array.from({ length: NZ }, () => new Array(NX).fill(' ')), plots = Array.from({ length: H }, () => new Array(W).fill(' '));
         const props = [], walls = { big: new Map(), small: new Map() }, dry = new Set();
         const paint = (kind, x, y, w, h) => {
             if (!CODE[kind]) return;
-            for (let j = Math.max(0, y); j < Math.min(N, y + h); j++) for (let i = Math.max(0, x); i < Math.min(N, x + w); i++) tiles[j][i] = CODE[kind];
+            for (let j = Math.max(0, y); j < Math.min(NZ, y + h); j++) for (let i = Math.max(0, x); i < Math.min(NX, x + w); i++) tiles[j][i] = CODE[kind];
         };
         const add = (cell, tx, ty, w, h) => {                     // tx, ty, w, h in tiles of the world
             const p = thing(cell, X0 + (tx + w / 2) * TILE, Z0 + (ty + h / 2) * TILE, assets);
@@ -105,7 +106,7 @@ const GridTilePropFactory = (() => {
                 AGContracts.assertMapInstance(DataModel.createMapInstance({ assetId: c.type, mode: opts.mode || 'WALKER',
                     transform: { position: { x: X0 + c.x * PLOT, y: 0, z: Z0 + c.y * PLOT }, rotation: flat(), scale: one() } }), 'GridTilePropFactory.buildAll');
             }
-            for (let j = c.y; j < Math.min(SIDE, c.y + c.h); j++) for (let i = c.x; i < Math.min(SIDE, c.x + c.w); i++) plots[j][i] = CODE[ground] || ' ';
+            for (let j = c.y; j < Math.min(H, c.y + c.h); j++) for (let i = c.x; i < Math.min(W, c.x + c.w); i++) plots[j][i] = CODE[ground] || ' ';
             paint(ground, tx, ty, c.w * SIDE, c.h * SIDE);
             (c.sub || []).forEach((s) => { if (GROUNDS[s.type] || s.ground) paint(GROUNDS[s.type] ? s.type : s.ground, tx + s.x, ty + s.y, s.w || 1, s.h || 1); });
             (c.sub || []).forEach((s) => {
@@ -130,8 +131,8 @@ const GridTilePropFactory = (() => {
         }));
 
         // Water is solid, except under a bridge. As few boxes as possible.
-        const taken = new Set(), wet = (i, j) => i < N && j < N && tiles[j][i] === '~' && !dry.has(`${i}_${j}`) && !taken.has(`${i}_${j}`);
-        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const taken = new Set(), wet = (i, j) => i < NX && j < NZ && tiles[j][i] === '~' && !dry.has(`${i}_${j}`) && !taken.has(`${i}_${j}`);
+        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
             if (!wet(i, j)) continue;
             let w = 1, h = 1;
             while (wet(i + w, j)) w++;

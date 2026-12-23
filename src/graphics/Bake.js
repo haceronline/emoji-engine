@@ -55,13 +55,31 @@ const AGBake = (function () {
         Plane: [{ shape: 'round', w: 50, h: 50, d: 1, r: 0.2 }], Ellipsoid: [ball, { x: 40 / 30, y: 28 / 30, z: 32 / 30 }], Torus: [{ shape: 'torus', r: 24, t: 8, n: 20 }]
     };
 
+    // What a surface is made of, for the shader of the world (WorldLight.js). It travels where
+    // a texture would have its coordinates, which these meshes do not use.
+    const MATTER = { none: 0, sand: 1, asphalt: 2, paving: 3, grass: 4, wood: 5, water: 6, plaster: 7, metal: 8, glass: 9, paint: 10, leaf: 11, glow: 12, rock: 13, rubber: 14 };
+    const KNOWN = { '#8d949e': 'metal', '#a3aab4': 'metal', '#9aa3ad': 'metal', '#d8dbe0': 'metal', '#a5d3e2': 'glass', '#d8f0f6': 'glass', '#2e3a48': 'glass', '#3d4a5c': 'glass', '#ffedb8': 'glow', '#b07c4f': 'wood', '#7b5639': 'wood', '#8a5a3c': 'wood', '#8a6242': 'wood', '#8d6d4d': 'wood', '#2f3138': 'rubber', '#24262d': 'rubber', '#b3b0a7': 'paving', '#6fb8d6': 'water', '#8fcbe2': 'water' };
+    const PAINTED = /^(Car|Pickup|Lowrider|Bike|Hydrant|Mailbox|Vending|GasPump|Barrel|Arcade|HotDogs)/, BUILT = /^(Casita|CityHall|Church|Silo|Shop|House|Bldg|Shutter|Taller|Taqueria|Arch|Temple|Median|Fountain|Wall)/;
+    const matter = (o, kind) => {
+        if (o.params && o.params.matter) return MATTER[o.params.matter] || 0;
+        const known = KNOWN[String(o.color).toLowerCase()];
+        if (known) return MATTER[known];
+        if (o.params && o.params.shape === 'leaf') return MATTER.leaf;
+        if (o.params && o.params.shape === 'rock') return MATTER.rock;
+        return PAINTED.test(kind) ? MATTER.paint : BUILT.test(kind) ? MATTER.plaster : 0;
+    };
+
     class Mesh {
-        constructor() { this.v = []; this.n = []; this.c = []; this.f = []; }
+        constructor() { this.v = []; this.n = []; this.c = []; this.f = []; this.u = []; this.matter = 0; this.fine = false; }
+
+        /** What comes next is made of this (a key of MATTER). */
+        of(name) { this.matter = MATTER[name] || 0; return this; }
 
         vertex(x, y, z, nx, ny, nz, color, shade = 1) {
             this.v.push(new p5.Vector(x, y, z));
             this.n.push(new p5.Vector(nx, ny, nz));
             this.c.push(Math.min(1, color[0] / 255 * shade), Math.min(1, color[1] / 255 * shade), Math.min(1, color[2] / 255 * shade), 1);
+            this.u.push(10 + this.matter, 0);
             return this.v.length - 1;
         }
 
@@ -78,7 +96,7 @@ const AGBake = (function () {
 
         /** An AGShapes shape through a matrix. `tint(color, x, y, z, ny)` may repaint each point. */
         part(params, matrix, color, tint = null) {
-            const g = AGShapes.geometry(params);
+            const g = AGShapes.geometry(this.fine ? { ...params, fine: 1 } : params);
             if (!g) return this;
             const m = matrix || IDENTITY, base = this.v.length, k = colorOf(color);
             const s = [0, 1, 2].map((c) => m[c] * m[c] + m[4 + c] * m[4 + c] + m[8 + c] * m[8 + c] || 1);
@@ -96,12 +114,13 @@ const AGBake = (function () {
 
         /** A model from MODEL (its own position is ignored). */
         model(object, matrix = null, shade = 1, paint = null) {
-            const first = this.v.length, parts = [];
+            const kind = String(object.id || ''), was = this.matter, first = this.v.length, parts = [];
             const walk = (o, m, root) => {
                 if (o.visible === false) return;
                 const from = this.v.length;
                 const here = times(m, place(root ? null : o.pos, root ? null : o.rot, root ? null : o.scale));
                 const c = colorOf(paint && paint[String(o.color).toLowerCase()] || o.color), k = shade === 1 ? c : c.map((x) => Math.min(255, x * shade));
+                this.matter = matter(o, kind);
                 if (o.type === 'Shape') this.part(o.params, here, k);
                 else if (o.type === 'Sphere') { const r = 30 * Math.max(Math.hypot(here[0], here[4], here[8]), Math.hypot(here[1], here[5], here[9])); this.part(ORBS[r < 9 ? 0 : r < 26 ? 1 : 2], here, k); }
                 else if (PRIMITIVE[o.type]) this.part(PRIMITIVE[o.type][0], PRIMITIVE[o.type][1] ? times(here, place(null, null, PRIMITIVE[o.type][1])) : here, k);
@@ -109,6 +128,7 @@ const AGBake = (function () {
                 (o.children || []).forEach((q) => walk(q, here, false));
             };
             walk(object, IDENTITY, true);
+            this.matter = was;
             this._light(first, parts);
             if (matrix) this._move(first, matrix);
             return this;
@@ -144,11 +164,11 @@ const AGBake = (function () {
             g.vertices = this.v;
             g.vertexNormals = this.n;
             g.vertexColors = this.c;
-            g.uvs = new Array(this.v.length * 2).fill(0);
+            g.uvs = this.u;
             g.faces = this.f;
             g.gid = `bake|${id}`;
             solid(g);
-            this.v = this.n = this.c = this.f = null;
+            this.v = this.n = this.c = this.f = this.u = null;
             return g;
         }
     }
@@ -200,13 +220,22 @@ const AGBake = (function () {
             assets.clear();
         },
 
-        /** Mesh of a registry model. `shade` 0-3 gives small colour differences. */
-        asset(id, shade = 0) {
-            const key = `${id}|${shade & 3}`;
+        /** Extra parts of a model seen from near: (definition) => parts (Detail.js of CABALLO MODE). */
+        details: null,
+
+        /** Mesh of a registry model. `shade` 0-3 gives small colour differences; `near`: with everything it has. */
+        asset(id, shade = 0, near = false) {
+            const key = `${id}|${shade & 3}${near ? '|near' : ''}`;
+            if (near && !assets.has(key)) {                     // at most one a frame: nobody waits for a model
+                if (this._made === frameCount) return this.asset(id, shade);
+                this._made = frameCount;
+            }
             if (!assets.has(key)) {
                 const def = this.definition(id), swap = PAINT[String(id).split('_')[0]], paint = swap && {};
                 if (swap) Object.keys(swap).forEach((c) => { paint[c] = swap[c][shade & 3]; });
-                assets.set(key, def ? this.mesh().model(def.model, null, swap ? 1 : SHADES[shade & 3], paint).done(key) : null);
+                const m = def && this.mesh(), more = near && def && this.details && this.details(def);
+                if (near && def) m.fine = true;
+                assets.set(key, def ? m.model(more ? { ...def.model, children: [...(def.model.children || []), ...more] } : def.model, null, swap ? 1 : SHADES[shade & 3], paint).done(key) : null);
             }
             return assets.get(key);
         }

@@ -3,13 +3,13 @@
 // front page, and lets the checks finish every map on their own.
 
 const AGPilot = (() => {
-    const N = 64, T = 80;
+    const T = 80;
 
     /** Points from `from` to `to` that keep clear of everything solid, or null. */
     function route(env, from, to, radius) {
         const g = env._ground;
         if (!g) return [to];
-        const X = g.pos.x, Z = g.pos.z, cell = (p) => [Math.max(0, Math.min(N - 1, Math.floor((p.x - X) / T))), Math.max(0, Math.min(N - 1, Math.floor((p.z - Z) / T)))];
+        const X = g.pos.x, Z = g.pos.z, [N, M] = AGTerrain.plotsOf(g).map((n) => n * 8), cell = (p) => [Math.max(0, Math.min(N - 1, Math.floor((p.x - X) / T))), Math.max(0, Math.min(M - 1, Math.floor((p.z - Z) / T)))];
         const id = (x, z) => z * N + x, mid = (k) => ({ x: X + (k % N + 0.5) * T, z: Z + (Math.floor(k / N) + 0.5) * T });
         const open = (k) => { const p = mid(k), f = env.resolveCircleBlocksXZ(p.x, p.z, radius); return Math.hypot(f.x - p.x, f.z - p.z) < 1; };
         const a = id(...cell(from)), b = id(...cell(to)), back = new Map([[a, -1]]), queue = [a];
@@ -17,7 +17,7 @@ const AGPilot = (() => {
             const k = queue.shift(), x = k % N, z = Math.floor(k / N);
             [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([i, j]) => {
                 const n = id(x + i, z + j);
-                if (x + i < 0 || x + i >= N || z + j < 0 || z + j >= N || back.has(n) || (n !== b && !open(n))) return;
+                if (x + i < 0 || x + i >= N || z + j < 0 || z + j >= M || back.has(n) || (n !== b && !open(n))) return;
                 back.set(n, k); queue.push(n);
             });
         }

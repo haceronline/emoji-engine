@@ -335,7 +335,8 @@ class Environment {
         }
         // Nobody walks off the edge of a map.
         const g = this._ground, e = g && typeof AGTerrain !== 'undefined' ? (g.around === 'sea' ? 0 : AGTerrain.EDGE - 8) : 0;
-        this._limits = g && typeof AGTerrain !== 'undefined' ? [g.pos.x - e, g.pos.x + AGTerrain.SPAN + e, g.pos.z - e, g.pos.z + AGTerrain.SPAN + e] : null;
+        const size = g && typeof AGTerrain !== 'undefined' ? AGTerrain.span(g) : null;
+        this._limits = size ? [g.pos.x - e, g.pos.x + size[0] + e, g.pos.z - e, g.pos.z + size[1] + e] : null;
         this._stale = true;
     }
 
@@ -393,7 +394,7 @@ class Environment {
             if (o.rot.x) rotateX(o.rot.x);
             if (o.rot.z) rotateZ(o.rot.z);
             scale(o.scale.x * k, o.scale.y * k, o.scale.z * k);
-            model(AGBake.asset(o.assetId, o.shade || 0));
+            model(AGBake.asset(o.assetId, o.shade || 0, AGEdition.on && z - r < 1500 && !this.shrink && AGWorld.lit));
             pop();
         }
     }

@@ -10,30 +10,31 @@ class StreetLife {
         const g = env._ground;
         if (!g || typeof MapZones === 'undefined') return;
         const plots = g.plots, X = g.pos.x, Z = g.pos.z, road = (x, y) => (plots[y] || '')[x] === 'r', rnd = (a, b) => MapZones.hash(a, b, 21);
-        for (let i = 0; i < 8; i++) [0, 1].forEach((up) => {
-            if (![0, 1, 2, 3, 4, 5, 6, 7].every((k) => (up ? road(i, k) : road(k, i)))) return;
+        const [PX, PZ] = AGTerrain.plotsOf(g), far = PX > 8 || PZ > 8;
+        for (let i = 0; i < Math.max(PX, PZ); i++) [0, 1].forEach((up) => {
+            if (i >= (up ? PX : PZ) || !Array.from({ length: up ? PZ : PX }, (_, k) => k).every((k) => (up ? road(i, k) : road(k, i)))) return;
             [-1, 1].forEach((side) => {
-                if (this.cars.length < 6) this.cars.push({ pickup: g.around === 'desert' && this.cars.length % 2 === 0, up, side, at: rnd(i, up * 2 + side + 1) * 9000 - 2000, line: (up ? X : Z) + i * 640 + 320 + side * 118, from: (up ? Z : X) - 3400, long: 5120 + 6800, speed: 0, top: 330 + rnd(i + 9, side + 1) * 130, shade: Math.floor(rnd(i, side + 4) * 4), x: 0, z: 0 });
+                if (this.cars.length < (far ? 12 : 6)) this.cars.push({ pickup: g.around === 'desert' && this.cars.length % 2 === 0, up, side, at: rnd(i, up * 2 + side + 1) * 9000 - 2000, line: (up ? X : Z) + i * 640 + 320 + side * 118, from: (up ? Z : X) - 3400, long: 5120 + 6800, speed: 0, top: 330 + rnd(i + 9, side + 1) * 130, shade: Math.floor(rnd(i, side + 4) * 4), x: 0, z: 0 });
             });
         });
         // A stroll along each stretch of pavement.
         const walks = [];
-        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        for (let y = 0; y < PZ; y++) for (let x = 0; x < PX; x++) {
             if (!road(x, y)) continue;
             [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([a, b]) => {
-                if (road(x + a, y + b) || x + a < 0 || x + a > 7 || y + b < 0 || y + b > 7) return;
+                if (road(x + a, y + b) || x + a < 0 || x + a >= PX || y + b < 0 || y + b >= PZ) return;
                 const cx = X + x * 640 + 320 + a * 280, cz = Z + y * 640 + 320 + b * 280;
                 walks.push(a ? { x: cx, z: cz, ax: 0, az: 1 } : { x: cx, z: cz, ax: 1, az: 0 });
             });
         }
-        const want = Math.min(AGEdition.on ? 12 : 7, Math.floor(walks.length / 3));
+        const want = Math.min((AGEdition.on ? 12 : 7) * (far ? 2 : 1), Math.floor(walks.length / 3));
         for (let i = 0; i < want; i++) {
             const w = walks[Math.floor((i + 0.5) / want * walks.length)];
             this.people.push(new NPC({ id: `walk_${i}`, x: w.x, z: w.z, walk: w, speed: 70 + rnd(i, 3) * 40, color: ['#e0529c', '#5b7cfa', '#ffd24a', '#6ee7a8'][i % 4] }));
         }
         // Animals: pets in the city, others where there is no street.
         const greens = [];
-        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (/[,:]/.test((plots[y] || '')[x] || '')) greens.push([X + x * 640 + 320, Z + y * 640 + 320]);
+        for (let y = 0; y < PZ; y++) for (let x = 0; x < PX; x++) if (/[,:]/.test((plots[y] || '')[x] || '')) greens.push([X + x * 640 + 320, Z + y * 640 + 320]);
         const kinds = want ? ['dog', 'cat', 'bunny', 'fox'] : ['horse', 'cow', 'lion', 'giraffe'];
         for (let i = 0; i < Math.min(4, greens.length); i++) {
             const [x, z] = greens[Math.floor((i + 0.5) / 4 * greens.length) % greens.length];

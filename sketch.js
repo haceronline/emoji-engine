@@ -82,6 +82,7 @@ function draw() {
 // Keeps the game smooth on slow GPUs: after 1.5 s below ~38 fps, drop one step.
 // Steps only go down, so quality never oscillates while playing.
 const QUALITY_STEPS = [
+    () => AGWorld.setGlow(false),
     () => setDensity(1),
     () => AGWorld.setShadows(false),
     () => setDensity(0.6),
