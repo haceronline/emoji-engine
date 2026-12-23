@@ -569,6 +569,7 @@
     wrap(Environment.prototype, 'topOf', function (run, o) { return /^Fence/.test(o.assetId || '') ? o.collision.aabb.halfExtents.y : run(o); });
     function rail(g, dt) {
         const b = g.body, p = b.pos, was = g._rail || 0;
+        if ((g._hop = max(0, (g._hop || 0) - dt)) > 0) { g._rail = 0; g._on = null; return; }
         let o = b.grounded && p.y < -30 && !g.mundo.car && g.environment._solids.find((s) => { if (!/^Fence/.test(s.assetId || '')) return false; const h = s.collision.aabb.halfExtents; return abs(p.x - s.pos.x) < h.x + 16 && abs(p.z - s.pos.z) < h.z + 16 && abs(h.y + p.y) < 14; });
         // Coming down close to one, the hooves find it.
         if (!o && !was && !b.grounded && b.vy > 0 && !g.mundo.car) {
@@ -588,12 +589,22 @@
         if (want.amount > 0.5 && abs(want[thin]) > 0.86) { g._rail = 0; return; }                         // you want to get down
         if (!was) { const f = long === 'x' ? sin(b.facing) : cos(b.facing); g._way = Math.sign(abs(b[v]) > 60 ? b[v] : f) || 1; drum('scratch'); g.fx.pop('🛹', p.x, p.y - 190, p.z, true); hype(3); }
         if (want.amount > 0.5 && abs(want[long]) > 0.8) g._way = Math.sign(want[long]);
+        // A wall against the fence: jump off to the side with room, never push for ever.
+        g._halt = was && g._at && abs(p[long] - g._at[long]) < 120 * dt ? (g._halt || 0) + dt : 0;
+        g._at = { x: p.x, z: p.z };
+        if (g._halt > 0.12) {
+            const room = (d) => !g.environment.resolveCircleBlocksXZ(p.x + (thin === 'x' ? d : 0), p.z + (thin === 'z' ? d : 0), 40).collided;
+            const side = room(130) ? 1 : room(-130) ? -1 : 0;
+            b.vy = -900; b.grounded = false; b[`v${thin}`] = side * 420; b[v] = side ? 0 : -g._way * 520;
+            g._rail = g._halt = 0; g._on = null; g._hop = 0.7; g.fx.burst(p.x, p.y, p.z, GOLD, 8, 300, 8); hype(2);
+            return;
+        }
         p[thin] += (o.pos[thin] - p[thin]) * (1 - Math.exp(-16 * dt));
         b[`v${thin}`] = 0; b[v] = g._way * max(620, abs(b[v]));
         b.facing = toward(b.facing, long === 'x' ? g._way * HALF_PI : g._way > 0 ? 0 : PI, 1 - Math.exp(-14 * dt));
         g._rail = was + dt;
         g.fx.burst(p.x - (long === 'x' ? g._way * 30 : 0), p.y - 4, p.z - (long === 'z' ? g._way * 30 : 0), random() < 0.5 ? GOLD : '#ff3d8b', 1, 260, 6);
-        if (floor(g._rail / 0.3) > floor(was / 0.3)) { g.earn(20, p.x, p.y - 150, p.z); drum('hat', 1.4); hype(1); }
+        if (g._rail < 6 && floor(g._rail / 0.3) > floor(was / 0.3)) { g.earn(20, p.x, p.y - 150, p.z); drum('hat', 1.4); hype(1); }
     }
 
     wrap(w, '_trample', function (run, dt) {
