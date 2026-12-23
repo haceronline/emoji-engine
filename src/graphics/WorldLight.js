@@ -17,7 +17,14 @@ const AGWorld = (function () {
 
     const SHADOW_UNIT = 7;
     const SMALL = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900;      // a phone: smooth comes first
-    const RICH = AGEdition.on && !SMALL;     // CABALLO MODE looks its best: materials, clouds, more lamps and a glow around the neon
+    // No graphics card (Chrome with hardware acceleration off), or a computer that was too slow for it last time: the light version.
+    const WEAK = AGEdition.on && !SMALL && (() => {
+        try { const last = JSON.parse(localStorage.getItem('ag_quality')); if (last && last.step > 1 && Date.now() - last.at < 3 * 86400000) return true; } catch (e) { /* storage blocked */ }
+        const gl = document.createElement('canvas').getContext('webgl2'), info = gl && gl.getExtension('WEBGL_debug_renderer_info'), name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+        if (gl) { const drop = gl.getExtension('WEBGL_lose_context'); if (drop) drop.loseContext(); }
+        return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    })();
+    const RICH = AGEdition.on && !SMALL && !WEAK;     // CABALLO MODE looks its best: materials, clouds, more lamps and a glow around the neon
     const LAMPS = RICH ? 10 : 6;
     const SHADOW_RADIUS = RICH ? 1700 : 1100;   // world units covered around the camera target
     const SHADOW_DEPTH = 3000;
