@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- Made by scripts/make-caballo.mjs from index.html: edit that one. -->
-<html lang="en" data-page="play">
+<!-- Made by scripts/make-caballo.mjs: edit that one. -->
+<html lang="es" data-edition="caballo">
 
 <head>
     <meta charset="utf-8" />
@@ -8,116 +8,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
 
     <title>Caballo Mode 🐴 Emoji Engine</title>
-    <meta name="description" content="All horse, all hip hop. Gallop, flip and smash through 7 games in your browser. An edition of Emoji Engine.">
+    <meta name="description" content="Puro caballo, puro hip hop. Un mundo abierto en Ciudad Constitución: haz ejercicio, haz dinero, produce tu beat y GANA EL JUEGO. Una edición de Emoji Engine.">
+    <meta name="theme-color" content="#0a0622">
     <meta property="og:title" content="Caballo Mode 🐴 Emoji Engine">
-    <meta property="og:description" content="All horse, all hip hop. Gallop, flip and smash through 7 games in your browser. An edition of Emoji Engine.">
+    <meta property="og:description" content="Puro caballo, puro hip hop. Un mundo abierto en Ciudad Constitución: haz ejercicio, haz dinero, produce tu beat y GANA EL JUEGO. Una edición de Emoji Engine.">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1.5 29.5 9v14L16 30.5 2.5 23V9z' fill='%23ffc93c'/%3E%3Cpath d='M16 1.5 29.5 9 16 16.5 2.5 9z' fill='%23ffe28a'/%3E%3Cpath d='M29.5 9v14L16 30.5v-14z' fill='%23f0a92b'/%3E%3Cpath d='M6.2 15.2v3.2M11.6 18.2v3.2' stroke='%233b2a12' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M5.8 21.3q3 5 6.4 3.6' stroke='%233b2a12' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-    <link rel="prefetch" href="cinematic/">
     <link rel="prefetch" href="map/">
-    <link rel="prefetch" href="model/">
-    <link rel="prefetch" href="move/">
     <link rel="prefetch" href="me/">
-    <link rel="stylesheet" href="src/studio/ui/studio.css">
-
+    <link rel="stylesheet" href="src/caballo/caballo.css">
     <style>
-        /* Settings can letterbox the view: keep it centred. */
-        body { margin: 0; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100dvh; }
+        html, body { margin: 0; height: 100%; overflow: hidden; background: linear-gradient(#070422, #701868); font-family: system-ui, sans-serif; }
+        body > iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #0a0622; }
+        #cs-bar { position: fixed; z-index: 1300; left: 0; right: 0; top: 0; height: 3px; pointer-events: none; opacity: 0; transition: opacity .25s; background: linear-gradient(90deg, #ff3d8b, #19d3c5, #ffc21a, #ff3d8b); background-size: 200% 100%; box-shadow: 0 0 12px #ff3d8b; }
+        #cs-bar.on { opacity: 1; animation: cs-bar 1s linear infinite; }
+        @keyframes cs-bar { to { background-position: -200% 0; } }
+        @media (prefers-reduced-motion: reduce) { #cs-bar.on { animation: none; } }
     </style>
-    <script src="src/caballo/edition.js"></script>
-    <script src="src/ui/Seam.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/lil-gui@0.19.1/dist/lil-gui.umd.min.js"></script>
-    <!-- Core -->
-    <script src="src/core/Storage.js"></script>
-    <script src="src/core/I18n.js"></script>
-    <script src="src/core/DataModel.js"></script>
-    <script src="src/core/Contracts.js"></script>
-    <script src="src/core/MapService.js"></script>
-    <script src="src/core/MapZones.js"></script>
-    <script src="src/core/GameRegistry.js"></script>
-    <script src="src/core/MapPresets.js"></script>
-    <script src="src/core/MyMaps.js"></script>
-    <script src="src/core/EmojiMapSpec.js"></script>
-    <script src="src/core/Progress.js"></script>
-    <script src="src/core/Quest.js"></script>
-    <script src="src/core/AssetRegistry.js"></script>
-    <script src="src/core/Config.js"></script>
-    <script src="src/core/AudioManager.js"></script>
-    <script src="src/core/InputManager.js"></script>
-
-    <!-- Map authoring helpers (pure data transforms, reused by PLAY map selector) -->
-    <script src="src/studio/GridAuthoringCatalog.js"></script>
-    <script src="src/studio/PrefabLibrary.js"></script>
-    <script src="src/studio/GridTilePropFactory.js"></script>
-
-    <!-- UI -->
-    <script src="src/ui/InfoPanel.js"></script>
-    <script src="src/ui/NavBar.js"></script>
-    <script src="src/ui/QuestPath.js"></script>
-    <script src="src/ui/SettingsPanel.js"></script>
-    <script src="src/ui/PlayPanels.js"></script>
-    <script src="src/ui/MapSelector.js"></script>
-    <script src="src/ui/Demos.js"></script>
-    <script src="src/ui/Feed.js"></script>
-    <script src="src/ui/GameShell.js"></script>
-    <script src="src/ui/MobileControls.js"></script>
-
-    <!-- Graphics -->
-    <script src="src/graphics/OrbitCamera.js"></script>
-    <script src="src/graphics/WorldLight.js"></script>
-    <script src="src/graphics/Stage.js"></script>
-    <script src="src/graphics/Look.js"></script>
-    <script src="src/graphics/Mannequin.js"></script>
-    <script src="src/graphics/Quadruped.js"></script>
-    <script src="src/graphics/Renderer.js"></script>
-    <script src="src/graphics/Shapes.js"></script>
-    <script src="src/graphics/Bake.js"></script>
-    <script src="src/graphics/Terrain.js"></script>
-    <script src="src/graphics/Decor.js"></script>
-    <script src="src/graphics/Backdrop.js"></script>
-    <script src="src/graphics/Place.js"></script>
-    <script src="src/graphics/SceneRenderer.js"></script>
-    <script src="src/core/Environment.js"></script>
-
-    <!-- Tools -->
-    <script src="src/tools/Raycaster.js"></script>
-
-    <!-- Animation -->
-    <script src="src/animation/InverseKinematics.js"></script>
-    <script src="src/animation/AnimationController.js"></script>
-    <script src="src/animation/clips/AnimationClip.js"></script>
-    <script src="src/animation/clips/KeyframeClip.js"></script>
-    <script src="src/animation/clips/IdleClip.js"></script>
-    <script src="src/animation/clips/WalkClip.js"></script>
-    <script src="src/animation/clips/RunClip.js"></script>
-    <script src="src/animation/clips/JumpClip.js"></script>
-    <script src="src/animation/clips/WaveClip.js"></script>
-    <script src="src/animation/clips/CelebrateClip.js"></script>
-    <script src="src/animation/clips/PickupClip.js"></script>
-    <script src="src/animation/clips/DanceClip.js"></script>
-    <script src="src/core/AnimationClipRegistry.js"></script>
-
-    <!-- Physics & Logic -->
-    <!-- Physics & Logic -->
-    <script src="src/physics/PhysicsEngine.js"></script>
-    <!-- Moved Character to Games/UrbanExplorer -->
-    <script src="src/games/urban_explorer/Character.js"></script>
-    <script src="src/games/urban_explorer/NPC.js"></script>
-
-    <!-- Games & App -->
-    <script src="src/core/Pilot.js"></script>
-    <script src="src/core/Game.js"></script> <!-- Abstract Base -->
-    <script src="src/games/urban_explorer/StreetLife.js"></script>
-    <script src="src/games/urban_explorer/WalkerGame.js"></script>
-    <script src="src/games/neon_drift/Car.js"></script>
-    <script src="src/games/neon_drift/DriftGame.js"></script>
-    <script src="src/games/platform/PlatformGame.js"></script>
-    <script src="src/games/runner/RunnerGame.js"></script>
-    <script src="src/games/golf/GolfGame.js"></script>
-    <script src="src/games/puzzle/PuzzleGame.js"></script>
-    <script src="src/core/App.js"></script>
-
-    <script src="sketch.js"></script>
+    <script src="src/caballo/Shell.js"></script>
+    <script src="src/caballo/Radio.js"></script>
 </head>
 
 <body>

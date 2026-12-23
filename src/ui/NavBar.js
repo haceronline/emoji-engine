@@ -126,12 +126,15 @@ class NavBar {
         // Fullscreen
         const fsBtn = this._iconBtn('⛶', 'Full screen');
         fsBtn.classList.add('nav-fs', 'nav-glyph');
-        const syncFs = () => { fsBtn.textContent = document.fullscreenElement ? '⤬' : '⛶'; };
+        const whole = AGEdition.shell ? window.parent.document : document;      // it must outlive this panel
+        const syncFs = () => { fsBtn.textContent = whole.fullscreenElement ? '⤬' : '⛶'; };
         fsBtn.onclick = () => {
-            if (document.fullscreenElement) { document.exitFullscreen && document.exitFullscreen(); }
-            else { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); }
+            if (whole.fullscreenElement) { whole.exitFullscreen && whole.exitFullscreen(); }
+            else { whole.documentElement.requestFullscreen && whole.documentElement.requestFullscreen().catch(() => {}); }
         };
-        document.addEventListener('fullscreenchange', syncFs);
+        whole.addEventListener('fullscreenchange', syncFs);
+        window.addEventListener('pagehide', () => whole.removeEventListener('fullscreenchange', syncFs));
+        syncFs();
         actions.appendChild(fsBtn);
 
         // Settings

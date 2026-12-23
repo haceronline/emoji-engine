@@ -17,7 +17,8 @@
     const GAME = { S: 'spawn', G: 'objective', '*': 'collectible', P: 'npc', D: 'interior_door' };
     const ZONE = {
         T: 'tower', H: 'homes', s: 'shops', F: 'plaza', p: 'park', f: 'forest', b: 'beach', d: 'desert', c: 'camp', R: 'ruins', m: 'market',
-        y: 'yard', k: 'parking', g: 'garage', l: 'lake', L: 'living', B: 'bedroom', A: 'arcade'
+        y: 'yard', k: 'parking', g: 'garage', l: 'lake', L: 'living', B: 'bedroom', A: 'arcade',
+        1: 'casitas', 2: 'cityhall', 3: 'church', 4: 'mill', 5: 'letters', 6: 'square', 7: 'hotdogs', 8: 'corral', 9: 'cardones', 0: 'farm'
     };
 
     // The light of a map: sky from top to bottom, sun, light in the shade, how far you see.
@@ -30,7 +31,11 @@
         snow: { top: [126, 166, 214], low: [236, 242, 250], sun: [255, 240, 226], shade: [104, 112, 134], fog: 4600 },
         night: { top: [12, 16, 52], low: [62, 58, 128], sun: [150, 170, 240], shade: [66, 70, 112], fog: 4200 },
         haunted: { top: [16, 20, 40], low: [70, 96, 104], sun: [130, 190, 190], shade: [58, 78, 92], fog: 2700 },
-        neon: { top: [10, 8, 34], low: [128, 34, 118], sun: [180, 200, 255], shade: [70, 72, 95], fog: 5200, neon: true }
+        // The last light, with the sun half behind the mesas. `disc`: that sun; `from`: where its light comes from; `neon`: the signs are on.
+        dusk: { top: [34, 20, 78], low: [255, 116, 82], sun: [214, 104, 74], shade: [58, 44, 98], fog: 6400, neon: true, from: [-0.66, 0.5, -0.56], disc: { x: 5200, z: 5600, up: 420, size: 1.7, color: [255, 82, 54] } },
+        neon: { top: [10, 8, 34], low: [128, 34, 118], sun: [180, 200, 255], shade: [70, 72, 95], fog: 5200, neon: true },
+        // CABALLO MODE is always out at night: this one, on every map.
+        block: { top: [7, 4, 34], low: [176, 28, 138], sun: [92, 88, 186], shade: [44, 30, 88], fog: 5800, neon: true, from: [-0.5, 0.72, -0.48], disc: { x: 5200, z: 5600, up: 900, size: 1.55, color: [255, 74, 158] } }
     };
 
     // What there is to do. `icons` is all the player reads.
@@ -61,12 +66,16 @@
         return { type: def.ground, zone, x, y, w: 1, h: 1, rot: 0, sub: MapZones.furnish(zone, Math.floor(MapZones.hash(x, y, 1) * 8), def.solo ? 0 : turn) };
     };
 
-    function cellsOf({ rows, life }) {
+    // Down the middle of a street from side to side: a strip with palms and round trees. You can cross it anywhere.
+    const median = (x) => [{ type: 'Median_1', x: 0, w: 8 }, ...[[0, 'Topiary'], [2, 'FanPalm'], [4, 'Topiary'], [6, x % 2 ? 'FanPalm' : 'Agave']].map(([at, n]) => ({ type: `${n}_1`, x: at, w: 2 }))].map((s) => ({ ...s, y: 3, h: 2, rot: 0, collisionType: /Median|Agave/.test(s.type) ? 'none' : undefined }));
+
+    function cellsOf({ rows, life, boulevard = [] }) {
         const cells = [];
         rows.forEach((row, y) => [...row].forEach((ch, x) => {
             if (ch === ' ') return;
             const cell = ch === '#' ? { type: 'wall', x, y, ground: groundNear(rows, x, y) } : GROUND[ch] ? { type: GROUND[ch], x, y } : plot(ZONE[ch], x, y, facing(rows, x, y));
             cells.push(cell);
+            if (boulevard.includes(y) && ch === 'r' && (rows[y - 1] || '')[x] !== 'r' && (rows[y + 1] || '')[x] !== 'r') cell.sub = median(x);
             [...((life[y] || '')[x] || ' ').trim()].forEach((mark) => {
                 cell.sub = cell.sub || [];
                 const street = cell.type === 'road' && !cell.zone;
@@ -405,6 +414,29 @@
         ], 'hills', { mood: 'mist' })
     ];
 
+    // Ciudad Constitución as it is: a grid of wide streets in the desert, around a boulevard
+    // with palms down the middle, a square, the letters, the mill and the farms of the valley. It is the world of CABALLO
+    // MODE; the plain edition has it too, as one more city.
+    ALL[AGEdition.on ? 'unshift' : 'push'](map('walker-ciudad-constitucion', 'Ciudad Constitución', 'WALKER', '🌵', 'A town in the desert of Baja California Sur: a dump, a plaza and wide open fields.', [
+        'y.r41r99',
+        '..r81r:0',
+        'rrrrrrrr',
+        's1r65r00',
+        'gsr23r71',
+        'rrrrrrrr',
+        '9:rs7r,,',
+        '99r11r,,'
+    ], [
+        '  *P    ',
+        '*   P * ',
+        '    *   ',
+        ' P PG*P ',
+        '   P  P ',
+        '*  S  * ',
+        ' * PP   ',
+        '   P * *'
+    ], 'desert', { mood: 'dusk', boulevard: [2, 5] }));
+
     /** The cells of a preset: one per plot, each with what stands inside (`sub`). */
     function toCells(preset) {
         const grid = {};
@@ -423,7 +455,7 @@
         /** The map being played in a game: its light and what to do. */
         now(mode) {
             const p = (typeof MapService !== 'undefined' && MapService.activeMapId && api.getById(MapService.activeMapId(mode))) || {};
-            return { mood: MOODS[p.mood || (mode === 'DRIFT' ? 'neon' : 'sunset')], quest: p.quest || 'gems', foes: p.foes || null };
+            return { mood: MOODS[AGEdition.on ? 'block' : p.mood || (mode === 'DRIFT' ? 'neon' : 'sunset')], quest: p.quest || 'gems', foes: p.foes || null };
         },
         toCells, plot, facing,
         getAll() { return ALL.slice(); },

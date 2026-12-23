@@ -300,7 +300,7 @@ class RunnerGame extends Game {
             const p = RUNNER_PLACES[n % 5], z1 = Math.max(n * size, z0 - 700), z2 = Math.min((n + 1) * size, z0 + 4200), len = z2 - z1, mid = (z1 + z2) / 2;
             if (len <= 0) continue;
             this._slab(0, 0, mid, 430, len, p.road); this._slab(0, 7, mid, 9000, len, p.side);
-            [-207, 207].forEach((x) => this._slab(x, -7, mid, 22, len, p.night ? '#e0529c' : '#f4efe4'));
+            [-207, 207].forEach((x) => this._slab(x, -7, mid, 22, len, p.edge || (p.night ? '#e0529c' : '#f4efe4'), !!p.edge));
         }
         if (from < 0) { this._slab(0, 0, -400, 430, 800, RUNNER_PLACES[0].road); this._slab(0, 7, -400, 9000, 800, RUNNER_PLACES[0].side); }
         for (let n = Math.floor((z0 - 400) / 160); n < (z0 + 3000) / 160; n++) [-62, 62].forEach((x) => this.block(x, -1.5, n * 160, 6, 3, 80, '#e8e6da', 1));
@@ -355,8 +355,8 @@ class RunnerGame extends Game {
         pop();
     }
 
-    _slab(x, y, z, w, d, c) {
-        push(); noStroke(); fill(c); ambientMaterial(c); translate(x, y, z); rotateX(HALF_PI); plane(w, d); pop();
+    _slab(x, y, z, w, d, c, glow) {
+        push(); noStroke(); fill(c); ambientMaterial(c); if (glow) emissiveMaterial(c); translate(x, y, z); rotateX(HALF_PI); plane(w, d); pop();
     }
 
     // 1600 units of what stands on both sides, baked once for each place and variant.
@@ -382,7 +382,7 @@ class RunnerGame extends Game {
             this.prop(p.low, x, 0, z, [116, 48, 34]);
             this.block(x, -53, z, 112, 7, 12, '#ffd24a', 3);
         } else if (kind === 'u') {
-            this.block(x, -186, z, 124, 92, 24, p.night ? '#e0529c' : '#5b7cfa', 7);
+            this.block(x, -186, z, 124, 92, 24, p.edge || (p.night ? '#e0529c' : '#5b7cfa'), 7);
             this.block(x, -150, z - 13, 74, 18, 4, '#ffffff', 2);
             this.block(x, -97, z, 124, 9, 27, '#ffd24a', 3);
             [-60, 60].forEach((d) => this.block(x + d, -186, z, 9, 186, 12, '#3a3f55', 3));

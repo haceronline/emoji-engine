@@ -14,8 +14,12 @@ const AGSeam = (function () {
     try { was = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { was = null; }
     const fresh = !!was && Date.now() - was.at < FRESH;
 
+    // Inside the page of an edition nothing reloads: this panel waits, drawn, behind the old one.
+    const shell = AGEdition.shell;
+    let shown = !shell, sent = false;
+
     // First paint: the last picture, before anything has loaded.
-    if (fresh && was.picture) {
+    if (fresh && was.picture && !shell) {
         const root = document.documentElement;
         root.style.background = `#20242c url(${was.picture}) center / cover no-repeat`;
         document.addEventListener('DOMContentLoaded', () => {
@@ -36,7 +40,7 @@ const AGSeam = (function () {
     function leave() {
         const canvas = document.querySelector('canvas.p5Canvas'), now = { at: Date.now(), page, spot: was && was.spot, round: was && was.round };
         try {
-            if (canvas) {
+            if (canvas && !shell) {
                 const k = Math.min(1, 1100 / canvas.width), c = document.createElement('canvas');
                 c.width = canvas.width * k; c.height = canvas.height * k;
                 c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
@@ -48,7 +52,7 @@ const AGSeam = (function () {
         } catch (e) { /* the next page simply opens on its own */ }
         try { sessionStorage.setItem(KEY, JSON.stringify(now)); } catch (e) { sessionStorage.removeItem(KEY); }
     }
-    window.addEventListener('pagehide', leave);
+    window.addEventListener('pagehide', () => { if (!sent) leave(); });
 
     // ── Controls: the ones of this panel slide away, the next ones slide in ──
     const PARTS = ['.ag-shell-panel', '#studio-topbar', '#studio-timeline', '#studio-sidebar-left', '#studio-inspector', '#map-grid-editor', '#me-panel', '#me-moves', '#sc-strip', '#sc-emotes', '#ag-sheets', '#gs-top', '#gs-gems', '#gs-intro', '#game-rail', '#mobile-controls > *', '.fd-card', '.fd-rail', '.fd-next'].join(',');
@@ -68,15 +72,35 @@ const AGSeam = (function () {
         return e.animate(enter ? [out, now] : [now, out], enter ? { duration: 420, delay: Math.min(i, 5) * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' } : { duration: 170, easing: 'ease-in', fill: 'forwards' });
     });
 
+    const named = (path) => (/\/(map|model|move|me)\/(index\.html)?$/.exec(path) || [0, 'play'])[1];
+    /** The same inside the page of an edition: everything goes on here until the next panel is ready. */
+    function onward(href, back) {
+        const url = new URL(href, document.baseURI), to = named(url.pathname);
+        if (to === page) return;
+        going = true;
+        window.dispatchEvent(new CustomEvent('ag-leaving', { detail: { page: to } }));
+        shell.go(to, {
+            // Called when the next one is about to load: it opens where this one is now.
+            last() { leave(); sent = true; },
+            bye() { if (!still()) slide(false); },
+            stay() { going = sent = false; window.dispatchEvent(new CustomEvent('ag-leaving', { detail: { page } })); }
+        }, back, url.hash);
+    }
+    if (shell) window.addEventListener('load', () => {
+        const wait = () => { if (!(typeof frameCount === 'number' && frameCount > 5)) { requestAnimationFrame(wait); return; } shell.ready(window, () => { shown = true; }); };
+        wait();
+    });
+
     /** Go to another panel. */
     function go(href) {
         if (href.startsWith('./')) href = AGEdition.home + href.slice(2);      // the front page of this edition
         if (going) return;
+        if (shell) { onward(href); return; }
         if (still()) { location.href = href; return; }
         going = true;
         const away = slide(false), to = new URL(href, document.baseURI);
         if (location.protocol === 'file:' && to.pathname.endsWith('/')) to.pathname += 'index.html';
-        window.dispatchEvent(new CustomEvent('ag-leaving', { detail: { page: (/\/(map|model|move|me)\/(index\.html)?$/.exec(to.pathname) || [0, 'play'])[1] } }));
+        window.dispatchEvent(new CustomEvent('ag-leaving', { detail: { page: named(to.pathname) } }));
         setTimeout(() => { location.href = to.href; }, 260);
         // Back through the history, or a page that did not open: everything returns.
         const back = () => { going = false; away.forEach((a) => a.cancel()); };
@@ -94,7 +118,7 @@ const AGSeam = (function () {
         document.documentElement.classList.add('ag-arriving');
         window.addEventListener('load', () => {
             const began = performance.now(), wait = () => {
-                if (!(typeof frameCount === 'number' && frameCount > 2) && performance.now() - began < 2500) { requestAnimationFrame(wait); return; }
+                if (!shown || !(typeof frameCount === 'number' && frameCount > 2) && performance.now() - began < 2500) { requestAnimationFrame(wait); return; }
                 document.documentElement.classList.remove('ag-arriving');
                 if (!still()) slide(true);
             };
@@ -111,6 +135,8 @@ const AGSeam = (function () {
 
     return {
         go,
+        /** The back button of the browser, when an edition holds the panels. */
+        back: (to) => { if (!going) onward(to === 'play' ? './' : `${to}/`, true); },
         page,
         /** This panel happens on a grid, with no world around. */
         bare: bare(page),
@@ -120,7 +146,7 @@ const AGSeam = (function () {
             return bare(page) ? k : 1 - k;
         },
         /** Once per frame. */
-        melt() { if (melting < 1 && typeof frameCount === 'number' && frameCount > 4) melting = Math.min(1, melting + Math.min(0.05, (deltaTime || 16) / 1000) / 1.5); },
+        melt() { if (shown && melting < 1 && typeof frameCount === 'number' && frameCount > 4) melting = Math.min(1, melting + Math.min(0.05, (deltaTime || 16) / 1000) / 1.5); },
         /** What the previous page left: { spot, camera, round }, or null when it is old. */
         last: () => (fresh ? was : null),
         /** Where the player stood the last time PLAY was open in this tab. */
@@ -142,7 +168,7 @@ const AGSeam = (function () {
 
         /** Every frame, before the camera is used. */
         step(dt = Math.min(0.05, (deltaTime || 16) / 1000)) {
-            if (!tween) return;
+            if (!tween || !shown) return;
             tween.t = Math.min(1, tween.t + dt / 1.1);
             const k = tween.t < 0.5 ? 4 * tween.t ** 3 : 1 - (-2 * tween.t + 2) ** 3 / 2;
             ['theta', 'phi', 'radius'].forEach((n) => { tween.cam[n] = tween.from[n] + (tween.home[n] - tween.from[n]) * k; });

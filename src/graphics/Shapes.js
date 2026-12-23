@@ -187,6 +187,7 @@ const AGShapes = (function () {
             if (!g) {
                 if (!params || !BUILD[params.shape]) return null;
                 g = mesh(gid, (o) => BUILD[params.shape](o, params));
+                if (typeof AGBake !== 'undefined') AGBake.solid(g);
                 cache.set(gid, g);
             }
             return g;
@@ -205,6 +206,7 @@ const AGShapes = (function () {
             if (p.shape === 'round') return [p.w / 2, p.h / 2, p.d / 2];
             if (p.shape === 'lathe') { const r = Math.max(...p.p.map((q) => q[0])); return [r, span(1), r]; }
             if (p.shape === 'prism') return [span(0), span(1), p.d / 2];
+            if (p.shape === 'tube') return [0, 1, 2].map((i) => span(i) + p.t);
             if (p.shape === 'torus') return [p.r + p.t, p.r + p.t, p.t];
             return [1, 1, 1];
         },

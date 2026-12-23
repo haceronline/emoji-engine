@@ -8,15 +8,26 @@
 // person or best times are touched. Maps, models and moves are shared.
 //
 //   edition.js   is it on, who you are, the stable every other horse comes from
+//   Shell.js     the page around the modules: they change without a cut
+//   Radio.js     DRZUPREEME's beats, from his SoundCloud, on the page that never leaves
 //   Caballo.js   what changes in the games: body, tricks, style meter, drums
-//   Goals.js     its three games: work out, make money, win
-//   Music.js     the song, in YouTube's own player
+//   Goals.js     two of its games: work out and make money
+//   Fauna.js     the beborrones of the world and the two bosses, drawn
+//   Botonazos.js ten pads, each one with its phrase, its sound and its power
+//   Mundo.js     the open world: missions, cars, police, bosses
+//   Neon.js      the lights of the night, in every game
+//   Crew.js      the talented horses of the town
+//   Beat.js      the game to win: make a hip hop beat with the crew you found
+//   Music.js     the button of the radio in the bar
 
 const AGEdition = (function () {
     'use strict';
 
     const KEY = 'ag_edition', root = document.documentElement, page = root.dataset.page || 'play';
-    let on = /\/caballo\/(index\.html)?$/.test(location.pathname);
+    // The page that holds every module, the radio and the change from one to the next (Shell.js).
+    let shell = null;
+    try { shell = window.parent !== window && window.parent.CaballoShell || null; } catch (e) { /* inside somebody else's page */ }
+    let on = !!shell || /\/caballo\/(play\/)?(index\.html)?$/.test(location.pathname);
     try {
         if (on) sessionStorage.setItem(KEY, 'caballo');
         else if (page === 'play') sessionStorage.removeItem(KEY);          // the plain front page is the plain edition
@@ -43,7 +54,7 @@ const AGEdition = (function () {
         css.rel = 'stylesheet'; css.href = 'src/caballo/caballo.css';
         document.head.append(css);
         // After every script of the page, before its load event.
-        document.addEventListener('DOMContentLoaded', () => ['Caballo', 'Goals', 'Music'].forEach((n) => {
+        document.addEventListener('DOMContentLoaded', () => [...(shell ? [] : ['Radio']), 'Caballo', 'Goals', 'Fauna', 'Botonazos', 'Neon', 'Crew', 'Mundo', 'Beat', 'Music'].forEach((n) => {
             const s = document.createElement('script');
             s.src = `src/caballo/${n}.js`; s.async = false;
             document.head.append(s);
@@ -51,15 +62,16 @@ const AGEdition = (function () {
     }
 
     return {
-        on, GOLD, STABLE, coat,
-        /** Simple on purpose: three modules, three games, three goals. The last one is the cup. */
+        on, GOLD, STABLE, coat, shell,
+        /** Three modules, and four games with one goal each. The world comes first; the last one is the cup. */
         pages: on ? ['play', 'map', 'me'] : null,
-        games: on ? ['RUNNER', 'WALKER', 'DRIFT'] : null,
-        stars: on ? { RUNNER: 1, WALKER: 10, DRIFT: 6 } : null,
+        games: on ? ['WALKER', 'RUNNER', 'DRIFT', 'BEAT'] : null,
+        stars: on ? { WALKER: 1, RUNNER: 1, DRIFT: 1, BEAT: 1 } : null,
         stops: on ? [
+            { icon: '🗺️', name: 'The town', level: 'WALKER/walker-ciudad-constitucion' },
             { icon: '💪', name: 'Work out', level: 'RUNNER/0' },
-            { icon: '💰', name: 'Make money', level: 'WALKER/walker-sunset-plaza' },
-            { icon: '🏆', name: 'WIN THE GAME', level: 'DRIFT/drift-neon-speedway', final: true }
+            { icon: '💰', name: 'Make money', level: 'DRIFT/drift-neon-speedway' },
+            { icon: '🏆', name: 'WIN THE GAME', level: 'BEAT/0', final: true }
         ] : null,
         /** Where PLAY is. */
         home: on ? 'caballo/' : './',
@@ -72,13 +84,18 @@ const AGEdition = (function () {
             Object.assign(config.accessories, { type: 'cap', color: '#111114', secondaryColor: GOLD });
             config.face.style = 'cool';
             config.settings.accentColor = GOLD;
-            config.gameMode = 'RUNNER';
+            config.gameMode = 'WALKER';
         },
 
         /** Everything Quadruped.draw needs for horse number n. */
         horse(n, config) {
             return { coat: coat(n), hat: { type: HATS[((n % 6) + 6) % 6], color: of(n).cap, secondaryColor: GOLD }, face: { ...config.factory.face, style: of(n).face, eyeColor: of(n).face === 'cool' ? '#0c0c10' : config.factory.face.eyeColor }, chain: true };
         },
+
+        /** Who walks the streets: people like anywhere, horses, and the real OGs, the rhinos. null is a person. */
+        kind: (n) => (n % 5 < 3 ? null : n % 7 > 4 ? 'rhino' : 'horse'),
+        /** The town dresses for the desert and for the block. */
+        people: { hats: ['cap', 'cowboy', 'beanie', 'cowboy', 'headphones', 'hair', 'cap'], tops: ['#e0245e', '#f3ece0', '#2563eb', '#1e9e6a', '#ffc21a', '#22252c', '#c9684a'] },
 
         /** People of CINEMATIC, in the terms of their panel. */
         actor(person, n) {

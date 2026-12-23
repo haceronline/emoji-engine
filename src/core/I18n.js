@@ -4,7 +4,7 @@
 // enters the page, so UI code just writes English. Switching never reloads.
 //
 //   AGI18n.t('Loading...')   for text painted on the canvas
-//   ?lang=es                 opens the app in Spanish
+//   ?lang=es                 opens the app in Spanish (CABALLO MODE already does)
 //
 // To add a text: add its English original and the Spanish to TEXTS. Texts with
 // numbers or names inside go in RULES.
@@ -14,7 +14,10 @@ const AGI18n = (function () {
 
     const TEXTS = {
         // CABALLO MODE
-        'Caballo mode': 'Modo caballo', 'Work out': 'Hacer ejercicio', 'Make money': 'Hacer dinero', 'WIN THE GAME': 'GANAR EL JUEGO', 'Music on': 'Música prendida', 'Music off': 'Música apagada', 'Music': 'Música',
+        'Find everyone': 'Que no falte nadie', 'Take a car': 'Toma un carro', 'Never fall': 'Sin caer ni una vez',
+        'An open world: work out, make money, find the beborrones and beat the two bosses.': 'Un mundo abierto: haz ejercicio, haz dinero, junta a los beborrones y vence a los dos bosses.', 'Three laps against three horses. First place takes the purse.': 'Tres vueltas contra tres caballos. El primer lugar se lleva la bolsa.',
+        'A town in the desert of Baja California Sur: a dump, a plaza and wide open fields.': 'Un pueblo en el desierto de Baja California Sur: dompe, plaza y campo abierto.', 'Previous beat': 'Beat anterior', 'Next beat (T)': 'Siguiente beat (T)', 'Previous station': 'Estación anterior', 'Next station (T)': 'Siguiente estación (T)', Radio: 'Radio', 'Rhino': 'Rinoceronte', 'Possum': 'Tlacuache',
+        'Caballo mode': 'Modo caballo', 'Work out': 'Hacer ejercicio', 'The town': 'La ciudad', 'Your crew': 'Tu banda', 'Record': 'Grabar', 'Choose': 'Elegir', 'The four pads': 'Los cuatro pads', 'Hit 80%': '🎯 80%', '30 in a row': '🔥 30', 'Fans': 'Fans', 'Make money': 'Hacer dinero', 'WIN THE GAME': 'GANAR EL JUEGO', 'Radio on': 'Radio prendida', 'Radio off': 'Radio apagada', 'Music': 'Música',
         'Run, jump and slide until you burn 100 kcal.': 'Corre, salta y deslízate hasta quemar 100 kcal.', 'Grab coins, smash things and knock out enemies until you make $1000.': 'Junta monedas, rompe cosas y tumba enemigos hasta hacer $1000.', 'Three laps against three horses. First place wins the game.': 'Tres vueltas contra tres caballos. El primer lugar gana el juego.',
         // The road to the crown, and the animation desk
         'Win the game': 'Gana el juego',
@@ -395,6 +398,8 @@ const AGI18n = (function () {
         'Shelf': 'Estante', 'Desk': 'Escritorio', 'Plant': 'Planta', 'Floor Lamp': 'Lámpara de pie',
         'TV': 'TV', 'Tank': 'Tanque', 'Container': 'Contenedor', 'Pallet': 'Tarima',
         'Pipes': 'Tuberías', 'Ladder': 'Escalera de mano', 'Campfire': 'Fogata', 'Arcade': 'Maquinita', 'Boombox': 'Grabadora', 'Speaker': 'Bocina', 'Horseshoe': 'Herradura',
+        'Desert town': 'Pueblo del desierto', 'Casita': 'Casita', 'City Hall': 'Presidencia', 'Church': 'Iglesia', 'Silo': 'Harinera', 'City Sign': 'Letras de la ciudad', 'Statue': 'Estatua', 'Hot Dogs': 'Hot dogs', 'Power Pole': 'Poste de luz', 'Pickup': 'Pickup', 'Fence': 'Cerca', 'Hay Bale': 'Paca', 'Crops': 'Siembra', 'Median': 'Camellón', 'Fan Palm': 'Palma alta', 'Topiary': 'Arbolito podado', 'Cardon': 'Cardón', 'Agave': 'Agave', 'Orange Tree': 'Naranjo', 'Cowboy hat': 'Sombrero vaquero',
+        'Neighbourhood': 'Colonia', 'City hall': 'Presidencia', 'Flour mill': 'Harinera', 'Main square': 'Plaza', 'Big letters': 'Letras', 'Hot dogs': 'Hot dogs', 'Corral': 'Lienzo', 'Farm': 'Rancho', 'Giant cacti': 'Cardones',
         'Film Light': 'Luz de cine', 'Film Camera': 'Cámara de cine', 'Harbor': 'Puerto',
         'Desert Rally': 'Rally del desierto',
         'A street circuit between towers, with tight corners.': 'Un circuito urbano entre torres, con curvas cerradas.',
@@ -455,13 +460,14 @@ const AGI18n = (function () {
         [/^(.+)_(\d+)$/, '$1 $2']           // default model ids: Tree_1
     ];
 
-    const KEY = 'ag_lang';
-    let lang = 'en';
+    // CABALLO MODE speaks Spanish until you say otherwise, and remembers it apart.
+    const horse = typeof AGEdition !== 'undefined' && AGEdition.on, KEY = horse ? 'caballo_lang' : 'ag_lang';
+    let lang = horse ? 'es' : 'en';
     try {
         const asked = new URLSearchParams(location.search).get('lang') || localStorage.getItem(KEY);
         if (/^(en|es)$/.test(asked)) localStorage.setItem(KEY, asked);      // so the next module opens the same
-        if (asked === 'es') lang = 'es';
-    } catch (e) { /* storage blocked: stay in English */ }
+        if (/^(en|es)$/.test(asked)) lang = asked;
+    } catch (e) { /* storage blocked: stay as it is */ }
 
     // An emoji instead of a word wherever one is enough. The word stays as the
     // tooltip and for screen readers. '' leaves the word out altogether.

@@ -18,10 +18,11 @@ const MapZones = (() => {
         Tree: 2.1, Pine: 2.7, Birch: 2.2, Palm: 2.3, Bush: 1.2, Flower: 0.8, Mushroom: 0.5, Cactus: 1.6, Rock: 1.1, Boulder: 2.1, Log: 1.3,
         StreetLamp: 1.9, Bench: 1.15, Fountain: 1.75, Hydrant: 1.15, TrashCan: 1.05, Sign: 1.5, Vending: 1.05, Mailbox: 1.1, Kiosk: 1.6,
         Car: 1.6, Bike: 1.05, TrafficLight: 1.7, BusStop: 1.5, GasPump: 1.2, Barrier: 1.1, Flag: 2, Tires: 0.95,
+        Casita: 1.75, CityHall: 1.95, Church: 1.95, Silo: 1.95, CitySign: 0.98, Statue: 1.9, HotDogs: 1.6, PowerPole: 1.7, Pickup: 1.6, HayBale: 1.1, Crops: 1.3, FanPalm: 1.75, Topiary: 1.25, Cardon: 1.7, OrangeTree: 1.35, Agave: 1.1,
         Tank: 2.6, Container: 1.8, Crate: 1.15, Barrel: 1.05, Pallet: 1.1, Pipes: 1.25, Ladder: 1.3, Tent: 1.4, Torch: 1.1, Crystal: 1.4, Arcade: 1.05, Speaker: 1.15, Boombox: 0.9, Horseshoe: 1.1, TV: 1.05, Shelf: 1.05
     };
     // Things you bump into at the trunk or the post, not at the leaves or the lamp.
-    const SLIM = { Tree: 34, Pine: 38, Birch: 24, Palm: 28, StreetLamp: 20, Sign: 14, TrafficLight: 20, FloorLamp: 16, Flag: 14, Torch: 14, Balloon: 8 };
+    const SLIM = { Tree: 34, Pine: 38, Birch: 24, Palm: 28, StreetLamp: 20, Sign: 14, TrafficLight: 20, FloorLamp: 16, Flag: 14, Torch: 14, Balloon: 8, FanPalm: 26, Topiary: 24, Cardon: 34, OrangeTree: 26, PowerPole: 14 };
 
     const name = (id) => String(id).split('_')[0];
     const sizeOf = (id) => (typeof PrefabLibrary !== 'undefined' && PrefabLibrary.META[name(id)] ? SIZE[name(id)] || 1 : 1);
@@ -47,7 +48,8 @@ const MapZones = (() => {
         B: 'Bldg', H: 'House', S: 'Shop', Z: 'Shutter', T: 'Temple', A: 'Arch', K: 'Kiosk', F: 'Fountain', N: 'Tank', X: 'Container', J: 'Tent', R: 'Boulder',
         t: 'Tree', p: 'Pine', h: 'Birch', y: 'Palm', u: 'Bush', f: 'Flower', m: 'Mushroom', c: 'Cactus', r: 'Rock', g: 'Log',
         l: 'StreetLamp', e: 'Bench', d: 'Hydrant', a: 'TrashCan', i: 'Sign', v: 'Vending', M: 'Mailbox', C: 'Car', k: 'Bike', L: 'TrafficLight', O: 'BusStop', G: 'GasPump',
-        n: 'Cone', b: 'Barrier', o: 'Tires', q: 'Crate', w: 'Barrel', P: 'Pipes', x: 'Campfire', j: 'Lantern', z: 'Table', s: 'Chair', W: 'Sofa', D: 'Bed', E: 'Shelf', Y: 'Desk', U: 'Plant', I: 'FloorLamp', V: 'TV', Q: 'Arcade', '*': 'Crystal', '^': 'Torch', '%': 'Pallet', '+': 'Flag'
+        n: 'Cone', b: 'Barrier', o: 'Tires', q: 'Crate', w: 'Barrel', P: 'Pipes', x: 'Campfire', j: 'Lantern', z: 'Table', s: 'Chair', W: 'Sofa', D: 'Bed', E: 'Shelf', Y: 'Desk', U: 'Plant', I: 'FloorLamp', V: 'TV', Q: 'Arcade', '*': 'Crystal', '^': 'Torch', '%': 'Pallet', '+': 'Flag',
+        1: 'Casita', 2: 'CityHall', 3: 'Church', 4: 'Silo', 5: 'CitySign', 6: 'Statue', 7: 'FanPalm', 8: 'Topiary', 9: 'Cardon', 0: 'Agave', '@': 'OrangeTree', '#': 'Crops', $: 'HotDogs', '!': 'PowerPole', '&': 'Pickup', '-': 'Fence', '|': 'Fence', '?': 'HayBale'
     };
     const GROUND = { ',': 'grass', ';': 'floor', ':': 'sand', _: 'wood', '=': 'road', '~': 'water' };
 
@@ -92,6 +94,30 @@ const MapZones = (() => {
             { rows: ['Z....o.o', '........', '.....w.w', 'G..G....', '........', 'C.......', '........', '........'], turn: { C: 1 } }] },
         { id: 'lake', name: 'Lake', emoji: '🌊', ground: 'grass', solo: true, plans: [
             { rows: ['u,,,,,h,', ',~~~~~,,', '~~~~~~~,', '~~~~~~~,', '~~~~~~~,', ',~~~~~~,', ',,~~~~,,', 'r,,,f,,u'] }] },
+        // A town in the desert: see Ciudad Constitución in MapPresets.js
+        { id: 'casitas', name: 'Neighbourhood', emoji: '🏡', ground: 'sand', plans: [
+            { rows: ['1....1..', '........', '........', '........', '7.......', '....8...', '..;;....', '!.;;.a..'] },
+            { rows: ['1....7..', '........', '........', '.....@..', '........', '6.......', '..;;..C.', '..;;....'].map((r) => r.replace('6', '8').replace('C', '0')) }] },
+        { id: 'cityhall', name: 'City hall', emoji: '🏛️', ground: 'floor', plans: [
+            { rows: ['.2......', '........', '........', '........', '........', '8..e...8', '........', '7......7'], turn: { e: 0 } }] },
+        { id: 'church', name: 'Church', emoji: '⛪', ground: 'floor', plans: [
+            { rows: ['..3.....', '........', '........', '........', '........', '........', '8......8', '0..;;..0'] }] },
+        { id: 'mill', name: 'Flour mill', emoji: '🏭', ground: 'sand', plans: [
+            { rows: ['4.......', '........', '........', '........', '........', '?......7', '........', '&....!..'], turn: { '&': 1 } }] },
+        { id: 'square', name: 'Main square', emoji: '🐴', ground: 'floor', solo: true, plans: [
+            { rows: ['8..e...8', '........', '..6.....', 'e.......', '........', '........', '........', '8.0..0.8'] }] },
+        { id: 'letters', name: 'Big letters', emoji: '🔤', ground: 'floor', solo: true, plans: [
+            { rows: ['5.......', '0......0', '........', '........', '........', '........', '........', 'l......l'] }] },
+        { id: 'hotdogs', name: 'Hot dogs', emoji: '🌭', ground: 'floor', plans: [
+            { rows: ['7.....7.', '........', '..$.....', '........', 'z....z..', 's....s..', '........', 'a......l'] }] },
+        { id: 'corral', name: 'Corral', emoji: '🤠', ground: 'sand', solo: true, plans: [
+            { rows: ['-.-.-.-.', '|......|', '..?.....', '|......|', '........', '|....?.|', '........', '-.....-.'], turn: { '|': 1 } }] },
+        { id: 'farm', name: 'Farm', emoji: '🌾', ground: 'sand', solo: true, plans: [
+            { rows: ['#..#..@.', '........', '........', '#..#..@.', '........', '........', '?.....!.', '........'] },
+            { rows: ['@..@..@.', '........', '........', '@..@..@.', '........', '........', '@..#..?.', '........'] }] },
+        { id: 'cardones', name: 'Giant cacti', emoji: '🌵', ground: 'sand', solo: true, plans: [
+            { rows: ['9....0..', '........', '...r....', '......9.', '0.......', '........', '..9...0.', '........'] },
+            { rows: ['...9....', '0.....c.', '........', '.9......', '.....9..', '..0.....', '.......r', '...0....'] }] },
         // Rooms, for maps indoors
         { id: 'living', name: 'Living room', emoji: '🛋️', ground: 'wood', solo: true, inside: true, plans: [
             { rows: ['U..V...I', '........', '........', '...z....', '........', '..W....U', '........', '........'], turn: { W: 2 } }] },

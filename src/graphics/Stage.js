@@ -102,7 +102,7 @@ const AGStage = (function () {
          *  grid; coming from PLAY or MAP, their world dissolves and leaves it. */
         begin(options = {}) {
             const world = typeof AGWorld !== 'undefined' && AGWorld.ready;
-            const gone = typeof AGSeam === 'undefined' ? 1 : AGSeam.gone, top = [13, 15, 23], bottom = [38, 43, 58];
+            const gone = typeof AGSeam === 'undefined' ? 1 : AGSeam.gone, top = AGEdition.on ? [7, 4, 34] : [13, 15, 23], bottom = AGEdition.on ? [112, 24, 104] : [38, 43, 58];
             if (typeof AGSeam !== 'undefined') AGSeam.melt();
             if (world && gone < 1 && typeof AGPlace !== 'undefined' && AGPlace.ready) {
                 AGWorld.begin();
@@ -119,6 +119,7 @@ const AGStage = (function () {
             ambientLight(104, 108, 124);
             directionalLight(226, 214, 196, -0.5, 0.85, -0.4);
             directionalLight(120, 150, 210, 0.7, 0.3, 0.4);
+            if (AGEdition.on && (!world || AGWorld.lit)) { pointLight(255, 60, 170, -330, -300, 120); pointLight(40, 200, 255, 330, -300, 120); }
             if (world) return;
             push();
             noStroke();

@@ -76,7 +76,7 @@ class PlayPanels {
     }
 
     setOpen(open) {
-        if (PlayPanels.mode() === 'RUNNER') open = false;          // it never ends, so it has no levels
+        if (/^(RUNNER|BEAT)$/.test(PlayPanels.mode())) open = false;          // it never ends, so it has no levels
         document.body.classList.toggle('play-panels-open', open);
         if (open && window.__mapSelector) window.__mapSelector.render();
         this._toggle.setAttribute('aria-expanded', String(open));
@@ -90,8 +90,8 @@ class PlayPanels {
             b.setAttribute('aria-pressed', String(on));
             if (on && this.rail.scrollHeight > this.rail.clientHeight) b.scrollIntoView({ block: 'nearest' });
         });
-        this._toggle.style.display = mode === 'RUNNER' ? 'none' : '';
-        this._toggle.textContent = mode === 'SCENES' ? '🎞️' : '🗺️';
+        this._toggle.style.display = mode === 'RUNNER' || mode === 'BEAT' ? 'none' : '';
+        this._toggle.textContent = mode === 'SCENES' ? '🎞️' : AGEdition.on ? '📍' : '🗺️';
         this._edit.style.display = mode === 'WALKER' || mode === 'DRIFT' ? '' : 'none';
         this._again.style.display = mode === 'SCENES' ? 'none' : '';
     }

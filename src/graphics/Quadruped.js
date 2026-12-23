@@ -26,6 +26,8 @@ const Quadruped = (function () {
         lion: { icon: '🦁', name: 'Lion', leg: 40, len: 70, r: 21, neck: [15, 18], hr: 25, ear: 'round', tail: 'tuft', mane: 'ring', coat: ['#ffc94d', '#ffc94d', '#f0b43a', '#ffe3a0'], ink: '#b8602a' },
         panda: { icon: '🐼', name: 'Panda', leg: 25, len: 54, r: 26, neck: [13, 13], hr: 27, ear: 'round', tail: 'puff', coat: ['#ffffff', '#ffffff', '#2f2d36', '#2f2d36'], ink: '#2f2d36' },
         elephant: { icon: '🐘', name: 'Elephant', leg: 46, len: 86, r: 36, neck: [16, 26], hr: 30, ear: 'big', tail: 'tuft', trunk: true, thick: 1.7, coat: ['#9fb0c6', '#9fb0c6', '#8fa1b8', '#e8edf4'], ink: '#7d90a9' },
+        rhino: { icon: '🦏', name: 'Rhino', leg: 38, len: 92, r: 36, neck: [4, 36], hr: 29, ear: 'point', tail: 'tuft', nose: '#f3ead6', thick: 1.9, coat: ['#8d93a1', '#8d93a1', '#7b8190', '#5b606d'], ink: '#6b7180' },
+        possum: { icon: '🦝', name: 'Possum', leg: 24, len: 54, r: 19, neck: [12, 17], hr: 22, ear: 'round', tail: 'long', coat: ['#f6f1ea', '#8f8b95', '#55515c', '#ffb0c0'], ink: '#ff9db3' },
         giraffe: { icon: '🦒', name: 'Giraffe', leg: 72, len: 70, r: 22, neck: [96, 22], hr: 22, ear: 'flap', tail: 'tuft', horns: '#8a5a34', spots: true, coat: ['#ffd05c', '#ffd05c', '#ffd98a', '#8a5a34'], ink: '#c07a35' }
     };
     const MOVES = ['stand', 'walk', 'run', 'jump', 'sit', 'lie', 'wave', 'dance', 'cheer', 'look'];
@@ -123,6 +125,7 @@ const Quadruped = (function () {
         if (K.trunk) { ink(coat.head); for (let i = 0; i < 9; i++) egg(0, r * 0.12 + i * 5.4, r * 0.96 + sin(i * 0.42) * 9, r * (0.25 - i * 0.012)); }
         else if (K.snout) { ink(K.name === 'Cow' ? '#ffb9c8' : K.ink); egg(0, r * 0.14, r * 0.95, r * 0.34, r * 0.22, r * 0.2); ink('#7c3b4d'); [-1, 1].forEach((s) => egg(s * r * 0.13, r * 0.14, r * 1.13, r * 0.05, r * 0.08, r * 0.04)); }
         else { ink(K.name === 'Bunny' ? '#ff8fab' : '#3a2a28'); egg(0, r * 0.08, r * 1, r * 0.12, r * 0.09, r * 0.09); }
+        if (K.nose) { ink(K.nose); [[0.98, 0.3, 1.15], [0.72, 0.17, 0.5]].forEach(([z, w, h], i) => { push(); translate(0, r * (i ? -0.62 : -0.02), r * z); rotateX(PI - (i ? 0.35 : 0.75)); translate(0, r * h * 0.4, 0); cone(r * w, r * h, 14, 1); pop(); }); }
         AGLook.hat(o.hat, [r * 1.02, r * 1.02, r * 1.02]);
         pop();
     }

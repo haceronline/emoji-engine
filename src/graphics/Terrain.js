@@ -150,7 +150,7 @@ const AGTerrain = (function () {
         const pick = {
             city: ['Bldg', 'Bldg', 'Bldg', 'Bldg', 'House', 'Tree'], hills: ['Pine', 'Tree', 'Pine', 'Birch', 'Tree', 'Boulder', 'House'],
             snow: ['Pine', 'Pine', 'Pine', 'Boulder', 'Pine', 'House'],
-            desert: ['Boulder', 'Cactus', 'Boulder', 'Palm', 'Rock'], sea: []
+            desert: ['Cardon', 'Cactus', 'Boulder', 'Cardon', 'Agave', 'FanPalm', 'Rock'], sea: []
         }[around] || [];
         const put = (type, x, z, rot, grow = 1) => {
             const id = `${type}_1`, def = AGBake.definition(id);

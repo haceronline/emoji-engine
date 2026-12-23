@@ -76,7 +76,7 @@ const AGBackdrop = (function () {
          * Call right after the sky, before any light. `theme` is a key of HORIZON
          * or 'none'; `ground` is the height the horizon stands on.
          */
-        draw(top, bottom, { theme = 'hills', ground = 0, clouds = 7, birds = 6, turn = 0, fade = 0 } = {}) {
+        draw(top, bottom, { theme = 'hills', ground = 0, clouds = 7, birds = 6, turn = 0, fade = 0, disc = null } = {}) {
             if (typeof AGWorld === 'undefined' || !AGWorld.ready || typeof AGBake === 'undefined') return;
             const cam = _renderer._curCamera, t = millis() / 1000, dark = (top[0] + top[1] + top[2] + bottom[0] + bottom[1] + bottom[2]) / 6 < 78;
             AGWorld.quiet(true);
@@ -84,8 +84,8 @@ const AGBackdrop = (function () {
             noStroke();
             translate(cam.eyeX, 0, cam.eyeZ);
             if (turn) rotateY(turn);
-            if (dark) { push(); translate(0, cam.eyeY, 0); show(stars(), [214, 220, 255]); pop(); }
-            else if (clouds) for (let i = 0; i < clouds; i++) {
+            if (dark || disc) { push(); translate(0, cam.eyeY, 0); show(stars(), [214, 220, 255]); pop(); }
+            if (!dark && !disc && clouds) for (let i = 0; i < clouds; i++) {
                 const a = i / clouds * Math.PI * 2 + rnd(i) * 0.7 + t * 0.004, r = 4300 + rnd(i + 20) * 2600;
                 push();
                 translate(Math.sin(a) * r, ground - 1700 - rnd(i + 40) * 1500, Math.cos(a) * r);
@@ -95,7 +95,7 @@ const AGBackdrop = (function () {
                 if (i % 2 === 0) smile(230, 0, -40, -300, PI, '#7d8ba3');
                 pop();
             }
-            if (!fade) this._sun(dark, cam, t);
+            if (!fade) this._sun(dark, cam, t, disc);
             const line = HORIZON[theme];
             if (line) {
                 translate(0, ground, 0);
@@ -109,13 +109,14 @@ const AGBackdrop = (function () {
         },
 
         // The sun, or the moon at night, always in a good mood.
-        _sun(dark, cam, t) {
+        _sun(dark, cam, t, disc) {
             push();
-            translate(2900, cam.eyeY - 2150, 7000);
-            rotateY(Math.PI + 0.39);
-            rotateX(-0.27);
-            const c = dark ? [255, 244, 205] : [255, 208, 62];
-            if (!dark) for (let i = 0; i < 12; i++) { push(); rotateZ(i / 12 * TWO_PI + t * 0.05); translate(0, -860, 60); fill(255, 172, 51); rotateX(Math.PI); cone(130, 300, 4, 1); pop(); }
+            translate(disc ? disc.x : 2900, cam.eyeY - (disc ? disc.up : 2150), disc ? disc.z : 7000);
+            rotateY(disc ? Math.PI + Math.atan2(disc.x, disc.z) : Math.PI + 0.39);
+            if (!disc) rotateX(-0.27);
+            const c = disc ? disc.color : dark ? [255, 244, 205] : [255, 208, 62];
+            if (disc) scale(disc.size);
+            if (!dark && !disc) for (let i = 0; i < 12; i++) { push(); rotateZ(i / 12 * TWO_PI + t * 0.05); translate(0, -860, 60); fill(255, 172, 51); rotateX(Math.PI); cone(130, 300, 4, 1); pop(); }
             fill(c[0], c[1], c[2]);
             sphere(620, 28, 20);
             smile(620, 0, 0, 0, 0, dark ? '#a58a55' : '#7a4a12');

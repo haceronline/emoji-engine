@@ -36,7 +36,10 @@ class NPC {
         };
         this._wave = 0;
         this.animal = opts.animal || null;        // on four legs: see Quadruped.js
-        if (AGEdition.on) { this.animal = 'horse'; this.dress = AGEdition.horse(n % 6, CONFIG); }
+        if (AGEdition.on) {
+            this.animal = AGEdition.kind(n); this.dress = AGEdition.horse(n % 6, CONFIG); this.hello = n % 2 ? 'dance' : 'wave';
+            this.look.top = AGEdition.people.tops[Math.floor(n / 101) % 7]; this.look.hat = { ...this.look.hat, type: AGEdition.people.hats[Math.floor(n / 977) % 7] };
+        }
     }
 
     // dt seconds; playerPos is a p5.Vector (or {x,z}); getHeight(x,z) optional.
@@ -93,7 +96,7 @@ class NPC {
             pop();
             return;
         }
-        const j = Mannequin.pose(greeting ? 'wave' : 'walk', t, this._walked / 138);
+        const j = Mannequin.pose(greeting ? this.hello || 'wave' : 'walk', t, this._walked / 138);
         push();
         translate(this.pos.x, this.pos.y, this.pos.z);
         rotateY(this.facing);

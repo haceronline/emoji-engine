@@ -36,11 +36,19 @@ Five integrated modules that all write into the same scene model:
 
 ## Caballo Mode 🐴
 
-A special edition at [`/caballo`](https://haceronline.github.io/emoji-engine/caballo/): you are a horse, and
-there are three goals: 💪 work out, 💰 make money, 🏆 WIN THE GAME. Double jumps, flips, a hype meter and
-drum-kit sounds. The music is *Poniendo Good Sh\*t Like This* by
-[DRZUPREEME](https://www.youtube.com/watch?v=3FoQvwjghNA), streamed by YouTube's own player; it is not part of
-this repository. The code lives in `src/caballo/`, and its page is made from `index.html` with
+A special edition at [`/caballo`](https://haceronline.github.io/emoji-engine/caballo/), in Spanish by default: you
+are a horse, it is always night, and everything is neon.
+
+- 🗺️ **The town**: an open world in **Ciudad Constitución**, Baja California Sur, drawn after the real one: the
+  boulevard with palms, the square, the big letters, the flour mill, the farms of the valley, and its people.
+  Fences are rails: jump on one and slide.
+- 💪 **Work out** and 💰 **make money**: two short games with one goal each.
+- 🏆 **Win the game**: make a hip hop beat. You step on four pads in time, and what you hit stays in the loop.
+  The drums are yours; the other four tracks belong to the horses you find in the town.
+
+The modules change inside one page, so nothing cuts: not the picture, and not the radio, which plays beats by
+[DRZUPREEME](https://soundcloud.com/drzupreeme) (key T changes the beat) streamed from his SoundCloud; they are not
+part of this repository. The code lives in `src/caballo/`, and its two pages are made with
 `node scripts/make-caballo.mjs`.
 
 ## Quick start

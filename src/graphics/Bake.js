@@ -47,6 +47,9 @@ const AGBake = (function () {
     // p5's own primitives, as shapes of the same size.
     const ring = (r, h, top = r) => ({ shape: 'lathe', p: [[0, 0], [r, 0], [top, h], [0, h]], n: 16 });
     const ball = { shape: 'lathe', p: Array.from({ length: 9 }, (_, i) => [30 * Math.sin(i / 8 * Math.PI) + 0.001, 30 - 30 * Math.cos(i / 8 * Math.PI)]), n: 16, smooth: true };
+    // Spheres get as many sides as their size deserves.
+    const orb = (rows, n) => ({ shape: 'lathe', p: Array.from({ length: rows + 1 }, (_, i) => [30 * Math.sin(i / rows * Math.PI) + 0.001, 30 - 30 * Math.cos(i / rows * Math.PI)]), n, smooth: true });
+    const ORBS = [orb(6, 10), ball, orb(13, 26)];
     const PRIMITIVE = {
         Cube: [{ shape: 'round', w: 50, h: 50, d: 50, r: 0.5 }], Sphere: [ball], Cylinder: [ring(25, 50)], Cone: [ring(25, 50, 0.01), { x: 1, y: -1, z: 1 }],
         Plane: [{ shape: 'round', w: 50, h: 50, d: 1, r: 0.2 }], Ellipsoid: [ball, { x: 40 / 30, y: 28 / 30, z: 32 / 30 }], Torus: [{ shape: 'torus', r: 24, t: 8, n: 20 }]
@@ -93,16 +96,47 @@ const AGBake = (function () {
 
         /** A model from MODEL (its own position is ignored). */
         model(object, matrix = null, shade = 1, paint = null) {
+            const first = this.v.length, parts = [];
             const walk = (o, m, root) => {
                 if (o.visible === false) return;
+                const from = this.v.length;
                 const here = times(m, place(root ? null : o.pos, root ? null : o.rot, root ? null : o.scale));
                 const c = colorOf(paint && paint[String(o.color).toLowerCase()] || o.color), k = shade === 1 ? c : c.map((x) => Math.min(255, x * shade));
                 if (o.type === 'Shape') this.part(o.params, here, k);
+                else if (o.type === 'Sphere') { const r = 30 * Math.max(Math.hypot(here[0], here[4], here[8]), Math.hypot(here[1], here[5], here[9])); this.part(ORBS[r < 9 ? 0 : r < 26 ? 1 : 2], here, k); }
                 else if (PRIMITIVE[o.type]) this.part(PRIMITIVE[o.type][0], PRIMITIVE[o.type][1] ? times(here, place(null, null, PRIMITIVE[o.type][1])) : here, k);
+                if (this.v.length > from) parts.push([from, this.v.length]);
                 (o.children || []).forEach((q) => walk(q, here, false));
             };
-            walk(object, matrix || IDENTITY, true);
+            walk(object, IDENTITY, true);
+            this._light(first, parts);
+            if (matrix) this._move(first, matrix);
             return this;
+        }
+
+        /** Soft light that costs nothing later: darker by the ground, underneath, and where one part meets another. */
+        _light(first, parts) {
+            const v = this.v, n = this.n, c = this.c, boxes = parts.map(([a, b]) => {
+                const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+                for (let i = a; i < b; i++) [v[i].x, v[i].y, v[i].z].forEach((q, k) => { lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q); });
+                return { lo, hi, a, b, big: Math.min(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) > 16 };
+            });
+            const top = Math.max(1, -Math.min(0, ...boxes.map((b) => b.lo[1]))), rise = Math.min(110, top * 0.7), big = boxes.filter((b) => b.big);
+            for (let i = first; i < v.length; i++) {
+                const p = v[i], q = n[i], t = Math.min(1, Math.max(0, -p.y / rise)), x = p.x + q.x * 11, y = p.y + q.y * 11, z = p.z + q.z * 11;
+                let k = 0.78 + 0.24 * t * (2 - t);
+                if (q.y > 0.4) k *= 0.84;
+                if (big.some((b) => (i < b.a || i >= b.b) && x > b.lo[0] && x < b.hi[0] && y > b.lo[1] && y < b.hi[1] && z > b.lo[2] && z < b.hi[2])) k *= 0.86;
+                for (let j = 0; j < 3; j++) c[i * 4 + j] = Math.min(1, c[i * 4 + j] * k);
+            }
+        }
+
+        _move(first, m) {
+            for (let i = first; i < this.v.length; i++) {
+                const { x, y, z } = this.v[i], q = this.n[i], a = m[0] * q.x + m[1] * q.y + m[2] * q.z, b = m[4] * q.x + m[5] * q.y + m[6] * q.z, d = m[8] * q.x + m[9] * q.y + m[10] * q.z, l = Math.hypot(a, b, d) || 1;
+                this.v[i].set(m[0] * x + m[1] * y + m[2] * z + m[3], m[4] * x + m[5] * y + m[6] * z + m[7], m[8] * x + m[9] * y + m[10] * z + m[11]);
+                q.set(a / l, b / l, d / l);
+            }
         }
 
         done(id) {
@@ -113,16 +147,24 @@ const AGBake = (function () {
             g.uvs = new Array(this.v.length * 2).fill(0);
             g.faces = this.f;
             g.gid = `bake|${id}`;
+            solid(g);
             this.v = this.n = this.c = this.f = null;
             return g;
         }
     }
+
+    // p5 works out the outline of every model it uploads, in case somebody asks for it.
+    // These are never outlined, and it was most of the time a world took to appear.
+    const none = [[0, 0]], same = function () { return this; };
+    const solid = (g) => { g.edges = none; g._makeTriangleEdges = g._edgesToVertices = same; return g; };
 
     const assets = new Map();
     let library = null;          // id → model, read once per page
     const SHADES = [1, 0.95, 1.04, 0.9];
     // The same model in other colours, so a street is not a row of copies.
     const PAINT = {
+        Pickup: { '#e8e4da': ['#e8e4da', '#b5432f', '#2f5f8f', '#33363f'] },
+        Casita: { '#f0b89a': ['#f0b89a', '#9fd0c4', '#f3d27e', '#c9b3dd'], '#d98262': ['#d98262', '#5fa394', '#d9a43c', '#9a7fb8'] },
         Car: { '#f2bd42': ['#f2bd42', '#d24b41', '#4b7bc6', '#f2eee6'] },
         House: { '#e8dcc3': ['#e8dcc3', '#cfe0dc', '#f0cdb0', '#f2eee6'], '#b5533f': ['#b5533f', '#4d6a86', '#8a4a3c', '#5f7f5c'] },
         Shop: { '#d9cbb0': ['#d9cbb0', '#c4d6de', '#e9c7b4', '#d6dcc0'], '#d24b41': ['#d24b41', '#3f918d', '#4b7bc6', '#e9863c'], '#8c4a3f': ['#8c4a3f', '#3d5560', '#6a4a62', '#80603c'] },
@@ -169,6 +211,7 @@ const AGBake = (function () {
             return assets.get(key);
         }
     };
+    AGBake.solid = solid;
     return AGBake;
 })();
 

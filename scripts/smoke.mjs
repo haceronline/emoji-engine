@@ -100,15 +100,17 @@ async function main() {
   const base = `http://${host}:${port}`;
   const results = [];
 
-  // CABALLO MODE, without YouTube: the games must not need the song
+  // CABALLO MODE, without SoundCloud: the games must not need the song
   results.push(
     await (async () => {
       const own = await browser.newContext();
       await own.addInitScript(() => sessionStorage.setItem('caballo_ag_feed', '1'));
-      await own.route(/youtube/, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
-      const result = await runPage(own, 'caballo', `${base}/caballo/`, [
+      await own.route(/soundcloud/, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+      const result = await runPage(own, 'caballo', `${base}/caballo/play/`, [
         async (page) => ({ name: 'a-horse-by-default', ok: await page.evaluate(() => AGEdition.on && CONFIG.meta.skin === 'quadruped' && CONFIG.meta.animal === 'horse' && !!window.Caballo) }),
-        async (page) => ({ name: 'three-modules-three-games', ok: await page.evaluate(() => document.querySelectorAll('.nav-link').length === 3 && document.querySelectorAll('#game-rail [data-mode]').length === 3 && AGQuest.STOPS.length === 3) }),
+        async (page) => ({ name: 'spanish-town-and-radio', ok: await page.evaluate(() => AGI18n.lang === 'es' && MapPresets.getByMode('WALKER')[0].name === 'Ciudad Constitución' && !!window.CaballoSong && !!CaballoSong.station.id && document.querySelectorAll('#cb-song [data-go]').length === 2) }),
+        async (page) => ({ name: 'every-pad-has-its-recording', ok: await page.evaluate(async () => (await Promise.all(Botonazos.PADS.map((p) => fetch(`src/caballo/botonazos/${p.clip}.mp3`).then((r) => r.ok)))).every(Boolean)) }),
+        async (page) => ({ name: 'three-modules-four-games', ok: await page.evaluate(() => document.querySelectorAll('.nav-link').length === 3 && document.querySelectorAll('#game-rail [data-mode]').length === 4 && AGQuest.STOPS.length === 4 && AGQuest.STOPS[3].level === 'BEAT/0') }),
         async (page) => ({ name: 'horse-in-every-game', ok: await page.evaluate(async () => {
           for (const id of AGEdition.games) {
             window.app.loadGame(id);
@@ -118,6 +120,30 @@ async function main() {
             await new Promise((r) => setTimeout(r, 700));
             Quadruped.draw = draw;
             if (!horses) return false;
+          }
+          return true;
+        }) })
+      ]);
+      await own.close();
+      return result;
+    })()
+  );
+
+  // Its modules change inside one page: the radio never goes away, and one module is left each time
+  results.push(
+    await (async () => {
+      const own = await browser.newContext();
+      await own.addInitScript(() => sessionStorage.setItem('caballo_ag_feed', '1'));
+      await own.route(/soundcloud/, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+      const result = await runPage(own, 'caballo-shell', `${base}/caballo/`, [
+        async (page) => ({ name: 'modules-change-without-a-cut', ok: await page.evaluate(async () => {
+          const until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); return f(); };
+          const radio = window.CaballoRadio;
+          for (const to of ['play', 'map', 'me', 'play']) {
+            if (window.CaballoShell.page && window.CaballoShell.page !== to) window.CaballoShell.inner.AGSeam.go(to === 'play' ? './' : `${to}/`);
+            if (!await until(() => window.CaballoShell.page === to)) return false;
+            if (!await until(() => document.querySelectorAll('body > iframe').length === 1)) return false;
+            if (window.CaballoShell.inner.CaballoSong !== radio) return false;
           }
           return true;
         }) })

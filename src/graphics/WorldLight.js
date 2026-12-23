@@ -89,6 +89,11 @@ uniform float uFogDistance;
 uniform float uGone;              // how much of the world has dissolved (see Seam.js)
 uniform vec3 uKeep;               // the player stays
 uniform float uGrid;              // 1 while the floor of the studios is drawn
+#ifndef LITE
+uniform int uLamps;               // street lights and neon: where (w: reach) and colour
+uniform vec4 uLamp[6];
+uniform vec3 uLampColor[6];
+#endif
 ${SKY_GLSL}
 
 float grain(vec3 p) {             // one number per little cube of space
@@ -199,6 +204,14 @@ void main() {
 #endif
     }
 
+#ifndef LITE
+    for (int i = 0; i < 6; i++) {
+        if (i >= uLamps) break;
+        vec3 l = uLamp[i].xyz - world;
+        float q = dot(l, l) / (uLamp[i].w * uLamp[i].w), end = max(0.0, 1.0 - q * 0.11);
+        light += uLampColor[i] * (0.25 + 0.75 * max(dot(n, normalize(l)), 0.0)) * end * end * 0.62 / (0.35 + q);
+    }
+#endif
     vec3 lit = albedo * light * 1.15;
 #ifndef LITE
     float rim = pow(1.0 - max(dot(n, -dir), 0.0), 4.0);
@@ -259,6 +272,8 @@ void main() {}`;
     const shadowSize = 2048;
     let quiet = false, recording = false, uploaded = false, shadowReady = false, shadowsOn = true, enabled = true;
     let casterCount = 0, fogDistance = 3000, gone = 0, keep = [0, 0, 0];
+    let lampCount = 0;
+    const lampAt = new Float32Array(24), lampColor = new Float32Array(18);
     const casters = [];               // pooled { id, m: Float32Array(16) }
     const invView = new Float32Array(16);
     const shadowMatrix = new Float32Array(16);
@@ -418,16 +433,23 @@ void main() {}`;
         gl.uniform3fv(u.uKeep, keep);
         gl.uniform1f(u.uGrid, 0);
         gl.uniform1f(u.uFogDistance, fogDistance);
+        setLamps(u);
         gl.activeTexture(gl.TEXTURE0 + SHADOW_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, shadowTex);
         gl.activeTexture(gl.TEXTURE0);
+    }
+
+    function setLamps(u) {
+        if (!u.uLamps) return;
+        gl.uniform1i(u.uLamps, lampCount);
+        if (lampCount) { gl.uniform4fv(u['uLamp[0]'], lampAt); gl.uniform3fv(u['uLampColor[0]'], lampColor); }
     }
 
     function lightShader(frag) {
         const s = new p5.Shader(R, VERT, frag);
         s.init();
         s.agUniforms = {};
-        SKY_NAMES.concat('uShadowMatrix', 'uShadowMap', 'uShadowOn', 'uFogDistance', 'uGone', 'uKeep', 'uGrid').forEach((n) => {
+        SKY_NAMES.concat('uShadowMatrix', 'uShadowMap', 'uShadowOn', 'uFogDistance', 'uGone', 'uKeep', 'uGrid', 'uLamps', 'uLamp[0]', 'uLampColor[0]').forEach((n) => {
             s.agUniforms[n] = gl.getUniformLocation(s._glProgram, n);
         });
         R._curShader = null;
@@ -500,6 +522,7 @@ void main() {}`;
             uploaded = false;
             casterCount = 0;
             gone = 0;
+            lampCount = 0;
         },
 
         end() {
@@ -548,7 +571,7 @@ void main() {}`;
             const was = quiet;
             quiet = true;
             keep = [at.x, at.y || 0, at.z];
-            push(); noStroke(); fill(40, 44, 58); ambientLight(255);
+            push(); noStroke(); if (AGEdition.on) fill(38, 18, 66); else fill(40, 44, 58); ambientLight(255);
             shader.useProgram();
             if (!uploaded) uploadFrame();
             gl.uniform1f(shader.agUniforms.uGrid, 1); gl.uniform3fv(shader.agUniforms.uKeep, keep);
@@ -561,6 +584,12 @@ void main() {}`;
         },
         /** While on, what is drawn casts no shadow (the ground, far things). */
         quiet(on) { quiet = !!on; },
+        /** Up to six lights of this frame: [{ x, y, z, reach, c: [r, g, b] }], 1 is a good lamp. */
+        lamps(list) {
+            lampCount = Math.min(6, list.length);
+            for (let i = 0; i < lampCount; i++) { const l = list[i]; lampAt.set([l.x, l.y, l.z, l.reach], i * 4); lampColor.set(l.c, i * 3); }
+            if (uploaded) { shader.useProgram(); setLamps(shader.agUniforms); }
+        },
         /** Distance at which things start melting into the sky. */
         setFog(distance) { fogDistance = distance; },
         setShadows(on) { shadowsOn = !!on; if (!on) shadowReady = false; },

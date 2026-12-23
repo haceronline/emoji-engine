@@ -149,6 +149,23 @@
     }
     if (has(() => App)) wrap(App.prototype, 'update', function (run, dt) { frame(dt); if (slow > 0) { slow -= dt; run(dt * 0.25); } else run(dt); });
 
+    // ── From one game to the next ───────────────────────────────────────────
+    // The last picture of one melts into the next, once that one has drawn.
+    window.addEventListener('antigravity-game-change', () => {
+        const from = document.querySelector('canvas.p5Canvas');
+        if (!from || document.querySelector('.fd-still, .cb-melt')) return;
+        const still = document.createElement('canvas');
+        still.className = 'cb-melt'; still.width = Math.round(from.width / 2); still.height = Math.round(from.height / 2);
+        try { still.getContext('2d').drawImage(from, 0, 0, still.width, still.height); } catch (e) { return; }
+        document.body.append(still);
+        const first = frameCount, began = performance.now();
+        (function wait() {
+            if (frameCount - first < 4 && performance.now() - began < 1500) { requestAnimationFrame(wait); return; }
+            still.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: calm() ? 'none' : 'scale(1.06)' }], { duration: calm() ? 1 : 520, easing: 'ease-in-out', fill: 'forwards' });
+            setTimeout(() => still.remove(), 560);
+        })();
+    });
+
     // ── The games, one by one ───────────────────────────────────────────────
     const tune = (id, change) => { if (!has(() => GameRegistry)) return; const def = GameRegistry.get(id), make = def && def.factory; if (make) GameRegistry.setFactory(id, () => { const g = make(); change(g); return g; }); };
     const says = (id, more) => { const def = has(() => GameRegistry) && GameRegistry.get(id); if (def) Object.assign(def, more); };
@@ -165,7 +182,7 @@
             for (let i = env._solids.length - 1; i >= 0; i--) {
                 const o = env._solids[i], h = o.collision.aabb.halfExtents;
                 if (Math.abs(o.pos.x - p.x) > h.x + 62 || Math.abs(o.pos.z - p.z) > h.z + 62) continue;
-                if (Math.min(h.x, h.z) > 58 || Math.max(h.x, h.z) > 110 || String(o.assetId).startsWith('__') || /^(Tree|Pine|Birch|Palm|Tank)_/.test(o.assetId)) continue;
+                if (Math.min(h.x, h.z) > 58 || Math.max(h.x, h.z) > 110 || String(o.assetId).startsWith('__') || /^(Tree|Pine|Birch|Palm|Tank|Fence)_/.test(o.assetId)) continue;
                 if (keep.some((k) => Math.hypot(k.pos.x - o.pos.x, k.pos.z - o.pos.z) < 150)) continue;
                 env._solids.splice(i, 1);
                 this._flying.push({ o, home: { ...o.pos }, turn: { ...o.rot }, vx: b.vx * 1.6 + (Math.random() - 0.5) * 240, vy: -420, vz: b.vz * 1.6 + (Math.random() - 0.5) * 240, age: 0 });
@@ -260,13 +277,19 @@
 
     // ── Names, icons and what is on screen ──────────────────────────────────
     says('RUNNER', { label: 'Work out', emoji: '💪', icons: '🐎💨 → 🔥 100', goal: 'Run, jump and slide until you burn 100 kcal.' });
-    says('WALKER', { label: 'Make money', emoji: '💰', icons: '🪙💥 → 💵 $1000', goal: 'Grab coins, smash things and knock out enemies until you make $1000.' });
-    says('DRIFT', { label: 'WIN THE GAME', emoji: '🏆', icons: '🏇💨 → 🏆', goal: 'Three laps against three horses. First place wins the game.', keys: [['WASD', '🐎', 'Drive'], ['Space', '🌀', 'Handbrake'], ['Shift', '⚡', 'Boost']] });
+    says('WALKER', { label: 'The town', emoji: '🗺️', icons: '💪 🦏 💰 👹👹 → 🎧', goal: 'An open world: work out, make money, find the beborrones, beat the two bosses and bring your crew together.', keys: [['WASD', '🐎', 'Move'], ['Shift', '💨', 'Run'], ['Space', '⤴️', 'Jump'], ['E', '🚗', 'Take a car'], ['1-0', '🎛️', 'Botonazos']], touch: [['Space', '⤴', 'Jump'], ['ShiftLeft', '💨', 'Run'], ['KeyE', '🚗', 'Take a car']] });
+    says('DRIFT', { label: 'Make money', emoji: '💰', icons: '🏇💨 → 💵 $1000', goal: 'Three laps against three horses. First place takes the purse.', keys: [['WASD', '🐎', 'Drive'], ['Space', '🌀', 'Handbrake'], ['Shift', '⚡', 'Boost']] });
     if (has(() => Feed)) wrap(Feed.prototype, '_build', function (run) {
-        this.cards = [{ id: 'QUEST', icon: '🐴', title: 'Caballo mode' }, ...E.games.map((id, i) => ({ id, icon: E.stops[i].icon, title: E.stops[i].name }))];
+        this.cards = [{ id: 'QUEST', icon: '🐴', title: 'Caballo mode' }, ...['RUNNER', 'DRIFT', 'BEAT'].map((id, i) => ({ id, icon: E.stops[i + 1].icon, title: E.stops[i + 1].name }))];
         run();
     });
     if (has(() => Feed)) wrap(Feed.prototype, '_write', function (run) { run(); if (!this.at) this.text.querySelector('.fd-emoji').textContent = AGQuest.STOPS.map((x) => x.icon).join(' '); });
+
+    // The first card opens the world itself.
+    if (has(() => Feed)) wrap(Feed.prototype, 'play', function (run, back) {
+        if (this.at || back) { run(back); return; }
+        document.body.classList.remove('ag-feed'); CONFIG.gameMode = 'WALKER'; AGQuest.go(E.stops[0]);
+    });
 
     lines = document.createElement('div'); lines.id = 'cb-lines'; lines.setAttribute('aria-hidden', 'true');
     meter = document.createElement('div'); meter.id = 'cb-hype'; meter.dataset.rank = 0; meter.setAttribute('aria-hidden', 'true'); meter.innerHTML = '<b></b><i></i>';
@@ -276,5 +299,5 @@
     const logo = document.getElementById('nav-logo');
     if (logo) logo.append(brand);
 
-    window.Caballo = { wrap, tune, slowMo, hype, cool, drum, get rank() { return rank; } };
+    window.Caballo = { wrap, tune, says, slowMo, hype, cool, drum, kit: KIT, tone, hiss, get rank() { return rank; } };
 })();

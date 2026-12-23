@@ -13,7 +13,7 @@ class StreetLife {
         for (let i = 0; i < 8; i++) [0, 1].forEach((up) => {
             if (![0, 1, 2, 3, 4, 5, 6, 7].every((k) => (up ? road(i, k) : road(k, i)))) return;
             [-1, 1].forEach((side) => {
-                if (this.cars.length < 6) this.cars.push({ up, side, at: rnd(i, up * 2 + side + 1) * 9000 - 2000, line: (up ? X : Z) + i * 640 + 320 + side * 118, from: (up ? Z : X) - 3400, long: 5120 + 6800, speed: 0, top: 330 + rnd(i + 9, side + 1) * 130, shade: Math.floor(rnd(i, side + 4) * 4), x: 0, z: 0 });
+                if (this.cars.length < 6) this.cars.push({ pickup: g.around === 'desert' && this.cars.length % 2 === 0, up, side, at: rnd(i, up * 2 + side + 1) * 9000 - 2000, line: (up ? X : Z) + i * 640 + 320 + side * 118, from: (up ? Z : X) - 3400, long: 5120 + 6800, speed: 0, top: 330 + rnd(i + 9, side + 1) * 130, shade: Math.floor(rnd(i, side + 4) * 4), x: 0, z: 0 });
             });
         });
         // A stroll along each stretch of pavement.
@@ -26,7 +26,7 @@ class StreetLife {
                 walks.push(a ? { x: cx, z: cz, ax: 0, az: 1 } : { x: cx, z: cz, ax: 1, az: 0 });
             });
         }
-        const want = Math.min(7, Math.floor(walks.length / 3));
+        const want = Math.min(AGEdition.on ? 12 : 7, Math.floor(walks.length / 3));
         for (let i = 0; i < want; i++) {
             const w = walks[Math.floor((i + 0.5) / want * walks.length)];
             this.people.push(new NPC({ id: `walk_${i}`, x: w.x, z: w.z, walk: w, speed: 70 + rnd(i, 3) * 40, color: ['#e0529c', '#5b7cfa', '#ffd24a', '#6ee7a8'][i % 4] }));
@@ -40,6 +40,9 @@ class StreetLife {
             this.people.push(new NPC({ id: `pet_${i}`, x, z, patrolRadius: 150, speed: 60 + i * 12, animal: kinds[i] }));
         }
     }
+
+    /** Where there is desert, one in two is a pickup. */
+    static kind(c) { return c.pickup && AGBake.definition('Pickup_1') ? 'Pickup_1' : 'Car_1'; }
 
     update(dt, player, walls, height) {
         this.people.forEach((n) => n.update(dt, player, height, walls));
@@ -66,7 +69,7 @@ class StreetLife {
             const ahead = ((c.up ? z - c.z : x - c.x)) * way, side = Math.abs(c.up ? x - c.x : z - c.z);
             if (ahead > 0 && side < wide) free = Math.min(free, ahead);
         };
-        if (player) look(player.x, player.z, 130);
+        if (player) look(player.x, player.z, 104);          // just less than push() keeps them apart, so nobody waits for ever
         this.people.forEach((n) => look(n.pos.x, n.pos.z, 100));
         this.cars.forEach((o) => { if (o !== c && !(o.up !== c.up && o.at < c.at)) look(o.x, o.z, o.up === c.up ? 60 : 210); });
         return free;
@@ -93,11 +96,11 @@ class StreetLife {
             const dx = subject.x - eye.x, dz = subject.z - eye.z, l = Math.hypot(dx, dz) || 1, along = ((c.x - eye.x) * dx + (c.z - eye.z) * dz) / l;
             return along > -200 && along < l - 30 && Math.abs((c.x - eye.x) * dz - (c.z - eye.z) * dx) / l < 190;
         };
-        const k = MapZones.sizeOf('Car_1');
+        const k = MapZones.sizeOf('Car_1');            // a pickup is as big as a car
         noStroke(); fill(255);
         this.cars.forEach((c) => {
             if (!near(c.x, c.z, 5200) || (subject && between(c))) return;
-            push(); translate(c.x, 0, c.z); rotateY(c.facing); scale(k); model(AGBake.asset('Car_1', c.shade)); pop();
+            push(); translate(c.x, 0, c.z); rotateY(c.facing); scale(k); model(AGBake.asset(StreetLife.kind(c), c.shade)); pop();
         });
     }
 }

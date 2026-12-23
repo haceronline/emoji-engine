@@ -100,6 +100,7 @@ const AGLook = (function () {
         headphones: { icon: '🎧', name: 'Headphones' },
         wizard: { icon: '🧙', name: 'Wizard' },
         magician: { icon: '🎩', name: 'Top hat' },
+        cowboy: { icon: '🤠', name: 'Cowboy hat' },
         crown: { icon: '👑', name: 'Crown' }
     };
 
@@ -154,6 +155,14 @@ const AGLook = (function () {
             disc(-ry * 1.45, rx * 0.95, ry * 1.7);
             ink(acc.secondaryColor);
             disc(-ry * 0.78, rx * 0.97, ry * 0.26);
+        } else if (acc.type === 'cowboy') {
+            push(); translate(0, -ry * 0.5, 0);
+            [-1, 1].forEach((s) => { push(); rotateZ(s * -0.2); translate(s * rx * 0.72, -ry * 0.02, 0); scale(rx * 1.02, ry * 0.07, rz * 1.35); sphere(1, 20, 10); pop(); });
+            pop();
+            push(); translate(0, -ry * 0.98, 0); scale(rx * 0.92, ry * 0.66, rz * 0.98); sphere(1, 20, 14); pop();
+            [-1, 1].forEach((s) => { push(); translate(s * rx * 0.36, -ry * 1.4, 0); scale(rx * 0.42, ry * 0.3, rz * 0.8); sphere(1, 14, 10); pop(); });
+            ink(acc.secondaryColor);
+            disc(-ry * 0.66, rx * 0.96, ry * 0.14, rz * 1.02);
         } else if (acc.type === 'crown') {
             ink('#ffc83d');
             disc(-ry * 0.82, rx * 0.8, ry * 0.3);

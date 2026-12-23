@@ -292,6 +292,7 @@ class WalkerGame extends Game {
     _drawSky() {
         const { top, low } = this.mood;
         background(...low);
+        if (this.backdrop) this.backdrop.disc = this.mood.disc;
         this._drawBackdropGradient(top, low);
     }
 
@@ -302,7 +303,7 @@ class WalkerGame extends Game {
         if (typeof AGWorld !== 'undefined') AGWorld.setFog(this.fogFar || this.mood.fog || 6200);
         this.applyShake();
         ambientLight(...this.mood.shade);
-        directionalLight(...this.mood.sun, -0.5, 0.85, -0.35);   // sun
+        directionalLight(...this.mood.sun, ...(this.mood.from || [-0.5, 0.85, -0.35]));   // sun
         if (typeof AGWorld !== 'undefined' && AGWorld.lit) directionalLight(120, 150, 200, 0.6, 0.4, 0.5);        // sky
         if (!(this.demo && this.demo.replaces)) this.clearView(this.playerPosition);
         if (this.demo && this.demo.replaces) this.environment.drawScenery(); else this.environment.draw();

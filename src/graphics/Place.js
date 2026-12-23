@@ -72,11 +72,11 @@ const AGPlace = (function () {
             env.shrink = near;
             AGWorld.setFog(fog);
             AGWorld.sky(top, bottom);
-            AGBackdrop.draw(top, bottom, { theme: (env._ground || {}).around || 'hills', turn: -f, fade: gone });
+            AGBackdrop.draw(top, bottom, { theme: (env._ground || {}).around || 'hills', turn: -f, fade: gone, disc: mood.disc });
             if (gone) { AGWorld.setGone(gone, { x: 0, y: 0, z: 0 }); AGWorld.grid(); AGWorld.setGone(gone); }
-            const sun = turned(-0.5, -0.35, -f), fill2 = turned(0.6, 0.5, -f);
+            const way = mood.from || [-0.5, 0.85, -0.35], sun = turned(way[0], way[2], -f), fill2 = turned(0.6, 0.5, -f);
             ambientLight(...mood.shade);
-            directionalLight(...mood.sun, sun[0], 0.85, sun[1]);
+            directionalLight(...mood.sun, sun[0], way[1], sun[1]);
             directionalLight(120, 150, 200, fill2[0], 0.4, fill2[1]);
             push();
             scale(near);

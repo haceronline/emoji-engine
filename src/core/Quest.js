@@ -27,7 +27,7 @@ const AGQuest = (function () {
         { icon: '👑', name: 'Win the crown', level: 'PLATFORM/8', final: true }
     ];
     // Levels that can give stars, for whoever wants more after the crown.
-    const ALL_STARS = AGEdition.stars || { WALKER: 10, DRIFT: 6, PLATFORM: 9, RUNNER: 1, GOLF: 10, PUZZLE: 12 };
+    const ALL_STARS = AGEdition.stars || { WALKER: 11, DRIFT: 6, PLATFORM: 9, RUNNER: 1, GOLF: 10, PUZZLE: 12 };
     const page = () => document.documentElement.dataset.page || 'play';
     const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
     const tell = (stop) => window.dispatchEvent(new CustomEvent('ag-quest', { detail: { stop } }));
