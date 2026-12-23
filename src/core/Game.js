@@ -286,6 +286,7 @@ class Game {
     // limpia el z-buffer para que actúe solo como telón de fondo.
     _clearDepth() {
         if (typeof drawingContext !== 'undefined' && drawingContext.DEPTH_BUFFER_BIT) {
+            AGWorld.flush();
             drawingContext.clear(drawingContext.DEPTH_BUFFER_BIT);
         }
     }

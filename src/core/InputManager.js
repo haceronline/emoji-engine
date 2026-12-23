@@ -2,6 +2,8 @@
 // Handles Keyboard and Mouse Input abstraction
 // Maps physical keys to abstract Game Actions (Move, Jump, Camera)
 
+const FINGER = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'];
+
 class InputManager {
     static _ensureStats() {
         if (typeof window === 'undefined') return null;
@@ -56,12 +58,31 @@ class InputManager {
         // Buttons (jump/run/interact/wave) are driven through `this.keys` directly
         // by the mobile layer, so only the analog axis needs a virtual channel.
         this.virtualMove = { x: 0, y: 0, active: false };
+        this.dash = false;           // running without holding Shift
+        // A finger on the picture looks around, as the mouse does.
+        this._look = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
+        this._finger = (e) => {
+            const k = this._look;
+            if (e.pointerType !== 'touch') return;
+            if (e.type === 'pointerdown') { if (k.id === null && e.target && e.target.tagName === 'CANVAS') { k.id = e.pointerId; k.x = e.clientX; k.y = e.clientY; } return; }
+            if (e.pointerId !== k.id) return;
+            if (e.type === 'pointermove') { k.dx += e.clientX - k.x; k.dy += e.clientY - k.y; k.x = e.clientX; k.y = e.clientY; } else k.id = null;
+        };
         this._listenersBound = false;
         this._disposed = false;
         this._handleKeyDown = (e) => {
             const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
             if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-            if (!e.repeat) this.taps[e.code] = true;
+            if (!e.repeat) {
+                this.taps[e.code] = true;
+                // Twice the same way: you run until you let go. Many keyboards cannot take
+                // Shift, an arrow and Space at once.
+                if (/^(Key[WASD]|Arrow)/.test(e.code)) {
+                    const now = performance.now();
+                    if (this._last === e.code && now - this._lastAt < 300) this.dash = true;
+                    this._last = e.code; this._lastAt = now;
+                }
+            }
             this.keys[e.code] = true;
             this.updateMoveInput();
         };
@@ -86,6 +107,7 @@ class InputManager {
         // Keyboard Up
         window.addEventListener('keyup', this._handleKeyUp);
         InputManager._onBind();
+        FINGER.forEach((n) => window.addEventListener(n, this._finger));
 
         // Mouse Movement (Pointer Lock mostly, but standard delta for now)
         // We might want to use p5's movedX/movedY but a native listener is robust
@@ -102,7 +124,8 @@ class InputManager {
         // We'll store p5's movedX/Y here if the Game class passes them, or just read them directly if we assume global p5.
         // Let's assume global p5 for `movedX`, `movedY`.
 
-        this.mouseDelta.set(movedX, movedY);
+        const k = this._look;
+        if (k.id !== null || k.dx || k.dy) { this.mouseDelta.set(k.dx, k.dy); k.dx = k.dy = 0; } else this.mouseDelta.set(movedX, movedY);
     }
 
     updateMoveInput() {
@@ -130,7 +153,10 @@ class InputManager {
             if (this.moveInput.magSq() > 0) this.moveInput.normalize();
         }
 
-        this.isRunPressed = !!this.keys['ShiftLeft'] || !!this.keys['ShiftRight'];
+        if (x === 0 && y === 0) this.dash = false;
+        // The stick all the way out is running, so the other thumb is free to jump.
+        const s = this.virtualMove, far = s.active && s.x * s.x + s.y * s.y > 0.84, walks = !(window.game && window.game.id === 'DRIFT');
+        this.isRunPressed = !!this.keys['ShiftLeft'] || !!this.keys['ShiftRight'] || (walks && (this.dash || far));
         // Jump is a trigger, effectively. 
         this.isJumpPressed = !!this.keys['Space'];
         this.isWavePressed = !!this.keys['KeyQ'];
@@ -160,7 +186,7 @@ class InputManager {
     any() { return this.moveInput.magSq() > 0.02 || ['Space', 'ShiftLeft', 'KeyC', 'KeyF', 'KeyQ', 'KeyE'].some((c) => this.taps[c]); }
     endFrame() { this.taps = {}; }
     /** Let go of everything (a menu opened). */
-    release() { this.keys = {}; this.taps = {}; this.virtualMove.active = false; this.updateMoveInput(); }
+    release() { this.keys = {}; this.taps = {}; this.dash = false; this.virtualMove.active = false; this.updateMoveInput(); }
 
     // Getters for cleaner API
     getAxisInput() {
@@ -192,6 +218,7 @@ class InputManager {
         if (this._listenersBound) {
             window.removeEventListener('keydown', this._handleKeyDown);
             window.removeEventListener('keyup', this._handleKeyUp);
+            FINGER.forEach((n) => window.removeEventListener(n, this._finger));
             this._listenersBound = false;
             InputManager._onUnbind();
         }

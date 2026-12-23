@@ -147,6 +147,7 @@
             translate(s.at[0], -s.at[1], s.at[2]); tint(lit(s.way, t, s.seed) ? 255 : 70); texture(board(s.text, s.a, s.b)); plane(s.w, s.h); translate(0, 0, -1); rotateY(PI); plane(s.w, s.h); noTint(); pop();
         });
         const gl = drawingContext;
+        AGWorld.flush();
         blendMode(ADD); gl.depthMask(false); fill(255);
         set.halos.forEach((m, way) => { if (m && lit(way, t)) model(m); });
         gl.depthMask(true); blendMode(BLEND);
@@ -178,7 +179,7 @@
             for (let i = 0; i < N; i++) { const j = (i + 1) % N; [[a, b], [b, d]].forEach(([p, q]) => g.f.push([p[i], q[i], q[j]], [p[i], q[j], p[j]])); }
             under[color] = g.done(`under${color}`);
         }
-        push(); noLights(); noStroke(); fill(255); translate(0, -5, 0); blendMode(ADD); drawingContext.depthMask(false); model(under[color]); drawingContext.depthMask(true); blendMode(BLEND); pop();
+        push(); noLights(); noStroke(); fill(255); translate(0, -5, 0); AGWorld.flush(); blendMode(ADD); drawingContext.depthMask(false); model(under[color]); drawingContext.depthMask(true); blendMode(BLEND); pop();
     }
 
     window.Neon = { board, underglow, dusk, RED, TEAL, AMBER, PINK, CREAM };

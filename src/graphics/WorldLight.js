@@ -16,7 +16,8 @@ const AGWorld = (function () {
     'use strict';
 
     const SHADOW_UNIT = 7;
-    const RICH = AGEdition.on;     // CABALLO MODE looks its best: materials, clouds, more lamps and a glow around the neon
+    const SMALL = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900;      // a phone: smooth comes first
+    const RICH = AGEdition.on && !SMALL;     // CABALLO MODE looks its best: materials, clouds, more lamps and a glow around the neon
     const LAMPS = RICH ? 10 : 6;
     const SHADOW_RADIUS = RICH ? 1700 : 1100;   // world units covered around the camera target
     const SHADOW_DEPTH = 3000;
@@ -77,6 +78,34 @@ void main() {
     gl_Position = uProjectionMatrix * p;
 }`;
 
+    // The same, for many copies of one mesh in a single order (see "Batches").
+    const MANY_VERT = `#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec3 aPosition;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec4 aVertexColor;
+layout(location = 3) in vec4 iX;        // the three rows of its matrix
+layout(location = 4) in vec4 iY;
+layout(location = 5) in vec4 iZ;
+layout(location = 6) in vec4 iColor;    // w below 0: painted point by point
+layout(location = 7) in vec2 aMatter;   // what it is made of
+uniform mat4 uProjectionMatrix;
+out vec3 vView;
+out vec3 vNormal;
+out vec2 vUV;
+out vec4 vColor;
+void main() {
+    vec4 q = vec4(aPosition, 1.0);
+    vView = vec3(dot(iX, q), dot(iY, q), dot(iZ, q));
+    vec3 a = iX.xyz, b = iY.xyz, c = iZ.xyz, x = cross(b, c), y = cross(c, a), z = cross(a, b);     // inverse transpose, up to its size
+    vNormal = normalize(vec3(dot(x, aNormal), dot(y, aNormal), dot(z, aNormal)) * (dot(a, x) < 0.0 ? -1.0 : 1.0) + vec3(0.0, 0.0, 1e-12));
+    if (dot(aNormal, aNormal) < 1e-6) vNormal = vec3(0.0);
+    vUV = aMatter;
+    vColor = iColor.w < 0.0 ? aVertexColor : iColor;
+    gl_Position = uProjectionMatrix * vec4(vView, 1.0);
+}`;
+
     const FRAG = `#version 300 es
 precision highp float;
 precision highp int;
@@ -87,11 +116,15 @@ in vec2 vUV;
 in vec4 vColor;
 out vec4 outColor;
 
+#ifdef MANY
+const bool uUseLighting = true, uSpecular = false, isTexture = false;
+#else
 uniform bool uUseLighting;
 uniform bool isTexture;
 uniform sampler2D uSampler;
 uniform vec4 uTint;
 uniform bool uSpecular;
+#endif
 uniform int uAmbientLightCount;
 uniform vec3 uAmbientColor[5];
 uniform int uDirectionalLightCount;
@@ -169,10 +202,14 @@ vec3 toScreen(vec3 c) { return pow(c, vec3(1.0 / 2.2)); }
 #endif
 
 void main() {
+#ifdef MANY
+    vec4 base = vec4(vColor.rgb, 1.0);     // nothing here is thrown away, so phones can skip what is hidden
+#else
     vec4 base = isTexture
         ? texture(uSampler, vUV) * vec4(uTint.rgb / 255.0, 1.0) * (uTint.a / 255.0)
         : vec4(vColor.rgb * vColor.a, vColor.a);
     if (base.a <= 0.003) discard;
+#endif
     if (!uUseLighting) { outColor = base; return; }
 
     vec3 eye = uInvView[3].xyz;
@@ -189,6 +226,7 @@ void main() {
         return;
     }
     float edge = 0.0;
+#ifndef MANY
     if (uGone > 0.001) {
         vec2 q = world.xz - uKeep.xz;
         bool stays = length(q) < 130.0 && world.y < uKeep.y - 2.0 && world.y > uKeep.y - 260.0;
@@ -200,6 +238,7 @@ void main() {
             edge = 1.0 - smoothstep(0.0, 0.07, left);
         }
     }
+#endif
 
     // Immediate-mode shapes carry no usable normal: rebuild it from the surface.
     vec3 n = dot(vNormal, vNormal) > 1e-6 ? vNormal : cross(dFdx(vView), dFdy(vView));
@@ -380,25 +419,28 @@ void main() {   // stronger at the edges, so the action stays readable
 
     const DEPTH_VERT = `#version 300 es
 layout(location = 0) in vec3 aPosition;
+layout(location = 3) in vec4 iX;
+layout(location = 4) in vec4 iY;
+layout(location = 5) in vec4 iZ;
 uniform mat4 uMatrix;
-void main() { gl_Position = uMatrix * vec4(aPosition, 1.0); }`;
+void main() { vec4 q = vec4(aPosition, 1.0); gl_Position = uMatrix * vec4(dot(iX, q), dot(iY, q), dot(iZ, q), 1.0); }`;
 
     const DEPTH_FRAG = `#version 300 es
 precision mediump float;
 void main() {}`;
 
     let R = null, gl = null, shader = null, full = null, lite = null;
-    let sky, flash, depth, vaoScreen, vaoDepth, shadowTex, shadowFbo;
-    let shadowSize = 2048;
+    let sky, flash, depth, vaoScreen, shadowTex, shadowFbo;
+    // A phone shows a quarter of the picture: half the detail in the shadows is not seen.
+    let shadowSize = SMALL ? 1024 : 2048;
     let quiet = false, recording = false, uploaded = false, shadowReady = false, shadowsOn = true, enabled = true;
     let casterCount = 0, fogDistance = 3000, gone = 0, keep = [0, 0, 0];
     let lampCount = 0;
     const lampAt = new Float32Array(LAMPS * 4), lampColor = new Float32Array(LAMPS * 3);
     let glow = null, glowOn = RICH, neon = 0, day = 0;
-    const casters = [];               // pooled { id, m: Float32Array(16) }
     const invView = new Float32Array(16);
     const shadowMatrix = new Float32Array(16);
-    const tmpA = new Float32Array(16), tmpB = new Float32Array(16);
+    const tmpA = new Float32Array(16);
     const skyTop = [0.1, 0.13, 0.2], skyBottom = [0.3, 0.27, 0.32];
     const sunDir = [-0.48, 0.81, -0.33], sunColor = [1, 0.95, 0.85];
 
@@ -506,6 +548,136 @@ void main() {}`;
         shadowMatrix[15] = 1;
     }
 
+    // ── Batches ─────────────────────────────────────────────────────────────
+    // A town is some fifteen hundred pieces (legs, wheels, leaves) made of a few dozen meshes.
+    // One order each is what a phone cannot take, so solid pieces wait here, grouped by mesh,
+    // and every group is a single order. They are opaque: the depth buffer puts them in order.
+    // Whatever is see-through, textured or without light makes the waiting ones go first.
+    const MANY = 16, CAST = 12;       // numbers per copy: matrix and colour; matrix
+    const waiting = [], casting = [];
+    let many = null, manyFull = null, manyLite = null, stream = null, lightsOf = null;
+    const list = (size) => ({ geo: null, n: 0, size, quiet: false, data: new Float32Array(size * 8) });
+    const room = (b) => { if ((b.n + 1) * b.size > b.data.length) { const d = new Float32Array(b.data.length * 2); d.set(b.data); b.data = d; } return b.n++ * b.size; };
+    const rows = (d, i, m) => { d[i] = m[0]; d[i + 1] = m[4]; d[i + 2] = m[8]; d[i + 3] = m[12]; d[i + 4] = m[1]; d[i + 5] = m[5]; d[i + 6] = m[9]; d[i + 7] = m[13]; d[i + 8] = m[2]; d[i + 9] = m[6]; d[i + 10] = m[10]; d[i + 11] = m[14]; };
+
+    /** What a mesh needs to be drawn by the dozen: its reach and its own set of pointers. */
+    function prepare(geo) {
+        if (geo.agReach === undefined) {
+            let far = 0;
+            geo.model.vertices.forEach((v) => { far = Math.max(far, v.x * v.x + v.y * v.y + v.z * v.z); });
+            geo.agReach = Math.sqrt(far);
+        }
+        shader.useProgram();
+        R.retainedMode.buffers.fill.forEach((b) => b._prepareBuffer(geo, shader));      // p5 fills the buffers
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        [[0, geo.vertexBuffer, 3], [1, geo.normalBuffer, 3], [2, geo.model.vertexColors.length ? geo.colorBuffer : null, 4], [7, geo.uvBuffer, 2]].forEach(([at, buffer, size]) => {
+            if (!buffer) return;
+            gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+            gl.enableVertexAttribArray(at);
+            gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0);
+        });
+        [3, 4, 5, 6].forEach((at) => { gl.enableVertexAttribArray(at); gl.vertexAttribDivisor(at, 1); });
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.indexBuffer || null);
+        gl.bindVertexArray(null);
+        geo.agVao = vao;
+    }
+
+    function drawLists(lists, count) {
+        let total = 0;
+        for (let i = 0; i < count; i++) total += lists[i].n * lists[i].size;
+        if (!stream) stream = { buffer: gl.createBuffer(), data: new Float32Array(8192) };
+        if (stream.data.length < total) stream.data = new Float32Array(total * 2);
+        for (let i = 0, at = 0; i < count; i++) { const b = lists[i], n = b.n * b.size; stream.data.set(n === b.data.length ? b.data : b.data.subarray(0, n), at); at += n; }
+        gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, stream.data.subarray(0, total), gl.STREAM_DRAW);
+        for (let i = 0, at = 0; i < count; i++) {
+            const b = lists[i], g = b.geo, stride = b.size * 4;
+            gl.bindVertexArray(g.agVao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, stream.buffer);
+            for (let k = 0; k < 3; k++) gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, stride, at + k * 16);
+            gl.vertexAttribPointer(6, 4, gl.FLOAT, false, stride, b.size === MANY ? at + 48 : at);
+            if (g.indexBuffer) gl.drawElementsInstanced(gl.TRIANGLES, g.vertexCount, g.indexBufferType || gl.UNSIGNED_SHORT, 0, b.n);
+            else gl.drawArraysInstanced(gl.TRIANGLES, 0, g.vertexCount, b.n);
+            at += b.n * stride;
+        }
+        gl.bindVertexArray(null);
+    }
+
+    let waitingCount = 0, gridding = false;
+    /** Everything that waits is drawn now. */
+    function flush() {
+        if (!waitingCount) return;
+        const count = waitingCount;
+        waitingCount = 0;
+        if (!uploaded) uploadFrame();
+        gl.useProgram(many.p);
+        setFrame(many.u);
+        const L = lightsOf, u = many.u;
+        gl.uniformMatrix4fv(u.uProjectionMatrix, false, R.uPMatrix.mat4);
+        gl.uniform1i(u.uAmbientLightCount, L.ambient.length / 3);
+        if (L.ambient.length) gl.uniform3fv(u.uAmbientColor, L.ambient);
+        gl.uniform1i(u.uDirectionalLightCount, L.way.length / 3);
+        if (L.way.length) { gl.uniform3fv(u.uLightingDirection, L.way); gl.uniform3fv(u.uDirectionalDiffuseColors, L.sun); }
+        if (u.uPointLightCount) { gl.uniform1i(u.uPointLightCount, L.at.length / 3); if (L.at.length) { gl.uniform3fv(u.uPointLightLocation, L.at); gl.uniform3fv(u.uPointLightDiffuseColors, L.point); } }
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+        R._isBlending = false;
+        // The ground goes last: most of it is already hidden behind something.
+        const order = waiting.slice(0, count).sort((a, b) => a.quiet - b.quiet);
+        drawLists(order, count);
+        for (let i = 0; i < count; i++) { waiting[i].geo.agWait = null; waiting[i].geo = null; waiting[i].n = 0; }
+        R._curShader = null;
+    }
+
+    /** A solid piece waits for its group. false: p5 has to draw it. */
+    function wait(id) {
+        const geo = R.retainedMode.geometry[id], c = R.curFillColor;
+        if (!many || gridding || gone > 0.001 || !geo || !R._enableLighting || !R._doFill || R._tex || R._useNormalMaterial || R._useSpecularMaterial || R.userFillShader || R.geometryBuilder || R._isErasing
+            || R.curBlendMode !== 'source-over' || c[3] < 1 || (R._doStroke && geo.lineVertexCount > 0) || !geo.vertexCount) return false;
+        const L = lightsOf;
+        if (!L || L.ambient !== R.ambientLightColors || L.way !== R.directionalLightDirections || L.at !== R.pointLightPositions) {
+            flush();
+            lightsOf = { ambient: R.ambientLightColors, way: R.directionalLightDirections, sun: R.directionalLightDiffuseColors, at: R.pointLightPositions, point: R.pointLightDiffuseColors };
+        }
+        if (!geo.agVao) prepare(geo);
+        const m = R.uMVMatrix.mat4;
+        if (!seen(m, geo.agReach)) return true;
+        let b = geo.agWait;
+        if (!b || b.quiet !== quiet) {
+            b = waiting[waitingCount] || (waiting[waitingCount] = list(MANY));
+            waitingCount++;
+            b.geo = geo; b.n = 0; b.quiet = quiet; geo.agWait = b;
+        }
+        const i = room(b), d = b.data;
+        rows(d, i, m);
+        d[i + 12] = c[0]; d[i + 13] = c[1]; d[i + 14] = c[2]; d[i + 15] = geo.model.vertexColors.length ? -1 : 1;
+        return true;
+    }
+
+    /** Is any of it inside the picture? */
+    function seen(m, reach) {
+        const s = Math.sqrt(Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6], m[8] * m[8] + m[9] * m[9] + m[10] * m[10])) * reach;
+        const p = R.uPMatrix.mat4, x = m[12], y = m[13], z = m[14];
+        if (z - s > 0) return false;
+        const a = Math.abs(p[0]), b = Math.abs(p[5]), sx = p[0] < 0 ? -1 : 1, sy = p[5] < 0 ? -1 : 1;
+        // Side planes of the lens: |x a + z shift| <= -z
+        const cx = x * a + z * p[8] * sx, cy = y * b + z * p[9] * sy, rx = s * Math.sqrt(a * a + (1 + Math.abs(p[8])) ** 2), ry = s * Math.sqrt(b * b + (1 + Math.abs(p[9])) ** 2);
+        return Math.abs(cx) <= -z + rx && Math.abs(cy) <= -z + ry;
+    }
+
+    /** This piece will throw a shadow at the end of the frame. */
+    function cast(id) {
+        const geo = R.retainedMode.geometry[id];
+        if (!geo || !geo.vertexCount) return;
+        if (!geo.agVao) prepare(geo);
+        let b = geo.agCast;
+        if (!b) { b = casting[casterCount] || (casting[casterCount] = list(CAST)); casterCount++; b.geo = geo; b.n = 0; geo.agCast = b; }
+        const i = room(b);
+        rows(b.data, i, R.uMVMatrix.mat4);
+    }
+    const forget = () => { for (let i = 0; i < casterCount; i++) { if (casting[i].geo) casting[i].geo.agCast = null; casting[i].geo = null; casting[i].n = 0; } casterCount = 0; };
+
     function renderShadowMap() {
         updateShadowMatrix();
         multiply(tmpA, shadowMatrix, invView);
@@ -515,24 +687,8 @@ void main() {}`;
         gl.enable(gl.POLYGON_OFFSET_FILL);
         gl.polygonOffset(1.5, 2);
         gl.useProgram(depth.p);
-        gl.bindVertexArray(vaoDepth);
-        let bound = null, geo = null;
-        for (let i = 0; i < casterCount; i++) {
-            const c = casters[i];
-            if (c.id !== bound) {
-                geo = R.retainedMode.geometry[c.id];
-                bound = c.id;
-                if (!geo || !geo.vertexBuffer) { geo = null; continue; }
-                gl.bindBuffer(gl.ARRAY_BUFFER, geo.vertexBuffer);
-                gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, geo.indexBuffer || null);
-            }
-            if (!geo) continue;
-            gl.uniformMatrix4fv(depth.u.uMatrix, false, multiply(tmpB, tmpA, c.m));
-            if (geo.indexBuffer) gl.drawElements(gl.TRIANGLES, geo.vertexCount, geo.indexBufferType || gl.UNSIGNED_SHORT, 0);
-            else gl.drawArrays(gl.TRIANGLES, 0, geo.vertexCount);
-        }
-        gl.bindVertexArray(null);
+        gl.uniformMatrix4fv(depth.u.uMatrix, false, tmpA);
+        drawLists(casting, casterCount);
         gl.disable(gl.POLYGON_OFFSET_FILL);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, R.canvas.width, R.canvas.height);
@@ -546,7 +702,13 @@ void main() {}`;
         uploaded = true;
         readCamera();
         shader.useProgram();
-        const u = shader.agUniforms;
+        setFrame(shader.agUniforms);
+        gl.activeTexture(gl.TEXTURE0 + SHADOW_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+        gl.activeTexture(gl.TEXTURE0);
+    }
+
+    function setFrame(u) {
         setSky(u);
         gl.uniformMatrix4fv(u.uShadowMatrix, false, shadowMatrix);
         gl.uniform1f(u.uShadowOn, shadowsOn && shadowReady && gone < 0.3 ? 1 : 0);
@@ -557,9 +719,6 @@ void main() {}`;
         if (u.uTime) gl.uniform1f(u.uTime, performance.now() / 1000 % 3600);
         if (u.uNeon) gl.uniform1f(u.uNeon, neon);
         setLamps(u);
-        gl.activeTexture(gl.TEXTURE0 + SHADOW_UNIT);
-        gl.bindTexture(gl.TEXTURE_2D, shadowTex);
-        gl.activeTexture(gl.TEXTURE0);
     }
 
     function setLamps(u) {
@@ -637,11 +796,20 @@ void main() {
         };
     }
 
+    const FRAME = SKY_NAMES.concat('uShadowMatrix', 'uShadowMap', 'uShadowOn', 'uFogDistance', 'uGone', 'uKeep', 'uGrid', 'uLamps', 'uLamp[0]', 'uLampColor[0]', 'uTime', 'uNeon');
+    function manyShader(frag) {
+        const s = program(MANY_VERT, frag.replace('#version 300 es', '#version 300 es\n#define MANY'), FRAME.concat('uProjectionMatrix', 'uAmbientLightCount', 'uAmbientColor', 'uDirectionalLightCount', 'uLightingDirection', 'uDirectionalDiffuseColors', 'uPointLightCount', 'uPointLightLocation', 'uPointLightDiffuseColors'));
+        gl.useProgram(s.p);
+        gl.uniform1i(s.u.uShadowMap, SHADOW_UNIT);
+        R._curShader = null;
+        return s;
+    }
+
     function lightShader(frag) {
         const s = new p5.Shader(R, VERT, frag);
         s.init();
         s.agUniforms = {};
-        SKY_NAMES.concat('uShadowMatrix', 'uShadowMap', 'uShadowOn', 'uFogDistance', 'uGone', 'uKeep', 'uGrid', 'uLamps', 'uLamp[0]', 'uLampColor[0]', 'uTime', 'uNeon').forEach((n) => {
+        FRAME.forEach((n) => {
             s.agUniforms[n] = gl.getUniformLocation(s._glProgram, n);
         });
         R._curShader = null;
@@ -671,19 +839,15 @@ void main() {
             R = renderer;
             gl = R.GL;
             try {
-                const small = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900;
-                if (RICH && !small && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192) shadowSize = 4096;
+                if (RICH && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192) shadowSize = 4096;
                 sky = program(SCREEN_VERT, defined(SKY_FRAG), SKY_NAMES.concat('uTanFov', 'uShift', 'uTime', 'uDay'));
                 flash = program(SCREEN_VERT, FLASH_FRAG, ['uColor']);
                 depth = program(DEPTH_VERT, DEPTH_FRAG, ['uMatrix']);
                 vaoScreen = gl.createVertexArray();
-                vaoDepth = gl.createVertexArray();
-                gl.bindVertexArray(vaoDepth);
-                gl.enableVertexAttribArray(0);
-                gl.bindVertexArray(null);
                 createShadowMap();
 
                 shader = full = lightShader(defined(FRAG));
+                many = manyFull = manyShader(defined(FRAG));
                 if (RICH) try { glow = makeGlow(); } catch (e) { console.warn('[WorldLight] no glow:', e.message); }
             } catch (e) {
                 console.warn('[WorldLight] disabled, using p5 lighting:', e.message);
@@ -699,13 +863,24 @@ void main() {
             };
             const p5DrawBuffers = R.drawBuffers;
             R.drawBuffers = function (id) {
-                if (recording && shadowsOn && !quiet && this._enableLighting && this._doFill && !this._tex && this.curFillColor[3] > 0.9) {
-                    const c = casters[casterCount] || (casters[casterCount] = { id: '', m: new Float32Array(16) });
-                    c.id = id;
-                    c.m.set(this.uMVMatrix.mat4);
-                    casterCount++;
-                }
+                if (!recording) return p5DrawBuffers.call(this, id);
+                if (shadowsOn && !quiet && this._enableLighting && this._doFill && !this._tex && this.curFillColor[3] > 0.9) cast(id);
+                if (wait(id)) return this;
+                flush();
                 return p5DrawBuffers.call(this, id);
+            };
+            // Shapes made point by point do not pass through there.
+            const p5EndShape = R.endShape;
+            R.endShape = function (...a) { if (recording) flush(); return p5EndShape.apply(this, a); };
+            const p5Free = R._freeBuffers;
+            R._freeBuffers = function (id) {
+                const geo = this.retainedMode.geometry[id];
+                if (geo && geo.agVao) {
+                    if (geo.agWait) flush();
+                    if (geo.agCast) { geo.agCast.geo = null; geo.agCast.n = 0; }
+                    gl.deleteVertexArray(geo.agVao); geo.agVao = null;
+                }
+                return p5Free.call(this, id);
             };
             this.ready = true;
             return true;
@@ -715,13 +890,15 @@ void main() {
             if (!this.ready) return;
             recording = true;
             uploaded = false;
-            casterCount = 0;
+            lightsOf = null;
+            forget();
             gone = 0;
             lampCount = 0;
         },
 
         end() {
             if (!recording) return;
+            flush();
             recording = false;
             const d = R.directionalLightDirections, c = R.directionalLightDiffuseColors;
             if (d.length >= 3) {
@@ -734,6 +911,7 @@ void main() {
 
         /** Sky for this frame; also sets the fog colour. Colours are [r,g,b] 0-255. */
         sky(top, bottom) {
+            flush();
             for (let i = 0; i < 3; i++) { skyTop[i] = top[i] / 255; skyBottom[i] = bottom[i] / 255; }
             readCamera();
             const proj = R.uPMatrix.mat4;
@@ -750,6 +928,7 @@ void main() {
         },
 
         flash(r, g, b, alpha) {
+            flush();
             gl.useProgram(flash.p);
             gl.uniform4f(flash.u.uColor, r / 255, g / 255, b / 255, Math.min(1, alpha / 255));
             gl.enable(gl.BLEND);
@@ -759,6 +938,7 @@ void main() {
 
         /** Part of the world that has dissolved, 0 to 1. `at`: who stays. */
         setGone(k, at) {
+            flush();
             gone = k;
             if (at) keep = [at.x, at.y || 0, at.z];
             if (uploaded) { shader.useProgram(); gl.uniform1f(shader.agUniforms.uGone, gone); gl.uniform1f(shader.agUniforms.uShadowOn, shadowsOn && shadowReady && gone < 0.3 ? 1 : 0); }
@@ -766,6 +946,7 @@ void main() {
         /** The endless floor of the studios. `y`: its height. */
         grid(at = { x: 0, y: 0, z: 0 }) {
             if (!recording) return false;
+            flush();
             const was = quiet;
             quiet = true;
             keep = [at.x, at.y || 0, at.z];
@@ -773,34 +954,43 @@ void main() {
             shader.useProgram();
             if (!uploaded) uploadFrame();
             gl.uniform1f(shader.agUniforms.uGrid, 1); gl.uniform3fv(shader.agUniforms.uKeep, keep);
+            gridding = true;
             translate(at.x, keep[1] + 1.5, at.z); rotateX(Math.PI / 2); plane(24000, 24000);
+            gridding = false;
             pop();
             shader.useProgram();
             gl.uniform1f(shader.agUniforms.uGrid, 0);
             quiet = was;
             return true;
         },
+        /** Before changing the camera, the lens or the depth buffer by hand. */
+        flush(renderer = R) { if (recording && renderer === R) flush(); },
         /** While on, what is drawn casts no shadow (the ground, far things). */
         quiet(on) { quiet = !!on; },
         /** Up to `lampsMax` lights of this frame: [{ x, y, z, reach, c: [r, g, b] }], 1 is a good lamp. */
         lamps(list) {
+            flush();
             lampCount = Math.min(LAMPS, list.length);
             for (let i = 0; i < lampCount; i++) { const l = list[i]; lampAt.set([l.x, l.y, l.z, l.reach], i * 4); lampColor.set(l.c, i * 3); }
             if (uploaded) { shader.useProgram(); setLamps(shader.agUniforms); }
         },
         lampsMax: LAMPS,
+        /** Materials, glow and close-up detail: CABALLO MODE on a computer that can. */
+        get rich() { return RICH && this.lit; },
         /** How late it is: `on`, the signs and the windows; `sun`, what is left of the day. Both 0 to 1. */
         hour(on, sun) { neon = on; day = sun; },
         /** The glow around the lights, the first thing to go when the machine is slow. */
         setGlow(on) { if (glowOn === !!on || !glow) return false; glowOn = !!on; },
         /** Distance at which things start melting into the sky. */
-        setFog(distance) { fogDistance = distance; },
+        setFog(distance) { if (distance !== fogDistance) flush(); fogDistance = distance; },
         setShadows(on) { shadowsOn = !!on; if (!on) shadowReady = false; },
         /** true = the light version: same colours, no shine, rim or lamps. */
         setLite(on) {
             if (!this.ready) return;
-            if (on && !lite) lite = lightShader(FRAG.replace('#version 300 es', `#version 300 es\n#define LITE\n#define LAMPS ${LAMPS}`));
+            flush();
+            if (on && !lite) { const frag = FRAG.replace('#version 300 es', `#version 300 es\n#define LITE\n#define LAMPS ${LAMPS}`); lite = lightShader(frag); manyLite = manyShader(frag); }
             shader = on ? lite : full;
+            many = on ? manyLite : manyFull;
             enabled = !on;
         },
         /** There is power for extra lights (not on the slowest machines). */

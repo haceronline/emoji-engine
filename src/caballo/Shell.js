@@ -51,6 +51,7 @@ window.CaballoShell = (function () {
             // One more picture, so the first thing seen is already moving.
             requestAnimationFrame(() => {
                 shown(); win.focus();
+                if (window.CaballoRadio) setTimeout(CaballoRadio.come, 600);
                 if (!old) { n.el.classList.add('in'); return; }
                 hush(old.el.contentWindow);
                 old.el.style.pointerEvents = 'none';
