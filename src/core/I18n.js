@@ -399,6 +399,8 @@ const AGI18n = (function () {
         'TV': 'TV', 'Tank': 'Tanque', 'Container': 'Contenedor', 'Pallet': 'Tarima',
         'Pipes': 'Tuberías', 'Ladder': 'Escalera de mano', 'Campfire': 'Fogata', 'Arcade': 'Maquinita', 'Boombox': 'Grabadora', 'Speaker': 'Bocina', 'Horseshoe': 'Herradura',
         'Desert town': 'Pueblo del desierto', 'Casita': 'Casita', 'City Hall': 'Presidencia', 'Church': 'Iglesia', 'Silo': 'Harinera', 'City Sign': 'Letras de la ciudad', 'Statue': 'Estatua', 'Hot Dogs': 'Hot dogs', 'Power Pole': 'Poste de luz', 'Pickup': 'Pickup', 'Fence': 'Cerca', 'Hay Bale': 'Paca', 'Crops': 'Siembra', 'Median': 'Camellón', 'Fan Palm': 'Palma alta', 'Topiary': 'Arbolito podado', 'Cardon': 'Cardón', 'Agave': 'Agave', 'Orange Tree': 'Naranjo', 'Cowboy hat': 'Sombrero vaquero',
+        'Taller': 'Taller', 'Taqueria': 'Taquería', 'Stage': 'Escenario', 'Water Tower': 'Tinaco', 'Greenhouse': 'Invernadero', 'Mezquite': 'Mezquite', 'Nopal': 'Nopal', 'Lowrider': 'Lowrider', 'Billboard': 'Espectacular', 'Bleachers': 'Gradas', 'Flood Light': 'Reflector', 'Cuatro': 'Letrero 4:20',
+        'Garage shop': 'Taller', 'Taco stand': 'Taquería', 'Live stage': 'Foro', 'The 4:20 lot': 'Terreno 4:20', 'Ball park': 'Béisbol llanero', 'Prickly pears': 'Nopalera', 'Water tower': 'Tinaco', 'Lowriders': 'Lowriders',
         'Neighbourhood': 'Colonia', 'City hall': 'Presidencia', 'Flour mill': 'Harinera', 'Main square': 'Plaza', 'Big letters': 'Letras', 'Hot dogs': 'Hot dogs', 'Corral': 'Lienzo', 'Farm': 'Rancho', 'Giant cacti': 'Cardones',
         'Film Light': 'Luz de cine', 'Film Camera': 'Cámara de cine', 'Harbor': 'Puerto',
         'Desert Rally': 'Rally del desierto',

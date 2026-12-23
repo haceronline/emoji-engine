@@ -43,7 +43,7 @@ class StreetLife {
     }
 
     /** Where there is desert, one in two is a pickup. */
-    static kind(c) { return c.pickup && AGBake.definition('Pickup_1') ? 'Pickup_1' : 'Car_1'; }
+    static kind(c) { if (c.low && AGBake.definition('Lowrider_1')) return 'Lowrider_1'; return c.pickup && AGBake.definition('Pickup_1') ? 'Pickup_1' : 'Car_1'; }
 
     update(dt, player, walls, height) {
         this.people.forEach((n) => n.update(dt, player, height, walls));

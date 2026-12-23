@@ -11,7 +11,7 @@ window.Crew = (function () {
     const ALL = [
         { id: 'grave', icon: '🎸', name: 'GRAVE', track: 'bass', horse: 2, plot: [3, 1.9], ask: '⤴️⤴️ › 🪵✨', color: '#8b5cff' },
         { id: 'teclas', icon: '🎹', name: 'TECLAS', track: 'keys', horse: 3, plot: [4, 4.2], ask: '💵 300', color: '#19d3c5' },
-        { id: 'rasca', icon: '💿', name: 'RASCA', track: 'scratch', horse: 4, plot: [6.3, 3.4], ask: '🐎💨 ?', color: '#ffc21a' },
+        { id: 'rasca', icon: '💿', name: 'RASCA', track: 'scratch', horse: 4, plot: [9, 3.9], ask: '🐎💨 ?', color: '#ffc21a' },
         { id: 'micro', icon: '🎤', name: 'MICRO', track: 'voice', horse: 5, plot: [4, 6.4], ask: '🎛️ 1-0 !', color: '#ff3d8b' }
     ];
     let have = [];

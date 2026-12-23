@@ -39,17 +39,18 @@
     const REALMS = [
         { icon: '🌙', name: 'GRAVEDAD CERO', plot: [5, 4], color: '#7df9ff', high: 330 },
         { icon: '🔢', name: 'MATEMÁTICA PURA', plot: [2, 2], color: '#4dff88', high: 110 },
-        { icon: '🪞', name: 'EL ESPEJO', plot: [2, 6], color: '#ff5df0', high: 130 }
+        { icon: '🪞', name: 'EL ESPEJO', plot: [14, 5], color: '#ff5df0', high: 130 }
     ], TRIP = 26, ALL = 12;
     const open = (m) => 3 + m.zetas.filter((z) => z.got).length;
 
     function start(m, free) {
+        const ground = m.g.environment._ground, edge = (ground ? AGTerrain.plotsOf(ground) : [8, 8]).map((n) => n - 1.3);
         m.trip = 0; m.realm = -1; m.foil = 0; m.zetas = [];
         m.frogs = REALMS.map((r, n) => {
             const at = free(r.plot, 80);
             for (let i = 0; i < 3; i++) {
                 const a = i * 2.09 + n, q = [r.plot[0] + sin(a) * 1.05, r.plot[1] + cos(a) * 1.05];
-                m.zetas.push({ ...free(q.map((v) => max(0.3, min(6.7, v))), 60), n: n * 3 + i, realm: n, y: -(r.high * (0.65 + i * 0.175)), got: false });
+                m.zetas.push({ ...free(q.map((v, i) => max(0.3, min(edge[i], v))), 60), n: n * 3 + i, realm: n, y: -(r.high * (0.65 + i * 0.175)), got: false });
             }
             return { ...at, n, wait: 0 };
         });

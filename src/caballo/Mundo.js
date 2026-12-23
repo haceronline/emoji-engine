@@ -23,8 +23,8 @@
     // Plots [x, y] of the map, 0 to 7
     const PLACE = {
         hoops: [[5, 5], [5, 3], [5, 2], [3, 2], [2, 2], [2, 4], [2, 6], [5, 6]],
-        cepas: { rino: [4, 5], rombo: [2, 3], eje: [3, 1], axis: [6, 2], rongo: [6, 0], tlacuache: [6, 4], ecus: [1, 5], caricatura: [4, 7], gato: [0, 3] },
-        food: [[4, 3], [5, 0], [1, 2], [6, 5], [2, 7]], fans: [[4, 4], [3, 2], [5, 4], [2, 5], [4, 2], [6, 5], [2, 1], [5, 6]],
+        cepas: { rino: [4, 5], rombo: [2, 3], eje: [3, 1], axis: [10, 0], rongo: [13, 0], tlacuache: [12, 6], ecus: [1, 5], caricatura: [4, 7], gato: [9, 6] },
+        food: [[4, 3], [5, 0], [1, 2], [6, 5], [2, 7], [10, 4], [13, 3], [10, 2]], fans: [[4, 4], [3, 2], [5, 4], [2, 5], [4, 2], [6, 5], [2, 1], [5, 6], [9, 4], [10, 5], [12, 2], [14, 4], [11, 6], [8, 1]],
         dompe: [1, 0.6], cara: [6.5, 6.5], ojo: [6.5, 6.5], cup: [4, 3]
     };
     const STEPS = [
@@ -81,6 +81,7 @@
             this.shield = this.turbo = this.ice = this.pound = 0;
             this.beat = {}; this.car = null; this.parked = []; this.cops = []; this.shots = []; this.waves = []; this.pals = [];
             this._flood();
+            this.wide = sizeOf(g.environment._ground)[0];
             const taken = [], free = (q, r) => { const s = this.spot(q, r, taken); taken.push(s); return s; };
             this.bosses = {
                 dompe: this.boss('dompe', 'CABEZA DE DOMPE', this.spot(PLACE.dompe, 190), 8),
@@ -90,6 +91,7 @@
             this.hoops = PLACE.hoops.map((q) => this.spot(q, 90));
             this.cup = this.spot(PLACE.cup, 80); taken.push(this.cup);
             this.parked.push({ x: -1900, z: 1400, up: false, facing: PI / 2, shade: 3, pickup: true });          // the black one, yours to take; away from coins and streets
+            if (this.wide > 8) this.parked.push({ ...this.spot([15, 7], 130), up: false, facing: PI / 2, shade: 1, low: true });
             this.cepas = Object.entries(PLACE.cepas).map(([id, q], n) => ({ id, n, ...free(q, 80), found: false, facing: 0, run: 0, memo: {} }));
             this.crew = Crew.ALL.map((c) => { const at = free(c.plot, 90); return { ...c, ...at, home: at, facing: 0, steps: 0, tired: 0, told: 0 }; });
             this.food = PLACE.food.map((q) => ({ ...free(q, 60), wait: 0 }));
@@ -444,7 +446,7 @@
             const g = this.g, p = g.playerPosition, b = g.body;
             if (this.car) {
                 const c = this.car, f = b.facing;
-                this.parked.push({ x: p.x, z: p.z, up: abs(cos(f)) > 0.7, facing: f, shade: c.shade, pickup: c.pickup }); if (this.parked.length > 5) this.parked.shift();
+                this.parked.push({ x: p.x, z: p.z, up: abs(cos(f)) > 0.7, facing: f, shade: c.shade, pickup: c.pickup, low: c.low }); if (this.parked.length > 5) this.parked.shift();
                 this.car = null; b.radius = 30;
                 const s = g._world.walls(p.x + cos(f) * 130, p.z - sin(f) * 130, p.y); p.x = s.x; p.z = s.z; b.vx = b.vz = 0; b.vy = -380; b.grounded = false; drum('hat');
                 return true;
@@ -453,7 +455,7 @@
             if (!c) return false;
             const own = this.parked.indexOf(c);
             if (own >= 0) this.parked.splice(own, 1); else { g.street.cars.splice(g.street.cars.indexOf(c), 1); this.crime(1); }
-            this.car = { shade: c.shade, pickup: c.pickup }; b.radius = 58;
+            this.car = { shade: c.shade, pickup: c.pickup, low: c.low }; b.radius = 58;
             const s = g.environment.resolveCircleBlocksXZ(c.x, c.z, 58); p.x = s.x; p.z = s.z; b.facing = c.facing; b.vx = b.vz = 0;
             drum('horn'); B.say('subir', 6); g.fx.dust(p.x, 0, p.z, 8); g.fx.pop('🚗💨', p.x, -230, p.z, true); this.score(20); if (window.CaballoSong) window.CaballoSong.sign();
             return true;

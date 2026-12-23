@@ -48,7 +48,9 @@ float cloudy(vec2 p) { return soft(p) * 0.5 + soft(p * 2.03 + 7.1) * 0.3 + soft(
 vec3 lean(vec3 n, vec3 p, float h, float much) {
     vec3 dx = dFdx(p), dy = dFdy(p), a = cross(dy, n), b = cross(n, dx);
     float det = dot(dx, a);
-    return normalize(abs(det) * n - sign(det) * (dFdx(h) * a + dFdy(h) * b) * much);
+    vec3 g = sign(det) * (dFdx(h) * a + dFdy(h) * b) * much;
+    float most = abs(det) * 0.9;                          // at the rim of a triangle the slope makes no sense
+    return normalize(abs(det) * n - g * min(1.0, most / max(length(g), 1e-9)));
 }
 #endif
 `;
@@ -263,11 +265,11 @@ void main() {
         } else if (made == 2) {                            // asphalt: worn lanes, patches, cracks, a film of oil
             float worn = cloudy(q / 260.0), crack = abs(soft(q / 74.0) - 0.5) + abs(soft(q / 31.0 + 9.0) - 0.5) * 0.35, stone = hash2(floor(q / 2.2));
             albedo *= mix(0.72, 1.22, worn);
-            albedo *= 1.0 + (stone - 0.5) * 0.34 * fine;
+            albedo *= 1.0 + (stone - 0.5) * 0.13 * fine;
             albedo *= mix(1.0, smoothstep(0.004, 0.03, crack) * 0.6 + 0.4, close);
             float dust = smoothstep(0.62, 0.86, cloudy(q / 190.0 + 40.0));
             albedo = mix(albedo, vec3(0.42, 0.29, 0.17), dust * 0.34);
-            n = lean(n, world, stone * 0.7 + soft(q / 26.0) * 2.4, fine);
+            n = lean(n, world, stone * 0.16 + soft(q / 26.0) * 2.4, fine);
             gloss = 0.62 * (1.0 - dust * 0.8); mirror = 0.10 * (1.0 - dust);
         } else if (made == 3) {                            // paving: slabs with their joints
             vec2 slab = q / 40.0, cell = floor(slab), e = abs(fract(slab) - 0.5);
@@ -302,7 +304,7 @@ void main() {
         } else if (made == 10) { gloss = 1.5; mirror = 0.22; }                      // car paint, under its lacquer
         else if (made == 11) {                             // leaves: the sun goes through
             float tuft = cloudy(q / 13.0);
-            albedo *= mix(1.0, 0.62 + 0.72 * tuft, close); n = lean(n, world, tuft * 7.0, close); through = 0.55; gloss = 0.10;
+            albedo *= mix(1.0, 0.62 + 0.72 * tuft, close); n = lean(n, world, tuft * 3.4, close); through = 0.55; gloss = 0.10;
         } else if (made == 12) { own = albedo * (0.5 + uNeon * 1.6); }              // a lamp
         else if (made == 13) { float s = cloudy(q / 24.0); albedo *= 0.72 + 0.5 * s; n = lean(n, world, s * 6.0, close); }
         else if (made == 14) { gloss = 0.3; mirror = 0.05; }
@@ -740,7 +742,7 @@ void main() {
     if (uWhat == 0) {                       // only colours that are bright: a white wall in the sun is not a lamp
         vec3 c = (texture(uFrom, p + uStep).rgb + texture(uFrom, p - uStep).rgb + texture(uFrom, p + uStep * vec2(1, -1)).rgb + texture(uFrom, p - uStep * vec2(1, -1)).rgb) * 0.25;
         float top = max(c.r, max(c.g, c.b)), low = min(c.r, min(c.g, c.b));
-        o = vec4(c * smoothstep(0.80, 1.0, top) * mix(0.10, 1.0, smoothstep(0.25, 0.75, top - low)), 1.0);
+        o = vec4(c * smoothstep(0.88, 1.0, top) * mix(0.05, 1.0, smoothstep(0.25, 0.75, top - low)), 1.0);
     } else {
         o = texture(uFrom, p) * 0.227;
         o += (texture(uFrom, p + uStep * 1.385) + texture(uFrom, p - uStep * 1.385)) * 0.316;
@@ -752,7 +754,7 @@ precision highp float;
 in vec2 vNdc; out vec4 o; uniform sampler2D uFrom; uniform sampler2D uTight; uniform sampler2D uWide;
 void main() {
     vec2 p = vNdc * 0.5 + 0.5;
-    vec3 c = texture(uFrom, p).rgb, g = texture(uTight, p).rgb * 0.55 + texture(uWide, p).rgb * 0.85;
+    vec3 c = texture(uFrom, p).rgb, g = texture(uTight, p).rgb * 0.42 + texture(uWide, p).rgb * 0.62;
     c = 1.0 - (1.0 - c) * (1.0 - clamp(g, 0.0, 0.9));
     float l = dot(c, vec3(0.3, 0.59, 0.11));
     c = mix(c, c * mix(vec3(0.95, 0.97, 1.07), vec3(1.04, 1.0, 0.95), smoothstep(0.1, 0.8, l)), 0.8);      // cool in the shade, warm in the light

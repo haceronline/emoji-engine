@@ -16,6 +16,7 @@
 //   Botonazos.js ten pads, each one with its phrase, its sound and its power
 //   Mundo.js     the open world: missions, cars, police, bosses
 //   Neon.js      the lights of the night, in every game
+//   Detail.js    what the models have when you are close
 //   Crew.js      the talented horses of the town
 //   Lore.js      twelve dimensions, the Z, the satellite, the heads and the 404
 //   Beat.js      the game to win: make a hip hop beat with the crew you found
@@ -55,7 +56,7 @@ const AGEdition = (function () {
         css.rel = 'stylesheet'; css.href = 'src/caballo/caballo.css';
         document.head.append(css);
         // After every script of the page, before its load event.
-        document.addEventListener('DOMContentLoaded', () => [...(shell ? [] : ['Radio']), 'Caballo', 'Goals', 'Fauna', 'Botonazos', 'Neon', 'Crew', 'Lore', 'Mundo', 'Beat', 'Music'].forEach((n) => {
+        document.addEventListener('DOMContentLoaded', () => [...(shell ? [] : ['Radio']), 'Caballo', 'Goals', 'Fauna', 'Botonazos', 'Neon', 'Detail', 'Crew', 'Lore', 'Mundo', 'Beat', 'Music'].forEach((n) => {
             const s = document.createElement('script');
             s.src = `src/caballo/${n}.js`; s.async = false;
             document.head.append(s);

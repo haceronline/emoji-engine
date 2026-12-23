@@ -77,7 +77,7 @@
         constructor(options) {
             super(options);
             this.body = new Body(null);
-            this.backdrop = { theme: 'desert', disc: MapPresets.now('WALKER').mood.disc };
+            this.backdrop = { theme: 'desert', disc: MapPresets.MOODS.block.disc };
             this.pos = 0;                                 // seconds of music since the round began
             this.crowd = Array.from({ length: 12 }, (_, i) => ({ n: i, x: (i % 2 ? 1 : -1) * (430 + (i * 67) % 190), z: 60 + floor(i / 2) * 120, facing: 0, pace: 0, steps: 0, t: i, fly: 0, gone: 0 }));
             this._tapped = (e) => { if (window.game !== this || !(e.target && e.target.classList && e.target.classList.contains('p5Canvas')) || AGShell.paused()) return; this._touch = min(3, floor(e.clientX / innerWidth * 4)); this._wake = true; };
@@ -253,7 +253,7 @@
 
         // ── Drawing ─────────────────────────────────────────────────────────
         draw() {
-            const mood = MapPresets.now('WALKER').mood, t = this.pos, up = this.vu, step = t / STEP, c = _renderer._curCamera;
+            const mood = MapPresets.MOODS.block, t = this.pos, up = this.vu, step = t / STEP, c = _renderer._curCamera;
             this.playerPosition = this.body.pos;
             background(...mood.low); this._drawBackdropGradient(mood.top, mood.low); this.applyShake();
             if (AGWorld.setFog) AGWorld.setFog(5200);

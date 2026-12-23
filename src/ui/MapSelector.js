@@ -96,7 +96,11 @@ class MapSelector {
         if (g.levels && g.levels()) return;
         // Maps saved before the world had real sizes are built again from their drawing.
         const props = g.environment.obstacles || [], ready = props.some((o) => o.assetId === '__ground__') || (props.length > 0 && window.__agPlaytestSnapshotActive);
-        if (ready || typeof MapPresets === 'undefined') return;
+        if (typeof MapPresets === 'undefined') return;
+        // The same browser keeps one map for both editions, and the town is longer here.
+        const kept = props.find((o) => o.assetId === '__ground__'), town = MapPresets.getById(MapService.activeMapId(this._mode())), size = kept && (kept.plots || [])[0];
+        if (town && size && town.rows[0].length !== size.length) { this.applyPreset(town); return; }
+        if (ready) return;
         const mode = this._mode(), old = props.length && mode === 'WALKER' && !MapService.activeMapId(mode) ? MyMaps.importOld() : null;
         const map = MyMaps.find(old || MapService.activeMapId(mode)) || MapPresets.getByMode(mode)[0];
         if (map) this.applyPreset(map);

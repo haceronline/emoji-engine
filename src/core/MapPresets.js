@@ -18,7 +18,8 @@
     const ZONE = {
         T: 'tower', H: 'homes', s: 'shops', F: 'plaza', p: 'park', f: 'forest', b: 'beach', d: 'desert', c: 'camp', R: 'ruins', m: 'market',
         y: 'yard', k: 'parking', g: 'garage', l: 'lake', L: 'living', B: 'bedroom', A: 'arcade',
-        1: 'casitas', 2: 'cityhall', 3: 'church', 4: 'mill', 5: 'letters', 6: 'square', 7: 'hotdogs', 8: 'corral', 9: 'cardones', 0: 'farm'
+        1: 'casitas', 2: 'cityhall', 3: 'church', 4: 'mill', 5: 'letters', 6: 'square', 7: 'hotdogs', 8: 'corral', 9: 'cardones', 0: 'farm',
+        e: 'taller', t: 'taqueria', o: 'foro', v: 'cuatro', z: 'llanero', i: 'greenhouse', n: 'nopalera', a: 'tinaco', q: 'lowriders'
     };
 
     // The light of a map: sky from top to bottom, sun, light in the shade, how far you see.
@@ -34,7 +35,9 @@
         // The last light, with the sun half behind the mesas. `disc`: that sun; `from`: where its light comes from; `neon`: the signs are on.
         dusk: { top: [34, 20, 78], low: [255, 116, 82], sun: [214, 104, 74], shade: [58, 44, 98], fog: 6400, neon: true, from: [-0.66, 0.5, -0.56], disc: { x: 5200, z: 5600, up: 420, size: 1.7, color: [255, 82, 54] } },
         neon: { top: [10, 8, 34], low: [128, 34, 118], sun: [180, 200, 255], shade: [70, 72, 95], fog: 5200, neon: true },
-        // CABALLO MODE is always out at night: this one, on every map.
+        // An hour earlier: the sun still over the mesas, and the first signs coming on.
+        gold: { top: [58, 50, 128], low: [255, 150, 92], sun: [206, 134, 84], shade: [72, 66, 108], fog: 6400, neon: true, day: 1, from: [-0.68, 0.46, -0.57], disc: { x: 5200, z: 5600, up: 1050, size: 1.6, color: [255, 176, 84] } },
+        // CABALLO MODE is always out at night: this one, on every map but the town.
         block: { top: [7, 4, 34], low: [176, 28, 138], sun: [92, 88, 186], shade: [44, 30, 88], fog: 5800, neon: true, from: [-0.5, 0.72, -0.48], disc: { x: 5200, z: 5600, up: 900, size: 1.55, color: [255, 74, 158] } }
     };
 
@@ -417,7 +420,9 @@
     // Ciudad Constitución as it is: a grid of wide streets in the desert, around a boulevard
     // with palms down the middle, a square, the letters, the mill and the farms of the valley. It is the world of CABALLO
     // MODE; the plain edition has it too, as one more city.
-    ALL[AGEdition.on ? 'unshift' : 'push'](map('walker-ciudad-constitucion', 'Ciudad Constitución', 'WALKER', '🌵', 'A town in the desert of Baja California Sur: a dump, a plaza and wide open fields.', [
+    // There the town is twice as long: the east side (the stage, the 4:20 lot, tacos, the ball park).
+    const TOWN = 'walker-ciudad-constitucion', east = (rows, more) => (AGEdition.on ? rows.map((r, i) => r + more[i]) : rows);
+    ALL[AGEdition.on ? 'unshift' : 'push'](map(TOWN, 'Ciudad Constitución', 'WALKER', '🌵', 'A town in the desert of Baja California Sur: a dump, a plaza and wide open fields.', east([
         'y.r41r99',
         '..r81r:0',
         'rrrrrrrr',
@@ -426,7 +431,7 @@
         'rrrrrrrr',
         '9:rs7r,,',
         '99r11r,,'
-    ], [
+    ], ['rnvri0r9', 'rqer0irn', 'rrrrrrrr', 'rotrzsr1', 'r.7rgar1', 'rrrrrrrr', 'r1nraqr,', 'r,1r9nr,']), east([
         '  *P    ',
         '*   P * ',
         '    *   ',
@@ -435,7 +440,7 @@
         '*  S  * ',
         ' * PP   ',
         '   P * *'
-    ], 'desert', { mood: 'dusk', boulevard: [2, 5] }));
+    ], ['  *  P  ', '*P   *  ', '   *   *', ' P  P * ', '* P  *  ', '   P   *', ' P *  P ', '*   P * ']), 'desert', { mood: 'dusk', boulevard: [2, 5] }));
 
     /** The cells of a preset: one per plot, each with what stands inside (`sub`). */
     function toCells(preset) {
@@ -455,7 +460,7 @@
         /** The map being played in a game: its light and what to do. */
         now(mode) {
             const p = (typeof MapService !== 'undefined' && MapService.activeMapId && api.getById(MapService.activeMapId(mode))) || {};
-            return { mood: MOODS[AGEdition.on ? 'block' : p.mood || (mode === 'DRIFT' ? 'neon' : 'sunset')], quest: p.quest || 'gems', foes: p.foes || null };
+            return { mood: MOODS[AGEdition.on ? (p.id === TOWN ? 'gold' : 'block') : p.mood || (mode === 'DRIFT' ? 'neon' : 'sunset')], quest: p.quest || 'gems', foes: p.foes || null };
         },
         toCells, plot, facing,
         getAll() { return ALL.slice(); },

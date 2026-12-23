@@ -83,6 +83,32 @@
                 for (let k = 0; k < 6; k++) line(m, k % 2 ? ONE : TWO, c, Array.from({ length: 17 }, (_, q) => [Math.cos(q * 0.3927) * (13 - k * 0.5), 34 + k * 26, Math.sin(q * 0.3927) * (13 - k * 0.5)]), 1.7);
                 pool(STEADY, c, o.pos, 210, 0.26); lamp(m, c, [30, 100, 30], 0.8, 230);
             },
+            Taller(m) {
+                signs.push({ m, at: [0, 177, 53], w: 156, h: 32, text: 'TALLER', a: TEAL, b: AMBER, way: LOOSE, seed: 3 });
+                line(m, STEADY, TEAL, [[-116, 150, 58], [116, 150, 58]], 2); halo(m, LOOSE, TEAL, [0, 178, 56], 150, 70, 0.3); pool(STEADY, AMBER, apply(m, [0, 0, 100]), 360, 0.42); lamp(m, AMBER, [-50, 90, 80], 1.5, 320);
+            },
+            Taqueria(m) {
+                signs.push({ m, at: [0, 173, 76], w: 146, h: 29, text: 'TACOS AL PASTOR', a: AMBER, b: GREEN, way: STEADY, seed: 5 });
+                for (let i = 0; i < 11; i++) bulb(apply(m, [-90 + i * 18, 133 - Math.sin(i / 10 * Math.PI) * 9, 80]), i % 2 ? ONE : TWO, [AMBER, GREEN, RED][i % 3], 4.6);
+                halo(m, STEADY, AMBER, [0, 172, 78], 150, 70, 0.34); pool(STEADY, AMBER, apply(m, [0, 0, 70]), 340, 0.5); lamp(m, AMBER, [-20, 120, 60], 1.7, 320);
+            },
+            Stage(m) {
+                signs.push({ m, at: [0, 140, -43], w: 188, h: 94, text: 'BBOLIVE', a: PINK, b: TEAL, way: STEADY, seed: 6 });
+                [[-1, PINK], [1, TEAL]].forEach(([k, c]) => { line(m, STEADY, c, [[k * 146, 34, 62], [k * 146, 226, 53], [0, 232, 53]], 2.6); pool(STEADY, c, apply(m, [k * 90, 0, 130]), 420, 0.5); lamp(m, c, [k * 90, 150, 110], 2, 430); });
+                for (let i = 0; i < 5; i++) halo(m, i % 2 ? ONE : TWO, [PINK, AMBER, TEAL][i % 3], [-96 + i * 48, 203, 58], 34, 34, 0.7);
+                halo(m, STEADY, PINK, [0, 140, -40], 190, 100, 0.34); line(m, STEADY, CREAM, [[-152, 31, 66], [152, 31, 66]], 1.8);
+            },
+            WaterTower(m) { line(m, STEADY, TEAL, Array.from({ length: 25 }, (_, i) => [Math.cos(i * 0.2618) * 63, 258, Math.sin(i * 0.2618) * 63]), 2.4); bulb(apply(m, [0, 340, 0]), ONE, RED, 10); halo(m, ONE, RED, [0, 338, 4], 60, 60, 0.7); pool(STEADY, TEAL, apply(m, [0, 0, 0]), 340, 0.34); lamp(m, TEAL, [0, 90, 70], 1.1); },
+            Greenhouse(m) { pool(STEADY, GREEN, apply(m, [0, 0, 90]), 420, 0.36); lamp(m, GREEN, [0, 70, 150], 1.4, 340); halo(m, STEADY, GREEN, [0, 50, 124], 150, 90, 0.25); },
+            Billboard(m, o, i) { const [text, a, b] = [['MODO CABALLO', PINK, TEAL], ['BBOLIVE', AMBER, RED]][i % 2]; signs.push({ m, at: [0, 176, 9], w: 246, h: 62, text, a, b, way: i % 3 ? STEADY : LOOSE, seed: i }); halo(m, STEADY, a, [0, 176, 12], 210, 100, 0.34); pool(STEADY, a, apply(m, [0, 0, 80]), 340, 0.36); lamp(m, a, [0, 120, 80], 1.4, 340); },
+            FloodLight(m) { for (let k = 0; k < 6; k++) halo(m, STEADY, CREAM, [-32 + (k % 3) * 32, k < 3 ? 262 : 286, 18], 30, 30, 0.7); const p = apply(m, [0, 0, 150]); pool(STEADY, CREAM, p, 420, 0.3); lamp(m, CREAM, [0, 90, 150], 1.3, 430); },
+            Lowrider(m, o) { pool(STEADY, [PINK, TEAL, GREEN, AMBER][(o.shade || 0) & 3], o.pos, 250, 0.7); lamp(m, PINK, [0, 20, 0], 0.8, 220); },
+            Cuatro(m) {
+                signs.push({ m, at: [22, 116, 9], w: 108, h: 54, text: '4:20', a: GREEN, b: GREEN, way: STEADY, seed: 8 });
+                [-72, -46, -22, 0, 22, 46, 72].forEach((d) => { const a = d * Math.PI / 180, l = 30 - Math.abs(d) * 0.17, u = [Math.sin(a), Math.cos(a)], w = 4.6, q = (k, s) => [-52 + u[0] * l * k - u[1] * w * s, 98 + u[1] * l * k + u[0] * w * s, 10]; line(m, STEADY, GREEN, [q(0, 0), q(0.5, 1), q(1, 0), q(0.5, -1), q(0, 0)], 1.1); });
+                line(m, STEADY, GREEN, [[-52, 98, 10], [-52, 86, 10]], 1.3); halo(m, STEADY, GREEN, [0, 116, 12], 150, 90, 0.36); pool(STEADY, GREEN, apply(m, [0, 0, 70]), 380, 0.5); lamp(m, GREEN, [0, 90, 80], 1.7, 380);
+            },
+            Speaker(m, o, i) { const c = i % 2 ? PINK : TEAL; pool(STEADY, c, o.pos, 190, 0.4); },
             Statue(m) { pool(STEADY, RED, apply(m, [0, 0, 0]), 330, 0.4); lamp(m, RED, [0, 70, 90], 1.5, 260); }
         };
         const palms = [];
@@ -124,15 +150,18 @@
     }
 
     let of = null, set = null;
+    /** What the light shaders have to know about the time of day. */
+    const hour = () => { const m = MapPresets.now(window.game && window.game.id === 'DRIFT' ? 'DRIFT' : 'WALKER').mood; AGWorld.hour(m && m.neon ? 1 : 0, (m && m.day) || 0); };
     const dusk = () => { const m = MapPresets.now('WALKER').mood; return !!(m && m.neon && m.disc); };
     /** The nearest lamps light the street; the last ones come in little by little. */
     function shine(eye, t) {
-        const near = set.lamps.map((l) => ({ l, d: Math.hypot(l.x - eye.x, l.z - eye.z) })).filter((q) => q.d < 1700).sort((a, b) => a.d - b.d), end = near[6] ? near[6].d : 1700;
-        AGWorld.lamps(near.slice(0, 6).map(({ l, d }) => { const k = Math.min(1, (end - d) / 160) * (lit(l.way, t, l.seed) ? 1 : 0.12); return { x: l.x, y: l.y, z: l.z, reach: l.reach, c: l.c.map((v) => v * k) }; }));
+        const near = set.lamps.map((l) => ({ l, d: Math.hypot(l.x - eye.x, l.z - eye.z) })).filter((q) => q.d < 1700).sort((a, b) => a.d - b.d), first = near[AGWorld.lampsMax], end = first ? first.d : 1700;
+        AGWorld.lamps(near.slice(0, AGWorld.lampsMax).map(({ l, d }) => { const k = Math.min(1, (end - d) / 160) * (lit(l.way, t, l.seed) ? 1 : 0.12); return { x: l.x, y: l.y, z: l.z, reach: l.reach, c: l.c.map((v) => v * k) }; }));
     }
 
     const scenery = Environment.prototype.drawScenery;
     Environment.prototype.drawScenery = function () {
+        if (AGWorld.ready) hour();
         if (!dusk() || !AGWorld.ready) { scenery.call(this); return; }
         if (this._stale) this._bake();
         const t = millis() / 1000;
