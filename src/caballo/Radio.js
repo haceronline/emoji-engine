@@ -31,7 +31,7 @@ window.CaballoRadio = (function () {
     box.innerHTML = `<div><button data-go="-1">‹</button><button data-play></button><button data-go="1">›</button><p><b></b><a href="${HOME}" target="_blank" rel="noopener">DRZUPREEME</a></p></div>`;
     const frame = document.createElement('iframe');
     frame.title = 'SoundCloud'; frame.allow = 'autoplay'; frame.tabIndex = -1;
-    frame.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(track())}&auto_play=false&color=%23ff2b24&show_artwork=false&visual=false`;
+    const address = `https://w.soundcloud.com/player/?url=${encodeURIComponent(track())}&auto_play=false&color=%23ff2b24&show_artwork=false&visual=false`;
     box.append(frame);
     const play = box.querySelector('[data-play]');
     /** The beat that sounds, for a moment, as when you get in a car. */
@@ -85,9 +85,13 @@ window.CaballoRadio = (function () {
         widget.bind(E.ERROR, () => { if (++dead < BEATS.length) { state.n = (state.n + 1) % BEATS.length; state.at = 0; load(); } else over(); });
     };
     api.onerror = over;
-    document.head.append(api);
+    // It is a whole page of its own: the game loads first.
+    let coming = false;
+    const come = () => { if (coming) return; coming = true; frame.src = address; document.head.append(api); };
+    setTimeout(come, 9000);
 
     return {
+        come,
         get state() { return state; }, get station() { return now(); }, get playing() { return playing; }, get on() { return sounds(); }, get gone() { return gone; }, get opened() { return box.classList.contains('open'); },
         tune, sign, open,
         /** The first tap, wherever it was. */

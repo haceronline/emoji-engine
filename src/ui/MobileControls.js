@@ -37,6 +37,7 @@ class MobileControls {
         s.id = 'mobile-controls-css';
         s.textContent = `
             #mobile-controls { position: fixed; inset: 0; z-index: 930; pointer-events: none; font-family: var(--ag-font, sans-serif); touch-action: none; }
+            body.has-pad canvas { touch-action: none; }
             #mc-stick-base {
                 position: absolute; bottom: 28px; left: 26px;
                 width: 124px; height: 124px; border-radius: 50%;
@@ -74,6 +75,9 @@ class MobileControls {
             <div id="mc-buttons"></div>
         `;
         document.body.appendChild(root);
+        document.body.classList.add('has-pad');
+        // For p5 any finger is the mouse button, and with the button down the camera waits.
+        ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach((n) => root.addEventListener(n, (e) => e.stopPropagation(), { passive: true }));
         this.root = root;
         this.base = root.querySelector('#mc-stick-base');
         this.thumb = root.querySelector('#mc-stick-thumb');
@@ -88,15 +92,17 @@ class MobileControls {
         const base = this.base;
         const start = (e) => {
             e.preventDefault();
+            if (this._stick.active) return;
             const rect = base.getBoundingClientRect();
             this._stick.cx = rect.left + rect.width / 2;
             this._stick.cy = rect.top + rect.height / 2;
             this._stick.active = true;
+            this._stick.id = e.pointerId;
             this._moveStick(e);
         };
-        const move = (e) => { if (this._stick.active) { e.preventDefault(); this._moveStick(e); } };
+        const move = (e) => { if (this._stick.active && e.pointerId === this._stick.id) { e.preventDefault(); this._moveStick(e); } };
         const end = (e) => {
-            if (!this._stick.active) return;
+            if (!this._stick.active || e.pointerId !== this._stick.id) return;      // another finger: you keep running
             this._stick.active = false;
             this.thumb.style.transform = 'translate(0px,0px)';
             const im = this._input();
@@ -134,6 +140,8 @@ class MobileControls {
         if (!this.btnHost) return;
         const defs = this._actionDefs();
         this.btnHost.innerHTML = '';
+        if (this._lift) this._lift();
+        const pads = new Map();
         defs.forEach((d) => {
             const b = document.createElement('div');
             b.className = 'mc-btn' + (d.primary ? ' primary' : '');
@@ -145,15 +153,35 @@ class MobileControls {
                 const im = this._input();
                 if (im && im.setVirtualKey) im.setVirtualKey(d.code, on);
             };
-            b.addEventListener('pointerdown', (e) => { e.preventDefault(); press(true); });
-            b.addEventListener('pointerup', (e) => { e.preventDefault(); press(false); });
-            b.addEventListener('pointercancel', () => press(false));
-            b.addEventListener('pointerleave', () => press(false));
+            pads.set(b, press);
             this.btnHost.appendChild(b);
         });
+        this._bindButtons(pads);
+    }
+
+    // One finger can hold several: it presses 💨, rolls over to ⤴ and both stay down until it lifts.
+    _bindButtons(pads) {
+        const fingers = new Map(), held = (b) => [...fingers.values()].some((s) => s.has(b));
+        const over = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.closest && el.closest('.mc-btn'); };
+        const add = (set, b) => { if (!b || set.has(b) || !pads.has(b)) return; const was = held(b); set.add(b); if (!was) pads.get(b)(true); };
+        const lift = (id) => { const s = fingers.get(id); if (!s) return; fingers.delete(id); s.forEach((b) => { if (!held(b)) pads.get(b)(false); }); };
+        const down = (e) => { const b = e.target.closest('.mc-btn'); if (!b) return; e.preventDefault(); if (b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); const s = new Set(); fingers.set(e.pointerId, s); add(s, b); };
+        const move = (e) => { const s = fingers.get(e.pointerId); if (s) add(s, over(e)); };
+        const up = (e) => lift(e.pointerId);
+        this.btnHost.addEventListener('pointerdown', down);
+        window.addEventListener('pointermove', move);
+        ['pointerup', 'pointercancel'].forEach((n) => window.addEventListener(n, up));
+        this._lift = () => {
+            [...fingers.keys()].forEach(lift);
+            this.btnHost.removeEventListener('pointerdown', down);
+            window.removeEventListener('pointermove', move);
+            ['pointerup', 'pointercancel'].forEach((n) => window.removeEventListener(n, up));
+        };
     }
 
     dispose() {
+        if (this._lift) this._lift();
+        document.body.classList.remove('has-pad');
         window.removeEventListener('ag-round-ready', this._onMode);
         if (this.root && this.root.parentNode) this.root.parentNode.removeChild(this.root);
     }

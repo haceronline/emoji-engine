@@ -669,8 +669,10 @@ class Modeller {
         // Show gizmo only in transform modes
         if (this.toolMode !== 'SELECT' && this.toolMode !== 'PAINT' && selectedObj && selectedObj.pos) {
             this.gizmo.setPosition(selectedObj.pos);
+            AGWorld.flush();
             drawingContext.disable(drawingContext.DEPTH_TEST);     // always reachable
             this.gizmo.draw();
+            AGWorld.flush();
             drawingContext.enable(drawingContext.DEPTH_TEST);
         }
     }

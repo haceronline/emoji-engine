@@ -182,7 +182,7 @@ const AGShapes = (function () {
     return {
         /** The p5.Geometry of a shape; built the first time, then reused. */
         geometry(params) {
-            const gid = `ag|${JSON.stringify(params)}`;
+            const gid = params && params.shape === 'round' ? `ag|round|${params.w}|${params.h}|${params.d}|${params.r}` : `ag|${JSON.stringify(params)}`;
             let g = cache.get(gid);
             if (!g) {
                 if (!params || !BUILD[params.shape]) return null;

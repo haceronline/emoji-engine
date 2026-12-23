@@ -54,6 +54,7 @@ function setup() {
 
     // Resizing logic
     updateCanvasSize();
+    recallQuality();
 
     // Back from another panel: the same place, the same round, the camera on its way
     AGSeam.watch(() => app.activeGame && app.activeGame.camera, (state) => {
@@ -89,7 +90,15 @@ const QUALITY_STEPS = [
     () => setDensity(0.5)                // no graphics card at all
 ];
 let qualityStep = 0;
-let slowMs = 0, settled = 0;
+let slowMs = 0, settled = 0, frozen = 0;
+// What this machine could take last time, so the next visit does not start by stuttering (one better, in case it was a bad moment).
+const QUALITY_KEY = 'ag_quality', QUALITY_DAYS = 3 * 86400000;
+function recallQuality() {
+    try {
+        const last = JSON.parse(localStorage.getItem(QUALITY_KEY));
+        if (last && Date.now() - last.at < QUALITY_DAYS) while (qualityStep < Math.min(last.step, QUALITY_STEPS.length) - 1) QUALITY_STEPS[qualityStep++]();
+    } catch (e) { /* first time */ }
+}
 const settle = () => { slowMs = 0; settled = performance.now() + 2500; };
 ['antigravity-game-change', 'ag-round-ready', 'load'].forEach((n) => window.addEventListener(n, settle));
 
@@ -101,12 +110,15 @@ function setDensity(d) {
 
 function adaptQuality(ms) {
     // A tab switch or a game being loaded is not a slow GPU.
-    if (document.hidden || ms > 400 || performance.now() < settled) return;
+    if (document.hidden || performance.now() < settled) { frozen = 0; return; }
+    if (ms > 400 && ++frozen < 4) return;             // but four in a row is one
+    if (ms <= 400) frozen = 0;
     slowMs = ms > 26 ? slowMs + ms : Math.max(0, slowMs - ms * 2);
     if (slowMs < 1500) return;
     slowMs = 0;
     // A step that changes nothing here (density already low) goes straight to the next.
     while (qualityStep < QUALITY_STEPS.length && QUALITY_STEPS[qualityStep++]() === false);
+    try { localStorage.setItem(QUALITY_KEY, JSON.stringify({ step: qualityStep, at: Date.now() })); } catch (e) { /* not kept */ }
 }
 
 // innerWidth also counts whatever sticks out of the page: a canvas made from it
