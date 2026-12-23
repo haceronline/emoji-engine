@@ -119,6 +119,8 @@
         push(); translate(0, -hop, 0); rotateZ(tilt);
         [-1, 1].forEach((s) => { const a = sin(t * (b.state === 'dash' ? 18 : 6)) * s; ink('#23252c'); slab(s * 52, -26, a * 20, 46, 52, 70, 12); });
         ink('#4a4f5c'); egg(0, -84, 0, 78, 52, 60); ink('#e8b04a'); slab(0, -92, 0, 164, 14, 126, 6);
+        const other = b.head && window.Lore ? Lore.heads[b.head] : null;
+        if (other) other(b, t, (c) => (hurt ? '#ffffff' : c)); else {
         ink(dark); slab(0, -196, 0, 236, 40, 168, 8); ink(green); slab(0, -248, 0, 252, 100, 180, 10);
         ink(dark); [-84, -28, 28, 84].forEach((x) => slab(x, -250, 90, 14, 84, 10, 3)); [-1, 1].forEach((s) => slab(s * 132, -262, 0, 18, 22, 96, 5));
         [-1, 1].forEach((s) => { ink('#ffffff'); egg(s * 48, -268, 94, 28, 30, 14); ink('#111114'); if (b.state === 'dizzy') { push(); translate(s * 48, -268, 107); rotateZ(t * 6); box(34, 6, 4); box(6, 34, 4); pop(); } else egg(s * 48 - s * 5, -262, 105, 11, 13, 6); ink(dark); push(); translate(s * 48, -298, 100); rotateZ(s * 0.35); box(62, 12, 12); pop(); });
@@ -126,6 +128,7 @@
         // What it is full of, and the lid
         [['#3a3d47', -60, -20, 44], ['#24262e', 48, 20, 50], ['#6b4a2f', 0, -40, 38], ['#e0245e', -20, 40, 26], ['#ffd24a', 84, -36, 24], ['#3a3d47', 12, 24, 46]].forEach(([c, x, z, r], i) => { ink(c); egg(x, -300 - (i % 3) * 8 - open * 10, z, r, r * 0.8, r); });
         push(); translate(0, -302, -92); rotateX(open); ink(dark); slab(0, -9, 92, 262, 18, 192, 7); ink('#111114'); slab(0, -20, 160, 70, 9, 16, 3); pop();
+        }
         [-1, 1].forEach((s) => { const up = b.state === 'aim' || b.state === 'throw' ? -110 : 0; ink('#4a4f5c'); egg(s * 142, -128 + up * 0.6 + sin(t * 6) * 8 * s, 22, 22, 46, 22); ink('#e8b04a'); egg(s * 150, -86 + up + sin(t * 6) * 8 * s, 40, 34); });
         pop();
         if (b.state === 'dizzy') stars(-370, 110, t);

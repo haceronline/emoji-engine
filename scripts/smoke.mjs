@@ -110,7 +110,29 @@ async function main() {
         async (page) => ({ name: 'a-horse-by-default', ok: await page.evaluate(() => AGEdition.on && CONFIG.meta.skin === 'quadruped' && CONFIG.meta.animal === 'horse' && !!window.Caballo) }),
         async (page) => ({ name: 'spanish-town-and-radio', ok: await page.evaluate(() => AGI18n.lang === 'es' && MapPresets.getByMode('WALKER')[0].name === 'Ciudad Constitución' && !!window.CaballoSong && !!CaballoSong.station.id && document.querySelectorAll('#cb-song [data-go]').length === 2) }),
         async (page) => ({ name: 'every-pad-has-its-recording', ok: await page.evaluate(async () => (await Promise.all(Botonazos.PADS.map((p) => fetch(`src/caballo/botonazos/${p.clip}.mp3`).then((r) => r.ok)))).every(Boolean)) }),
-        async (page) => ({ name: 'three-modules-four-games', ok: await page.evaluate(() => document.querySelectorAll('.nav-link').length === 3 && document.querySelectorAll('#game-rail [data-mode]').length === 4 && AGQuest.STOPS.length === 4 && AGQuest.STOPS[3].level === 'BEAT/0') }),
+        async (page) => ({ name: 'the-lore-is-in-the-town', ok: await page.evaluate(async () => {
+          window.app.loadGame('WALKER');
+          const m = window.game.mundo; m.hoop = 9; m.cepas.forEach((c) => { c.found = true; }); m.beat.dompe = true;
+          const before = Lore.open(m); m.zetas.forEach((z) => { z.got = true; });
+          const saved = m.save(), clips = await Promise.all(['grabando', 'marihuanos'].map((n) => fetch(`src/caballo/botonazos/${n}.mp3`).then((r) => r.ok)));
+          return before === 3 && Lore.open(m) === 12 && saved.zetas.length === 9 && m.frogs.length === 3 && m.now.id === 'cash' && clips.every(Boolean);
+        }) }),
+        async (page) => ({ name: 'the-horses-have-names', ok: await page.evaluate(async () => {
+          const g = window.game; g.demo = null;
+          for (let i = 0; i < 100 && !(g.mundo.named || []).length; i++) await new Promise((r) => setTimeout(r, 50));
+          const names = g.mundo.named.map((n) => n.nick);
+          return names.length >= 9 && names.every(Boolean) && new Set(names).size === names.length;
+        }) }),
+        async (page) => ({ name: 'the-map-opens-full-screen-and-the-game-waits', ok: await page.evaluate(async () => {
+          window.game.started = true; window.game.demo = null;
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms)), big = document.getElementById('cb-big');
+          const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await wait(50); };
+          await until(() => document.body.classList.contains('cb-mundo')); document.getElementById('cb-map').click(); await wait(500);
+          const c = big.querySelector('canvas'), open = big.open && AGShell.paused() && Math.min(innerWidth, innerHeight) - c.clientHeight < 140 && c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] > 0;
+          big.querySelector('button').click(); await until(() => !AGShell.paused());
+          return open && !big.open && !AGShell.paused();
+        }) }),
+        async (page) => ({ name: 'two-modules-four-games', ok: await page.evaluate(() => document.querySelectorAll('.nav-link').length === 2 && getComputedStyle(document.querySelector('#game-rail a')).display === 'none' && document.querySelectorAll('#game-rail [data-mode]').length === 4 && AGQuest.STOPS.length === 4 && AGQuest.STOPS[3].level === 'BEAT/0') }),
         async (page) => ({ name: 'horse-in-every-game', ok: await page.evaluate(async () => {
           for (const id of AGEdition.games) {
             window.app.loadGame(id);
@@ -139,7 +161,7 @@ async function main() {
         async (page) => ({ name: 'modules-change-without-a-cut', ok: await page.evaluate(async () => {
           const until = async (f) => { for (let i = 0; i < 300 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); return f(); };
           const radio = window.CaballoRadio;
-          for (const to of ['play', 'map', 'me', 'play']) {
+          for (const to of ['play', 'me', 'play', 'me']) {
             if (window.CaballoShell.page && window.CaballoShell.page !== to) window.CaballoShell.inner.AGSeam.go(to === 'play' ? './' : `${to}/`);
             if (!await until(() => window.CaballoShell.page === to)) return false;
             if (!await until(() => document.querySelectorAll('body > iframe').length === 1)) return false;

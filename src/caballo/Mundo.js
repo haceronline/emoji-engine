@@ -5,6 +5,7 @@
 //   💪 gallop through the hoops      🦏 find beborrones, each one brings a botonazo
 //   👹 CABEZA DE DOMPE               💰 $3000
 //   👹 EL CARA DE L.                 🎧 the four horses that play something
+//   🐸 the twelve dimensions, and 👁️ the satellite that watches: both in Lore.js
 //
 // With the crew together you go and make the beat (Beat.js), and that is the game to win.
 // Fences are rails: jump on one and slide.
@@ -16,7 +17,7 @@
 (function () {
     'use strict';
     if (typeof WalkerGame === 'undefined') return;
-    const { wrap, drum, hype, slowMo } = window.Caballo, B = window.Botonazos, F = window.Fauna, GOLD = AGEdition.GOLD;
+    const { wrap, drum, hype, slowMo } = window.Caballo, B = window.Botonazos, F = window.Fauna, L = window.Lore, GOLD = AGEdition.GOLD;
     const { sin, cos, max, min, abs, hypot, floor, random, atan2 } = Math, PLOT = 640;
     const HEARTS = 5, RICH = 3000, FAUNA = 7, DIZZY = 3;
     // Plots [x, y] of the map, 0 to 7
@@ -24,11 +25,11 @@
         hoops: [[5, 5], [5, 3], [5, 2], [3, 2], [2, 2], [2, 4], [2, 6], [5, 6]],
         cepas: { rino: [4, 5], rombo: [2, 3], eje: [3, 1], axis: [6, 2], rongo: [6, 0], tlacuache: [6, 4], ecus: [1, 5], caricatura: [4, 7], gato: [0, 3] },
         food: [[4, 3], [5, 0], [1, 2], [6, 5], [2, 7]], fans: [[4, 4], [3, 2], [5, 4], [2, 5], [4, 2], [6, 5], [2, 1], [5, 6]],
-        dompe: [1, 0.6], cara: [6.5, 6.5], cup: [4, 3]
+        dompe: [1, 0.6], cara: [6.5, 6.5], ojo: [6.5, 6.5], cup: [4, 3]
     };
     const STEPS = [
         { id: 'hoops', icon: '💪', name: 'Work out' }, { id: 'fauna', icon: '🦏', name: 'Find the beborrones' }, { id: 'dompe', icon: '👹', name: 'CABEZA DE DOMPE' },
-        { id: 'cash', icon: '💰', name: 'Make money' }, { id: 'cara', icon: '👺', name: 'EL CARA DE L.' }, { id: 'crew', icon: '🎧', name: 'Your crew' }
+        { id: 'zeta', icon: '🐸', name: 'Twelve dimensions' }, { id: 'cash', icon: '💰', name: 'Make money' }, { id: 'cara', icon: '👺', name: 'EL CARA DE L.' }, { id: 'ojo', icon: '👁️', name: 'EL CABALLERO NEGRO' }, { id: 'crew', icon: '🎧', name: 'Your crew' }
     ];
     const far = (a, b) => hypot(a.x - b.x, a.z - b.z);
     const toward = (now, to, k) => { let d = (to - now) % TWO_PI; if (d > PI) d -= TWO_PI; if (d < -PI) d += TWO_PI; return now + d * k; };
@@ -51,6 +52,29 @@
         pop(); fill(255);
     }
 
+    // The horses of the town are regulars of the chat of BBOLIVE: the nicknames they sign with, never a full name.
+    // Every visit you meet others. To add or take one out, this is the only place.
+    const BEBORRONES = ['Rombo Junior', 'Jalil', 'John Bastard', 'Midas', 'Nico Woody', 'DJ Bars', 'Romars', 'Chechone', 'Red Hood', 'Nani DMX', 'Pez Fugo', 'Lisario', 'Vegard', 'Sweet Anger', 'Jaliloco', 'Historia y Juegos'];
+    const NAMED = 9, tags = {}, turn = floor(Math.random() * BEBORRONES.length);
+    function baptize(g) {
+        const all = [...g._npcs, ...(g.street ? g.street.people.filter((n) => /^walk_/.test(n.id)) : [])];
+        let horses = all.filter((n) => n.animal === 'horse');
+        all.filter((n) => /^walk_/.test(n.id) && n.animal !== 'horse').slice(0, max(0, NAMED - horses.length)).forEach((n) => { n.animal = 'horse'; });
+        horses = all.filter((n) => n.animal === 'horse').slice(0, BEBORRONES.length);
+        horses.forEach((n, i) => { n.nick = BEBORRONES[(turn + i) % BEBORRONES.length]; n.dress = AGEdition.horse((turn + i) % 6, CONFIG); });
+        return horses;
+    }
+    /** The name over the head, always facing you. */
+    function tag(name) {
+        let q = tags[name];
+        if (!q) {
+            q = tags[name] = createGraphics(512, 96); q.pixelDensity(1);
+            const c = q.drawingContext, font = 'italic 900 50px "Arial Black", Impact, sans-serif'; c.font = font; q.wide = min(512, c.measureText(name).width + 56); c.fillStyle = '#120d1c'; c.fillRect(0, 0, 512, 96); c.fillStyle = GOLD; c.fillRect(0, 88, 512, 8);
+            c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = font; c.fillStyle = '#ffffff'; c.save(); c.scale(512 / q.wide, 1); c.fillText(name, q.wide / 2, 46, q.wide - 40); c.restore();
+        }
+        push(); noStroke(); noLights(); texture(q); plane(q.wide * 0.3, 28.8); pop(); fill(255);
+    }
+
     class Mundo {
         constructor(g) {
             this.g = g; this.t = 0; this.points = 0; this.fallen = 0; this.hoop = 0; this.heat = 0; this.calm = 0;
@@ -60,7 +84,8 @@
             const taken = [], free = (q, r) => { const s = this.spot(q, r, taken); taken.push(s); return s; };
             this.bosses = {
                 dompe: this.boss('dompe', 'CABEZA DE DOMPE', this.spot(PLACE.dompe, 190), 8),
-                cara: this.boss('cara', 'EL CARA DE L.', this.spot(PLACE.cara, 190), 12)
+                cara: this.boss('cara', 'EL CARA DE L.', this.spot(PLACE.cara, 190), 12),
+                ojo: this.boss('ojo', 'EL CABALLERO NEGRO', this.spot(PLACE.ojo, 190), 3)
             };
             this.hoops = PLACE.hoops.map((q) => this.spot(q, 90));
             this.cup = this.spot(PLACE.cup, 80); taken.push(this.cup);
@@ -69,9 +94,10 @@
             this.crew = Crew.ALL.map((c) => { const at = free(c.plot, 90); return { ...c, ...at, home: at, facing: 0, steps: 0, tired: 0, told: 0 }; });
             this.food = PLACE.food.map((q) => ({ ...free(q, 60), wait: 0 }));
             this.fans = PLACE.fans.map((q, n) => this.fan(free(q, 50), n));
+            L.start(this, free);
         }
 
-        boss(id, name, home, hp) { return { id, name, x: home.x, z: home.z, home, hp, of: hp, state: 'sleep', at: 0, inv: 0, facing: 0, phase: 1, turn: 0, memo: {} }; }
+        boss(id, name, home, hp) { return { id, name, x: home.x, z: home.z, home, hp, of: hp, state: 'sleep', at: 0, inv: 0, facing: 0, phase: 1, turn: 0, head: 0, memo: {} }; }
         fan(at, n, guard = false) { return { n, guard, x: at.x, z: at.z, home: { ...at }, facing: n, pace: 0, steps: 0, t: 0, fly: 0, gone: 0, shot: 2 + n % 3 }; }
 
         /** Every tile you can get to from where you start. */
@@ -102,7 +128,7 @@
 
         // ── Where the game is ───────────────────────────────────────────────
         get found() { return 1 + this.cepas.filter((c) => c.found).length; }           // the first one is you
-        done(id) { return id === 'hoops' ? this.hoop >= this.hoops.length : id === 'fauna' ? this.found >= FAUNA : id === 'cash' ? !!this.rich : !!this.beat[id]; }
+        done(id) { return id === 'hoops' ? this.hoop >= this.hoops.length : id === 'fauna' ? this.found >= FAUNA : id === 'cash' ? !!this.rich : id === 'zeta' ? L.open(this) >= L.ALL : !!this.beat[id]; }
         get step() { const i = STEPS.findIndex((s) => !this.done(s.id)); return i < 0 ? STEPS.length : i; }
         get now() { return STEPS[this.step] || null; }
         get fight() { return Object.values(this.bosses).find((b) => b.state !== 'sleep' && b.state !== 'gone') || null; }
@@ -110,8 +136,10 @@
         /** What the arrow on the floor points at. */
         target() {
             const p = this.g.playerPosition, near = (list) => list.reduce((a, b) => (!a || far(b, p) < far(a, p) ? b : a), null), s = this.now;
-            if (this.fight) return this.fight;
+            if (this.fight) return this.fight.id === 'ojo' ? L.target(this, 'ojo', near) : this.fight;
             if (!s) return null;
+            if (this.trip > 0) return L.target(this, 'zeta', near);
+            if (s.id === 'zeta' || s.id === 'ojo') return L.target(this, s.id, near);
             if (s.id === 'hoops') return this.hoops[this.hoop];
             if (s.id === 'crew') return near(this.crew.filter((c) => !Crew.has(c.id)));
             if (s.id === 'fauna') return near(this.cepas.filter((c) => !c.found));
@@ -173,12 +201,16 @@
             if (b && far(b, at) < r + 90) this.wound(b, dmg);
         }
         wound(b, n) {
-            if (b.inv > 0 || b.state === 'intro' || b.state === 'gone') return false;
+            if (b.inv > 0 || b.state === 'intro' || b.state === 'gone' || (b.id === 'ojo' && b.state !== 'dizzy')) return false;
             const g = this.g;
             b.hp -= n; b.inv = 1.1;
             g.sound('hit'); g.fx.hit(16, 0); slowMo(0.16); hype(4); this.score(25 * n);
             g.fx.burst(b.x, -200, b.z, b.id === 'dompe' ? '#2f8f4e' : GOLD, 20, 460, 12); g.fx.pop(`💥 ${n > 1 ? `×${n}` : ''}`, b.x, -330, b.z, true);
             if (b.hp <= 0) this.beaten(b);
+            else if (b.id === 'dompe' && L.headOf(b.hp) !== b.head) {                   // the head it had comes off, and there is another one under it
+                b.head = L.headOf(b.hp); b.state = 'intro'; b.at = 1.5; this.shots = []; this.waves = [];
+                B.shout(L.HEADS[b.head], true); drum('horn'); g.fx.burst(b.x, -280, b.z, '#4a4f5c', 26, 620, 15); g.fx.wave(b.x, 0, b.z, '#ff2e3d');
+            }
             else if (b.id === 'cara' && b.phase === 1 && b.hp <= 6) {                  // the wig flies away
                 b.phase = 2; b.state = 'intro'; b.at = 1.7; b.wig = { y: -330, vy: -760, a: 0 };
                 B.shout('CARA DE PERRO', true); drum('neigh'); this.guards(b, 2);
@@ -210,9 +242,9 @@
             if (this.pound > 0) { this.pound -= dt; this._beat = (this._beat || 0) - dt; if (this._beat <= 0) { this._beat = 0.36; drum('kick'); g.fx.hit(12, 0); g.fx.wave(p.x, p.y, p.z, '#ff2e63'); this.blast(p, 330, 1); } }
             this._places(p); this._crew(dt, p); this._people(dt, p, b); this._police(dt, p, b);
             Object.values(this.bosses).forEach((x) => this._boss(x, dt, p, b));
-            this._flying(dt, p, b); this._pals(dt);
+            this._flying(dt, p, b); this._pals(dt); L.update(this, dt, p, b);
             // A bigger fight, a wider picture
-            const wide = this.fight ? 260 : car ? 170 : 0, w = this._wide || 0, n = w + (wide - w) * (1 - Math.exp(-2.5 * dt));
+            const wide = this.fight ? (this.fight.id === 'ojo' ? 190 : 260) : car ? 170 : 0, w = this._wide || 0, n = w + (wide - w) * (1 - Math.exp(-2.5 * dt));
             g.camera.radius += n - w; this._wide = n;
             if (this.fight && !this.car) g.turnCameraTo(atan2(p.x - this.fight.x, p.z - this.fight.z), dt, 1.5);
             this.check();
@@ -273,7 +305,7 @@
             g.sound('victory'); hype(30);
             for (let i = 0; i < 4; i++) g.fx.burst(at.x, -120 - i * 50, at.z, [GOLD, '#ff2e63', '#ffffff', '#5bd0ff'][i], 16, 640, 16);
             B.shout('¡A producir!', true); B.play('orale');
-            g.finish({ win: true, emoji: '🎧', goals: [['Your crew', true], ['Find everyone', this.found === 10], ['Never fall', !this.fallen]], score: { label: 'BIEN MACIZO', value: this.points, best: 'high' }, stats: [['⏱️', AGShell.clock(g.time)], ['🦏', `${this.found}/10`], ['💵', `$${g.cash}`]] });
+            g.finish({ win: true, emoji: '🎧', goals: [['Your crew', true], ['Twelve dimensions', true], ['Find everyone', this.found === 10], ['Never fall', !this.fallen]], score: { label: 'BIEN MACIZO', value: this.points, best: 'high' }, stats: [['⏱️', AGShell.clock(g.time)], ['🦏', `${this.found}/10`], ['💵', `$${g.cash}`]] });
         }
 
         // Things in the air come down the same way for everybody.
@@ -333,26 +365,27 @@
                 if (d > 640) return;
                 if (g.demo) return;
                 if (!this.now || this.now.id !== b.id) { if ((b.hint = (b.hint || 0) - dt) <= 0 && this.now) { b.hint = 4; g.fx.pop(`🔒 ${this.now.icon}`, b.x, -400, b.z, true); } return; }
-                b.state = 'intro'; b.at = 1.7; B.shout(b.name, true); drum('horn'); drum('kick'); g.fx.hit(16, 0); this.heat = 0;
+                b.state = 'intro'; b.at = b.id === 'ojo' ? 2.4 : 1.7; B.shout(b.name, true); if (b.id === 'ojo') B.play('grabando'); drum('horn'); drum('kick'); g.fx.hit(16, 0); this.heat = 0;
                 if (b.id === 'cara') this.guards(b, 3);
                 return;
             }
+            if (b.id === 'ojo') { L.ojo(this, b, dt, p, body); return; }
             const look = (k = 6) => { b.facing = toward(b.facing, atan2(p.x - b.x, p.z - b.z), 1 - Math.exp(-k * dt)); };
             if (this.ice > 0 && b.state !== 'intro' && b.state !== 'dizzy') this._go(b, 'dizzy', DIZZY);
             b.at -= dt;
             if (b.state === 'intro') { look(); if (b.at <= 0) this._go(b, 'aim', 0.7); }
-            else if (b.state === 'aim') { look(); const lost = far(b, b.home) > 620; if (lost || d > 420) this._walk(b, lost ? b.home : p, lost ? 420 : 190, dt, 120); if (b.at <= 0) { this._go(b, b.id === 'dompe' ? 'throw' : 'fire', b.id === 'dompe' ? 1.7 : b.phase > 1 ? 2.4 : 1.8); b.shot = 0; } }
+            else if (b.state === 'aim') { look(); const lost = far(b, b.home) > 620; if (lost || d > 420) this._walk(b, lost ? b.home : p, lost ? 420 : 190, dt, 120); if (b.at <= 0) { const how = b.id === 'dompe' ? L.TURN[b.head] : 'fire'; this._go(b, how, how === 'warn' ? 0.55 : how === 'throw' ? 1.7 : b.phase > 1 || b.head === 1 ? 2.4 : 1.8); b.shot = 0; } }
             else if (b.state === 'throw') { look(3); if ((b.shot -= dt) <= 0) { b.shot = b.hp <= 4 ? 0.26 : 0.4; const k = 0.5 + random() * 0.4; this.shots.push({ kind: 'bag', t: 0, of: 1.15, x0: b.x, z0: b.z, x1: p.x + body.vx * k + (random() - 0.5) * 220, z1: p.z + body.vz * k + (random() - 0.5) * 220 }); drum('hat'); } if (b.at <= 0) this._go(b, 'warn', 0.75); }
             else if (b.state === 'fire') {
                 look(3);
                 if ((b.shot -= dt) <= 0) {
-                    if (b.phase > 1) { b.shot = 0.8; this.waves.push({ x: b.x, z: b.z, r: 90, hit: false }); drum('snare'); g.fx.hit(6, 0); g.fx.pop('¡GUAU!', b.x, -360, b.z, true); }
-                    else { b.shot = 0.6; for (let i = -1; i <= 1; i++) { const a = atan2(p.x - b.x, p.z - b.z) + i * 0.24; this.shots.push({ kind: 'coin', x: b.x + sin(a) * 130, z: b.z + cos(a) * 130, vx: sin(a) * 640, vz: cos(a) * 640, t: 0 }); } drum('bell'); }
+                    if (b.phase > 1 || b.head === 1) { b.shot = b.head ? 0.7 : 0.8; this.waves.push({ x: b.x, z: b.z, r: 90, hit: false }); drum('snare'); g.fx.hit(6, 0); g.fx.pop(b.head ? '🌾' : '¡GUAU!', b.x, -360, b.z, true); }
+                    else { b.shot = 0.6; for (let i = -1; i <= 1; i++) { const a = atan2(p.x - b.x, p.z - b.z) + i * 0.24; this.shots.push({ kind: b.head ? 'bubble' : 'coin', x: b.x + sin(a) * 130, z: b.z + cos(a) * 130, vx: sin(a) * 640, vz: cos(a) * 640, t: 0 }); } drum('bell'); }
                 }
                 if (b.at <= 0) this._go(b, 'warn', 0.7);
             } else if (b.state === 'warn') { look(9); if (b.at <= 0) { b.dir = atan2(p.x - b.x, p.z - b.z); b.facing = b.dir; this._go(b, 'dash', 1.05); drum('scratch'); } }
             else if (b.state === 'dash') {
-                const v = b.phase > 1 ? 1050 : 900, x = b.x + sin(b.dir) * v * dt, z = b.z + cos(b.dir) * v * dt, f = g.environment.resolveCircleBlocksXZ(x, z, 120);
+                const v = b.head === 2 ? 1250 : b.phase > 1 ? 1050 : 900, x = b.x + sin(b.dir) * v * dt, z = b.z + cos(b.dir) * v * dt, f = g.environment.resolveCircleBlocksXZ(x, z, 120);
                 const wall = hypot(f.x - x, f.z - z) > 4, out = far(f, b.home) > 720 && far(f, b.home) > far(b, b.home); b.x = f.x; b.z = f.z;          // it fights on its own ground, in the open
                 g.fx.dust(b.x, 0, b.z, 2, undefined, 16);
                 if (wall) { g.fx.hit(18, 0); drum('kick'); }
@@ -464,8 +497,14 @@
                 push(); translate(c.x, (up ? c.y : 0) - 150, c.z); noStroke(); [-1, 1].forEach((k) => { const on = floor(t * 7) % 2 === (k > 0 ? 1 : 0); fill(k > 0 ? '#2f6bff' : '#ff2e3d'); emissiveMaterial(on ? (k > 0 ? '#2f6bff' : '#ff2e3d') : '#111114'); push(); translate(k * 13, 0, 0); sphere(11, 10, 8); pop(); }); pop();
                 if (this.ice > 0 && !up) this._cube(c, 120, 150);
             });
+            L.draw(this, t, see, at);
+            if (this._street !== g.street) { this._street = g.street; this.named = baptize(g); }
+            if (!g.demo) (this.named || []).forEach((n) => {
+                const d = far(n.pos, p); if (d > 1300) return;
+                const e = g.camera.position; push(); translate(n.pos.x, n.pos.y - (n.state === 'REACT' ? 206 : 192), n.pos.z); rotateY(atan2(e.x - n.pos.x, e.z - n.pos.z)); scale(1 + max(0, d - 300) / 1300); tag(n.nick); pop();
+            });
             Object.values(this.bosses).forEach((b) => {
-                if (b.state === 'gone' || !see(b, 4200)) return;
+                if (b.id === 'ojo' || b.state === 'gone' || !see(b, 4200)) return;
                 at(b, 0, b.facing, () => { noStroke(); (b.id === 'dompe' ? F.dompe : F.cara)(b, t); emissiveMaterial(0, 0, 0); });
                 g.blob(b.x, 0, b.z, 110, 90);
                 if (b.state === 'dizzy') g.ring(b.x, 0, b.z, 175 + sin(t * 9) * 12, '#3ddc84', 10); else if (b.state === 'warn') g.ring(b.x, 0, b.z, 190, '#ff2e3d', 12);
@@ -473,6 +512,7 @@
                 if (b.wig) { push(); translate(b.x + 60, b.wig.y, b.z); rotateZ(b.wig.a); noStroke(); fill('#1b1418'); emissiveMaterial(0, 0, 0); scale(98, 58, 92); sphere(1, 14, 10); pop(); }
             });
             this.shots.forEach((s2) => {
+                if (s2.kind === 'bubble') { push(); translate(s2.x, -50 - sin(t * 9 + s2.x) * 8, s2.z); noStroke(); fill('#9fe8ff'); emissiveMaterial('#3aa7d8'); sphere(27, 14, 10); translate(-9, -10, 10); fill('#ffffff'); emissiveMaterial('#ffffff'); sphere(6, 8, 6); pop(); return; }
                 if (s2.kind === 'coin') { push(); translate(s2.x, -46, s2.z); rotateY(t * 12); noStroke(); F.coin(); pop(); return; }
                 const k = s2.t / s2.of, x = s2.x0 + (s2.x1 - s2.x0) * k, z = s2.z0 + (s2.z1 - s2.z0) * k;
                 push(); translate(x, -300 * (1 - k) - sin(k * PI) * 380, z); rotateX(t * 8); noStroke(); F.bag(); pop();
@@ -502,10 +542,10 @@
         }
 
         // ── Leaving for ME or MAP and coming back ───────────────────────────
-        save() { return { cash: this.g.cash, points: this.points, fallen: this.fallen, hoop: this.hoop, rich: this.rich, beat: this.beat, found: this.cepas.filter((c) => c.found).map((c) => c.id) }; }
+        save() { return { zetas: this.zetas.filter((z) => z.got).map((z) => z.n), cash: this.g.cash, points: this.points, fallen: this.fallen, hoop: this.hoop, rich: this.rich, beat: this.beat, found: this.cepas.filter((c) => c.found).map((c) => c.id) }; }
         load(s) {
             Object.assign(this, { points: s.points, fallen: s.fallen, hoop: s.hoop, rich: s.rich, beat: s.beat });
-            this.g.cash = s.cash;
+            this.g.cash = s.cash; (s.zetas || []).forEach((n) => { this.zetas[n].got = true; });
             this.cepas.forEach((c) => { c.found = s.found.includes(c.id); });
             Object.values(this.bosses).forEach((b) => { if (s.beat[b.id]) b.state = 'gone'; });
             B.reset(['caballo', ...s.found]); this._step = this.step;
@@ -623,9 +663,9 @@
     w.hud = function () {
         const m = this.mundo, s = m && m.now, b = m && m.fight;
         if (!m) return {};
-        const part = { hoops: m.hoop / m.hoops.length, fauna: m.found / FAUNA, cash: this.cash / RICH, crew: Crew.size / Crew.ALL.length }[s ? s.id : ''];
-        const note = this._interiorState.active ? 'E: go out' : b && b.state === 'dizzy' ? '💫 → 🐴💥' : m.car ? '🚗 E' : this._nearInteriorDoorId ? 'E: go in' : m.nearCar() ? '🚗 E' : m.stars ? `🚨 ${'⭐'.repeat(m.stars)}` : '';
-        return { stats: [['💵', `$${this.cash}`], ['🦏', `${m.found}/10`], ['🎧', `${Crew.size}/${Crew.ALL.length}`]], hearts: this.lives, note, meter: b ? { label: b.id === 'dompe' ? '👹' : b.phase > 1 ? '🐶' : '👺', value: b.hp / b.of, color: '#ff2e3d' } : part === undefined ? null : { label: s.icon, value: min(1, part), color: GOLD } };
+        const part = { hoops: m.hoop / m.hoops.length, fauna: m.found / FAUNA, zeta: (L.open(m) - 3) / 9, cash: this.cash / RICH, crew: Crew.size / Crew.ALL.length }[s ? s.id : ''];
+        const note = m.trip > 0 ? `${L.REALMS[m.realm].icon} ${Math.ceil(m.trip)}` : this._interiorState.active ? 'E: go out' : b && b.state === 'dizzy' ? '💫 → 🐴💥' : m.car ? '🚗 E' : this._nearInteriorDoorId ? 'E: go in' : m.nearCar() ? '🚗 E' : m.stars ? `🚨 ${'⭐'.repeat(m.stars)}` : '';
+        return { stats: [['💵', `$${this.cash}`], m.step === 3 || m.trip > 0 ? ['Z', `${L.open(m)}/${L.ALL}`] : m.step < 3 ? ['🦏', `${m.found}/10`] : ['🎧', `${Crew.size}/${Crew.ALL.length}`]], hearts: this.lives, note, meter: b ? { label: b.id === 'ojo' ? '👁️' : b.id === 'dompe' ? ['👹', '🚜', '🚤', '🐟'][b.head] : b.phase > 1 ? '🐶' : '👺', value: b.hp / b.of, color: '#ff2e3d' } : part === undefined ? null : { label: s.icon, value: min(1, part), color: GOLD } };
     };
     wrap(w, 'keep', function (run) { const k = run(); if (k && k.round && this.mundo) k.round.mundo = this.mundo.save(); return k; });
     wrap(w, 'comeBack', function (run, k) { const ok = run(k); if (ok && k.round.mundo && this.mundo) this.mundo.load(k.round.mundo); return ok; });
@@ -648,30 +688,66 @@
     // ── The road and the little map ─────────────────────────────────────────
     const road = document.createElement('div'), map = document.createElement('div');
     road.id = 'cb-road'; road.setAttribute('role', 'img'); road.innerHTML = STEPS.map((s) => `<i title="${s.name}">${s.icon}</i>`).join('');
-    map.id = 'cb-map'; map.setAttribute('aria-hidden', 'true'); map.innerHTML = '<canvas width="264" height="264"></canvas><b></b>';
-    document.body.append(road, map);
+    map.id = 'cb-map'; map.setAttribute('role', 'button'); map.tabIndex = 0; map.title = 'Open the map'; map.setAttribute('aria-label', 'Open the map'); map.innerHTML = '<canvas width="264" height="264"></canvas><b></b>';
+    // Touch it and it fills the screen. A dialog, so the game waits and Escape closes it.
+    const big = document.createElement('dialog');
+    big.id = 'cb-big'; big.setAttribute('aria-label', 'Map'); big.innerHTML = '<canvas></canvas><b></b><button class="std-btn" aria-label="Close">✕</button>';
+    document.body.append(road, map, big);
+    const look = (open) => { if (open && !big.open && document.body.classList.contains('cb-mundo')) { big.showModal(); if (window.game) paintBig(window.game); } else if (!open && big.open) big.close(); };
+    map.onclick = () => look(true);
+    map.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); look(true); } };
+    big.onclick = () => look(false);
+    window.addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) look(!big.open); });
     const pen = map.firstChild.getContext('2d'), INK = { r: '#4a4f5e', T: '#7b86a8', H: '#c08a5b', s: '#d1698a', m: '#e0a04a', F: '#d9d3c4', p: '#4f9d5a', f: '#357a45', ',': '#5fae5c', '.': '#a9b0bd', b: '#ecd59a', d: '#dfb873', y: '#7d7468', k: '#5c6170', g: '#8d6f9c', l: '#4aa3e0', R: '#9c927f', c: '#4f9d5a', '~': '#4aa3e0' };
-    let base = null, baseOf = null;
-    function paint(g) {
-        const m = g.mundo, ground = g.environment._ground, S = 33, o = ground ? ground.pos : { x: -2560, z: -2560 }, at = (q) => [(q.x - o.x) / PLOT * S, (q.z - o.z) / PLOT * S];
-        if (baseOf !== ground) {
+    let base = null, baseOf = null, plan = null, planOf = null;
+    /** The town from above, with its houses, fences and trees: only for the big one. */
+    function draft(g, S) {
+        const ground = g.environment._ground, o = ground ? ground.pos : { x: -2560, z: -2560 }, k = S / PLOT, key = `${S}:${g.environment.obstacles.length}`;
+        if (planOf === key && plan) return plan;
+        planOf = key; plan = document.createElement('canvas'); plan.width = plan.height = S * 8;
+        const c = plan.getContext('2d');
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { c.fillStyle = INK[((ground && ground.plots[y]) || '')[x]] || '#6b7180'; c.fillRect(x * S, y * S, S + 1, S + 1); }
+        c.fillStyle = '#160b3a3d'; c.fillRect(0, 0, S * 8, S * 8);
+        g.environment._solids.filter((q) => q.collision && q.collision.aabb).forEach((q) => {
+            const h = q.collision.aabb.halfExtents, w = Math.max(3, h.x * 2 * k), d = Math.max(3, h.z * 2 * k), x = (q.pos.x - o.x) * k, y = (q.pos.z - o.z) * k, id = q.assetId || '';
+            if (/Tree|Palm|Cact|Bush|Agave|Plant/i.test(id)) { c.fillStyle = '#1d6b4a'; c.beginPath(); c.arc(x, y, Math.max(w, d, S / 14) * .7, 0, 7); c.fill(); return; }
+            const wall = h.y > 90 && Math.min(w, d) > S / 9;
+            c.fillStyle = '#0c081866'; c.fillRect(x - w / 2 + 3, y - d / 2 + 4, w, d);
+            c.fillStyle = /Fence/.test(id) ? '#8a5a4a' : wall ? '#f3dcc4' : '#a392c4'; c.fillRect(x - w / 2, y - d / 2, w, d);
+            if (wall) { c.strokeStyle = '#ff3d8b'; c.lineWidth = 2; c.strokeRect(x - w / 2, y - d / 2, w, d); }
+        });
+        return plan;
+    }
+    const small = pen;
+    function paintBig(g) {
+        const c = big.firstChild, side = Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1) / 8) * 8;
+        if (!side) return;
+        if (c.width !== side) c.width = c.height = side;
+        paint(g, c.getContext('2d'), side / 8);
+        big.children[1].textContent = `${g.mundo.now ? g.mundo.now.icon : '🏆'}  ${map.lastChild.textContent}`;
+    }
+    function paint(g, pen = small, S = 33) {
+        const k = pen === small ? 1 : S / 33 * .62, m = g.mundo, ground = g.environment._ground, o = ground ? ground.pos : { x: -2560, z: -2560 }, at = (q) => [(q.x - o.x) / PLOT * S, (q.z - o.z) / PLOT * S];
+        if (pen !== small) pen.drawImage(draft(g, S), 0, 0);
+        else if (baseOf !== ground) {
             baseOf = ground; base = document.createElement('canvas'); base.width = base.height = 264;
             const c = base.getContext('2d');
             for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { c.fillStyle = INK[((ground && ground.plots[y]) || '')[x]] || '#6b7180'; c.fillRect(x * S, y * S, S, S); }
         }
-        pen.drawImage(base, 0, 0);
-        const dot = (q, color, r) => { const [x, y] = at(q); pen.fillStyle = '#111114'; pen.beginPath(); pen.arc(x, y, r + 3, 0, 7); pen.fill(); pen.fillStyle = color; pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fill(); };
+        if (pen === small) pen.drawImage(base, 0, 0);
+        const dot = (q, color, r) => { r *= k; const [x, y] = at(q); pen.fillStyle = '#111114'; pen.beginPath(); pen.arc(x, y, r + 3, 0, 7); pen.fill(); pen.fillStyle = color; pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fill(); };
         g.environment.getCollectibles().forEach((c) => { if (!c.metadata.collected) dot(c.pos, GOLD, 3); });
         m.cepas.forEach((c) => { if (!c.found) dot(c, F.CEPAS[c.id].color, 6); });
-        pen.font = '26px sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+        pen.font = `${26 * k}px sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle';
         m.crew.forEach((c) => { if (!Crew.has(c.id)) pen.fillText(c.icon, ...at(c)); });
         m.cops.forEach((c) => dot(c, floor(millis() / 150) % 2 ? '#ff2e3d' : '#2f6bff', 5));
-        pen.font = '24px sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
-        Object.values(m.bosses).forEach((b) => { if (b.state !== 'gone') pen.fillText(b.id === 'dompe' ? '👹' : '👺', ...at(b)); });
+        pen.font = `${24 * k}px sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+        Object.values(m.bosses).forEach((b) => { if (b.state !== 'gone') (b.id !== 'ojo' || m.bosses.cara.state === 'gone') && pen.fillText({ dompe: '👹', cara: '👺', ojo: '👁️' }[b.id], ...at(b)); });
+        if (m.trip > 0) m.zetas.forEach((z) => { if (!z.got && z.realm === m.realm) dot(z, '#ffffff', 7); }); else if (m.step === 3) m.frogs.forEach((f) => m.zetas.some((z) => z.realm === f.n && !z.got) && pen.fillText('🐸', ...at(f)));
         const to = m.target();
-        if (to) { const [x, y] = at(to); pen.strokeStyle = '#ffffff'; pen.lineWidth = 5; pen.beginPath(); pen.arc(x, y, 13 + sin(millis() / 160) * 4, 0, 7); pen.stroke(); }
+        if (to) { const [x, y] = at(to); pen.strokeStyle = '#ffffff'; pen.lineWidth = 5 * k; pen.beginPath(); pen.arc(x, y, (13 + sin(performance.now() / 160) * 4) * k, 0, 7); pen.stroke(); }
         const [x, y] = at(g.playerPosition);
-        pen.save(); pen.translate(x, y); pen.rotate(PI - g.body.facing); pen.fillStyle = '#ffffff'; pen.strokeStyle = '#111114'; pen.lineWidth = 4; pen.beginPath(); pen.moveTo(0, -14); pen.lineTo(10, 10); pen.lineTo(0, 5); pen.lineTo(-10, 10); pen.closePath(); pen.stroke(); pen.fill(); pen.restore();
+        pen.save(); pen.translate(x, y); pen.rotate(PI - g.body.facing); pen.scale(k, k); pen.fillStyle = '#ffffff'; pen.strokeStyle = '#111114'; pen.lineWidth = 4; pen.beginPath(); pen.moveTo(0, -14); pen.lineTo(10, 10); pen.lineTo(0, 5); pen.lineTo(-10, 10); pen.closePath(); pen.stroke(); pen.fill(); pen.restore();
         map.lastChild.textContent = `🛰️ ${new Date().toLocaleTimeString('es-MX', { hour12: false })}`;                    // the atomic clock
     }
     let tick = 0;
@@ -679,10 +755,12 @@
         requestAnimationFrame(screen);
         const g = window.game, on = !!(g && g.mundo && !g.demo && g.id === 'WALKER' && !g._interiorState.active && document.body.classList.contains('ag-feed') === false);
         document.body.classList.toggle('cb-mundo', on);
-        if (!on || tick++ % 5) return;
+        if (!on) { look(false); return; }
+        if (tick++ % 5) return;
         const n = g.mundo.step;
         if (road.dataset.at !== String(n)) { road.dataset.at = n; [...road.children].forEach((e, i) => { e.className = i < n ? 'done' : i === n ? 'now' : ''; }); road.setAttribute('aria-label', g.mundo.now ? g.mundo.now.name : 'WIN THE GAME'); }
         paint(g);
+        if (big.open) paintBig(g);
     })();
 
     // The front page: everybody behind you, and the two of them behind everybody.

@@ -24,7 +24,7 @@
         { id: 'gato', cepa: 'gato', icon: '🐈', say: '¡Borracho asqueroso!', clip: 'borracho', wait: 12 }
     ];
     // The pads, and the ones that sound on their own: when you arrive, fall, beat a boss and win.
-    const CLIPS = Object.fromEntries([...PADS.map((p) => p.clip), 'ciudad', 'llevando', 'huevo', 'bbotoniza', 'dame', 'comer', 'subir'].map((n) => { const a = new Audio(`src/caballo/botonazos/${n}.mp3`); a.preload = 'auto'; return [n, a]; }));
+    const CLIPS = Object.fromEntries([...PADS.map((p) => p.clip), 'ciudad', 'llevando', 'huevo', 'bbotoniza', 'dame', 'comer', 'subir', 'grabando', 'marihuanos'].map((n) => { const a = new Audio(`src/caballo/botonazos/${n}.mp3`); a.preload = 'auto'; return [n, a]; }));
     const { hype } = window.Caballo, by = Object.fromEntries(PADS.map((p) => [p.id, p]));
     let have = [], left = {}, clip = null;
 

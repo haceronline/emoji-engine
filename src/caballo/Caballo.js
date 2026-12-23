@@ -280,7 +280,7 @@
     says('WALKER', { label: 'The town', emoji: '🗺️', icons: '💪 🦏 💰 👹👹 → 🎧', goal: 'An open world: work out, make money, find the beborrones, beat the two bosses and bring your crew together.', keys: [['WASD', '🐎', 'Move'], ['Shift', '💨', 'Run'], ['Space', '⤴️', 'Jump'], ['E', '🚗', 'Take a car'], ['1-0', '🎛️', 'Botonazos']], touch: [['Space', '⤴', 'Jump'], ['ShiftLeft', '💨', 'Run'], ['KeyE', '🚗', 'Take a car']] });
     says('DRIFT', { label: 'Make money', emoji: '💰', icons: '🏇💨 → 💵 $1000', goal: 'Three laps against three horses. First place takes the purse.', keys: [['WASD', '🐎', 'Drive'], ['Space', '🌀', 'Handbrake'], ['Shift', '⚡', 'Boost']] });
     if (has(() => Feed)) wrap(Feed.prototype, '_build', function (run) {
-        this.cards = [{ id: 'QUEST', icon: '🐴', title: 'Caballo mode' }, ...['RUNNER', 'DRIFT', 'BEAT'].map((id, i) => ({ id, icon: E.stops[i + 1].icon, title: E.stops[i + 1].name }))];
+        this.cards = [{ id: 'QUEST', icon: '🐴', title: 'Modo Caballo' }, ...['RUNNER', 'DRIFT', 'BEAT'].map((id, i) => ({ id, icon: E.stops[i + 1].icon, title: E.stops[i + 1].name }))];
         run();
     });
     if (has(() => Feed)) wrap(Feed.prototype, '_write', function (run) { run(); if (!this.at) this.text.querySelector('.fd-emoji').textContent = AGQuest.STOPS.map((x) => x.icon).join(' '); });
@@ -295,7 +295,7 @@
     meter = document.createElement('div'); meter.id = 'cb-hype'; meter.dataset.rank = 0; meter.setAttribute('aria-hidden', 'true'); meter.innerHTML = '<b></b><i></i>';
     document.body.append(lines, meter);
     ['ag-round-ready', 'antigravity-game-change'].forEach((n) => window.addEventListener(n, cool));
-    const brand = document.createElement('span'); brand.id = 'cb-brand'; brand.textContent = 'CABALLO';
+    const brand = document.createElement('span'); brand.id = 'cb-brand'; brand.textContent = 'MODO CABALLO';
     const logo = document.getElementById('nav-logo');
     if (logo) logo.append(brand);
 

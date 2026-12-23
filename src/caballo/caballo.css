@@ -3,10 +3,12 @@ html[data-edition=caballo] { --cb-gold: #ffc21a; --cb-pink: #ff2b24; --cb-petrol
 .std-btn-primary { color: #111114; }
 
 #nav-logo { white-space: nowrap; }
-#cb-brand { padding: 3px 9px 4px; background: var(--cb-gold); color: #111114; font: italic 900 13px/1 'Arial Black', Impact, sans-serif; letter-spacing: -.03em; transform: rotate(-4deg); box-shadow: 3px 3px 0 var(--cb-pink); }
+#cb-brand { box-sizing: content-box; height: 15px; aspect-ratio: 1069 / 156; padding: 4px 8px; overflow: hidden; text-indent: -999px; background: var(--cb-gold) url(marca.svg) center / calc(100% - 16px) auto no-repeat; transform: rotate(-3deg); box-shadow: 3px 3px 0 var(--cb-pink); }
 
 /* Titles like a tag on a wall */
 .fd-card h2 { font: italic 900 clamp(40px, 7.4vw, 104px)/.92 'Arial Black', Impact, sans-serif; text-transform: uppercase; letter-spacing: -.055em; color: var(--cb-gold); transform: rotate(-3deg); transform-origin: left; text-shadow: 3px 3px 0 #111114, 7px 7px 0 var(--cb-pink); }
+/* The title of the game has its own letters, cut like the Z of DRZUPREEME */
+[data-card=QUEST] .fd-card h2 { width: min(84vw, 660px, 78vh); aspect-ratio: 670 / 296; overflow: hidden; text-indent: -9999px; text-shadow: none; background: url(titulo.svg) left center / contain no-repeat; }
 .fd-emoji { white-space: nowrap; }
 [data-card=QUEST] .fd-emoji { font-size: clamp(42px, 8vh, 84px); }
 .fd-card .fd-play { background: var(--cb-gold); color: #111114; box-shadow: 5px 5px 0 var(--cb-pink); }
@@ -48,7 +50,7 @@ body.ag-feed #cb-hype, body.ag-feed #cb-lines, body.play-panels-open #cb-hype { 
 #cb-song iframe { display: block; width: 100%; height: 20px; margin-top: 11px; border: 0; border-radius: 4px; }
 
 @media (max-width: 760px) {
-    #cb-brand { font-size: 11px; padding: 3px 6px; }
+    #cb-brand { height: 13px; padding: 3px 6px; }
     #cb-hype { top: auto; bottom: 320px; right: 14px; }
     #cb-song { right: 8px; top: 56px; }
 }
@@ -84,7 +86,16 @@ body.ag-feed #cb-hype, body.ag-feed #cb-lines, body.play-panels-open #cb-hype { 
 #cb-road .done { filter: none; opacity: 1; }
 #cb-road .now { filter: none; opacity: 1; background: var(--cb-gold); border-radius: 50%; animation: cb-now 1.2s infinite alternate ease-in-out; }
 @keyframes cb-now { to { transform: scale(1.22); } }
-#cb-map { left: 16px; bottom: 16px; width: 146px; border: 3px solid #111114; border-radius: 14px; overflow: hidden; pointer-events: none; background: #111114; }
+#cb-map { left: 16px; bottom: 16px; width: 146px; border: 3px solid #111114; border-radius: 14px; overflow: hidden; cursor: pointer; background: #111114; }
+#cb-map:focus-visible { outline: 3px solid var(--cb-gold); outline-offset: 2px; }
+#cb-big { max-width: none; max-height: none; width: 100vw; height: 100vh; height: 100dvh; margin: 0; padding: 0; border: 0; box-sizing: border-box; place-content: center; justify-items: center; gap: 10px; background: #0a0622f2; color: #fff; cursor: pointer; }
+#cb-big[open] { display: grid; animation: cb-big .22s cubic-bezier(.2,.9,.3,1); }
+#cb-big::backdrop { background: none; }
+#cb-big canvas { display: block; width: min(96vw, calc(100dvh - 76px)); aspect-ratio: 1; border-radius: 22px; box-shadow: 0 0 0 3px #111114, 0 0 0 6px var(--cb-pink), 0 0 60px #ff3d8b66; }
+#cb-big b { font: 700 18px/26px ui-monospace, monospace; }
+#cb-big button { position: fixed; top: 14px; right: 14px; width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: 20px; background: var(--cb-gold); color: #111114; }
+@keyframes cb-big { from { opacity: 0; transform: scale(.9); } }
+@media (prefers-reduced-motion: reduce) { #cb-big[open] { animation: none; } }
 #cb-map canvas { display: block; width: 100%; height: auto; }
 #cb-map b { display: block; font: 700 12px/20px ui-monospace, monospace; text-align: center; color: #fff; }
 #cb-shout { position: fixed; z-index: 945; left: 0; right: 0; top: 24%; padding: 0 5vw; text-align: center; pointer-events: none; opacity: 0; font: italic 900 clamp(24px, 4.6vw, 62px)/1 'Arial Black', Impact, sans-serif; letter-spacing: -.04em; color: #fff; text-shadow: 3px 3px 0 #111114, 6px 6px 0 var(--cb-pink); }
@@ -147,3 +158,11 @@ body.cb-beating #gs-intro { bottom: 176px; }
     #cb-beat p { min-width: 128px; }
 }
 @media (max-height: 500px) { #cb-beat ol, #cb-beat[data-mode] ol { top: 56px; bottom: auto; } #cb-beat > div { bottom: 10px; } }
+
+/* The other realities (Lore.js): the world changes, the interface stays */
+body[data-realm] canvas.p5Canvas { animation: cb-realm .7s ease-out; }
+body[data-realm="0"] canvas.p5Canvas { filter: hue-rotate(-75deg) saturate(1.35) brightness(.95); }
+body[data-realm="1"] canvas.p5Canvas { filter: grayscale(1) contrast(1.35) sepia(1) hue-rotate(62deg) saturate(4.5) brightness(.85); }
+body[data-realm="2"] canvas.p5Canvas { filter: invert(1) hue-rotate(150deg) saturate(1.3); }
+@keyframes cb-realm { from { transform: scale(1.35) rotate(5deg); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { body[data-realm] canvas.p5Canvas { animation: none; } }

@@ -34,14 +34,17 @@ Five integrated modules that all write into the same scene model:
 
 ---
 
-## Caballo Mode 🐴
+## Modo Caballo 🐴
 
 A special edition at [`/caballo`](https://haceronline.github.io/emoji-engine/caballo/), in Spanish by default: you
-are a horse, it is always night, and everything is neon.
+are a horse, it is always night, and everything is neon. It is a finished game, so it has no editors: only PLAY and ME.
 
 - 🗺️ **The town**: an open world in **Ciudad Constitución**, Baja California Sur, drawn after the real one: the
   boulevard with palms, the square, the big letters, the flour mill, the farms of the valley, and its people.
-  Fences are rails: jump on one and slide.
+  Its horses carry the nicknames of the regulars of the BBOLIVE chat.
+  Fences are rails: jump on one and slide. Touch the little map (or press M) to see it full screen.
+- 🐸 **The lore** of BBOLIVE: three frogs open three realities (no gravity, pure mathematics, the mirror) where the
+  Z of DRZUPREEME unrolls the twelve dimensions, a boss changes heads, and a black satellite with an eye watches you.
 - 💪 **Work out** and 💰 **make money**: two short games with one goal each.
 - 🏆 **Win the game**: make a hip hop beat. You step on four pads in time, and what you hit stays in the loop.
   The drums are yours; the other four tracks belong to the horses you find in the town.

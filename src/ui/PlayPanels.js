@@ -92,7 +92,7 @@ class PlayPanels {
         });
         this._toggle.style.display = mode === 'RUNNER' || mode === 'BEAT' ? 'none' : '';
         this._toggle.textContent = mode === 'SCENES' ? '🎞️' : AGEdition.on ? '📍' : '🗺️';
-        this._edit.style.display = mode === 'WALKER' || mode === 'DRIFT' ? '' : 'none';
+        this._edit.style.display = (mode === 'WALKER' || mode === 'DRIFT') && (!AGEdition.pages || AGEdition.pages.includes('map')) ? '' : 'none';
         this._again.style.display = mode === 'SCENES' ? 'none' : '';
     }
 

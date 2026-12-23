@@ -265,6 +265,8 @@
             [-282, 282].forEach((x, i) => slab(x, -8, 620, 9, 14, 1560, i ? INK[0] : INK[1], 0.75 + up * 0.35));
             [-110, 0, 110].forEach((x) => slab(x, -1.5, 660, 3, 2, 1460, '#4d3a78', 0.6));
             for (let k = 0; k < 8; k++) { const z = (k * 4 - (step % 4)) * STEP * FAST; if (z > 60 && z < 1390) slab(0, -1.2, z, 552, 1.6, 3, '#4d3a78', 0.7); }
+            push(); translate(0, 30, -330); rotateX(0.12); Lore.sampler(t, 660, 470, max(...this.glow), up); pop();         // the 404 you stand on
+            push(); translate(0, -560, 1470); rotateX(-HALF_PI + 0.18); Lore.sampler(t, 620, 640, max(...this.glow), up); pop();
             LANES.forEach((x, l) => {                                                                        // the pads
                 const g = this.glow[l];
                 slab(x, -10 + g * 6, 0, 100, 16, 100, '#0c0816');

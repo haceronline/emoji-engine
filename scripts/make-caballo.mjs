@@ -5,7 +5,7 @@
 //   node scripts/make-caballo.mjs          writes both, the second one from index.html
 //   node scripts/make-caballo.mjs --check  fails if they are out of date
 import fs from 'fs';
-const title = 'Caballo Mode 🐴 Emoji Engine', text = 'Puro caballo, puro hip hop. Un mundo abierto en Ciudad Constitución: haz ejercicio, haz dinero, produce tu beat y GANA EL JUEGO. Una edición de Emoji Engine.';
+const title = 'Modo Caballo 🐴 Emoji Engine', text = 'Puro caballo, puro hip hop. Un mundo abierto en Ciudad Constitución: haz ejercicio, haz dinero, produce tu beat y GANA EL JUEGO. Una edición de Emoji Engine.';
 const source = fs.readFileSync('index.html', 'utf8'), icon = /<link rel="icon"[^>]*>/.exec(source)[0];
 const play = source
     .replace(/(<meta charset[^>]*>)/i, '$1\n    <base href="../../">')
@@ -30,7 +30,6 @@ const shell = `<!DOCTYPE html>
     <meta property="og:title" content="${title}">
     <meta property="og:description" content="${text}">
     ${icon}
-    <link rel="prefetch" href="map/">
     <link rel="prefetch" href="me/">
     <link rel="stylesheet" href="src/caballo/caballo.css">
     <style>

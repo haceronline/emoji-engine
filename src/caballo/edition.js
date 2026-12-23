@@ -17,6 +17,7 @@
 //   Mundo.js     the open world: missions, cars, police, bosses
 //   Neon.js      the lights of the night, in every game
 //   Crew.js      the talented horses of the town
+//   Lore.js      twelve dimensions, the Z, the satellite, the heads and the 404
 //   Beat.js      the game to win: make a hip hop beat with the crew you found
 //   Music.js     the button of the radio in the bar
 
@@ -30,7 +31,7 @@ const AGEdition = (function () {
     let on = !!shell || /\/caballo\/(play\/)?(index\.html)?$/.test(location.pathname);
     try {
         if (on) sessionStorage.setItem(KEY, 'caballo');
-        else if (page === 'play') sessionStorage.removeItem(KEY);          // the plain front page is the plain edition
+        else if (page !== 'me') sessionStorage.removeItem(KEY);            // the front page and the editors belong to the engine
         else on = sessionStorage.getItem(KEY) === 'caballo';
     } catch (e) { /* storage blocked: only the front page is a horse */ }
 
@@ -54,7 +55,7 @@ const AGEdition = (function () {
         css.rel = 'stylesheet'; css.href = 'src/caballo/caballo.css';
         document.head.append(css);
         // After every script of the page, before its load event.
-        document.addEventListener('DOMContentLoaded', () => [...(shell ? [] : ['Radio']), 'Caballo', 'Goals', 'Fauna', 'Botonazos', 'Neon', 'Crew', 'Mundo', 'Beat', 'Music'].forEach((n) => {
+        document.addEventListener('DOMContentLoaded', () => [...(shell ? [] : ['Radio']), 'Caballo', 'Goals', 'Fauna', 'Botonazos', 'Neon', 'Crew', 'Lore', 'Mundo', 'Beat', 'Music'].forEach((n) => {
             const s = document.createElement('script');
             s.src = `src/caballo/${n}.js`; s.async = false;
             document.head.append(s);
@@ -63,8 +64,8 @@ const AGEdition = (function () {
 
     return {
         on, GOLD, STABLE, coat, shell,
-        /** Three modules, and four games with one goal each. The world comes first; the last one is the cup. */
-        pages: on ? ['play', 'map', 'me'] : null,
+        /** It is a finished game, so no editors: two modules, and four games with one goal each. The world comes first; the last one is the cup. */
+        pages: on ? ['play', 'me'] : null,
         games: on ? ['WALKER', 'RUNNER', 'DRIFT', 'BEAT'] : null,
         stars: on ? { WALKER: 1, RUNNER: 1, DRIFT: 1, BEAT: 1 } : null,
         stops: on ? [

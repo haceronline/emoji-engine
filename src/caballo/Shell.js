@@ -1,5 +1,5 @@
 // src/caballo/Shell.js
-// The page of CABALLO MODE. Each module (PLAY, MAP, ME) still is a page of its own, but
+// The page of CABALLO MODE. Each module (PLAY, ME) still is a page of its own, but
 // here they open inside this one: the next one loads and draws behind the one you see,
 // and only when it is ready they cross. The game does not stop meanwhile, and the radio
 // never does, because it lives here (Radio.js).
@@ -11,7 +11,7 @@
 window.CaballoShell = (function () {
     'use strict';
 
-    const SRC = { play: 'caballo/play/', map: 'map/', me: 'me/' }, NAME = { play: 'Caballo Mode 🐴 Emoji Engine', map: 'Map 🐴 Caballo Mode', me: 'Me 🐴 Caballo Mode' };
+    const SRC = { play: 'caballo/play/', me: 'me/' }, NAME = { play: 'Modo Caballo 🐴 Emoji Engine', me: 'Me 🐴 Modo Caballo' };
     const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, CROSS = 620;
     let now = null, next = null, late = 0;
     const bar = document.createElement('i');
