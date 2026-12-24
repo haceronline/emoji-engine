@@ -181,7 +181,7 @@ const Quadruped = (function () {
         noStroke();
         if (q.roll) rotateZ(q.roll);
         ink(colors.body);
-        push(); translate(0, -p.mid[1], 0); rotateX(-q.pitch);
+        push(); translate(0, -p.mid[1], 0); rotateX(q.pitch);
         push(); rotateX(HALF_PI); scale(r, K.len * 0.5 + r * 0.42, r); AGShapes.draw(TRUNK); pop();
         if (K.spots) { ink(K.ink); [[0.7, -0.5, 0.36, 7], [-0.72, -0.45, 0.1, 8], [0.78, -0.2, -0.24, 8.5], [-0.66, -0.6, -0.42, 7.5], [0.1, -0.98, -0.1, 8]].forEach(([x, y, z, s]) => egg(x * r, y * r, z * K.len, s)); }
         pop();
