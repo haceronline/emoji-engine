@@ -1,0 +1,47 @@
+/* The editor inside the game (draft). One bar below, the story above, nothing at the sides. */
+.lv{position:fixed;inset:0;z-index:9000;pointer-events:none;font-family:inherit;-webkit-user-select:none;user-select:none}
+.lv button{border:0;color:#fff;cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
+.lv button:focus-visible,.lv input:focus-visible{outline:3px solid #ffc21a;outline-offset:2px}
+.lv-pad{position:absolute;inset:0;touch-action:none;display:none;cursor:grab}
+.live-on .lv-pad{display:block;pointer-events:auto}
+.live-on>*:not(main):not(canvas):not(.lv):not(script):not(style){opacity:0!important;pointer-events:none!important;transition:opacity .25s}
+.lv-pen,.lv-dock,.lv-story{transition:transform .45s cubic-bezier(.2,1.2,.3,1),opacity .25s}
+.lv-pen{position:absolute;right:20px;bottom:20px;width:60px;height:60px;border-radius:50%;font-size:26px!important;background:#ffc21a;box-shadow:0 8px 28px #0006;pointer-events:auto;transform:scale(0)}
+.live-ready .lv-pen{transform:none}.lv-pen:hover{transform:scale(1.08)!important}
+.live-on .lv-pen{transform:scale(0)!important;pointer-events:none}
+.lv-dock{position:absolute;left:50%;bottom:20px;display:flex;align-items:center;gap:8px;padding:8px;border-radius:24px;background:#14111cd9;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 14px 44px #0007;transform:translate(-50%,140px);opacity:0;visibility:hidden}
+.live-on .lv-dock{transform:translate(-50%,0);opacity:1;visibility:visible;pointer-events:auto}
+.lv-row{display:flex;gap:2px}
+.lv-piece,.lv-more,.lv-undo{width:52px;height:52px;border-radius:16px;font-size:28px!important;background:none;transition:transform .16s,background .16s;touch-action:none}
+.lv-piece:hover,.lv-more:hover,.lv-undo:hover{background:#ffffff1f;transform:translateY(-4px) scale(1.1)}
+.lv-piece.on{background:#ffc21a}
+.lv-more{font-size:20px!important;background:#ffffff14}
+.lv-undo{font-size:22px!important;width:40px;opacity:.25;pointer-events:none}.can-undo .lv-undo{opacity:1;pointer-events:auto}
+.lv-sun{display:flex;align-items:center;gap:6px;padding:0 8px;font-size:18px}
+.lv-sun input{width:110px;height:28px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
+.lv-sun input::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,#78bdf5,#ff9d5c 50%,#5a1c86)}
+.lv-sun input::-moz-range-track{height:8px;border-radius:8px;background:linear-gradient(90deg,#78bdf5,#ff9d5c 50%,#5a1c86)}
+.lv-sun input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0008}
+.lv-play{width:60px;height:52px;border-radius:18px;font-size:22px!important;background:#ffc21a;color:#17131f!important;transition:transform .16s}.lv-play:hover{transform:scale(1.07)}
+.lv-story{position:absolute;left:50%;top:18px;display:flex;gap:14px;padding:6px 10px;border-radius:22px;background:#14111cd9;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);transform:translate(-50%,-90px);opacity:0;visibility:hidden}
+.live-on .lv-story{transform:translate(-50%,0);opacity:1;visibility:visible;pointer-events:auto}
+.lv-story button{position:relative;width:40px;height:40px;border-radius:50%;font-size:22px;background:none;transition:transform .16s,background .16s}
+.lv-story button+button:before{content:"";position:absolute;left:-11px;top:19px;width:8px;height:2px;border-radius:2px;background:#ffffff4d}
+.lv-story button:hover{transform:scale(1.15)}.lv-story button.on{background:#ffc21a}
+.lv-halo,.lv-pin{position:absolute;left:0;top:0;will-change:transform}
+.lv-halo{display:none;width:0;height:0}.live-on .lv-halo.on{display:block}
+.lv-act{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;font-size:20px!important;background:#14111cea;box-shadow:0 6px 18px #0006;pointer-events:none;transform:scale(0);transition:transform .28s cubic-bezier(.2,1.5,.4,1),background .15s}
+.lv-halo.open .lv-act{transform:translate(var(--x),var(--y));pointer-events:auto}.lv-act:hover{background:#ffc21a}
+.lv-pins{display:none}.live-on .lv-pins{display:block}
+.lv-pin{width:0;height:0;padding:0;background:none;overflow:visible;pointer-events:none;touch-action:none}
+.lv-pin i{position:absolute;left:-22px;top:-58px;display:grid;place-items:center;width:44px;height:44px;border-radius:50% 50% 50% 6px;font:800 21px/1 inherit;font-style:normal;font-size:21px;background:#ffc21a;color:#17131f;box-shadow:0 6px 16px #0006;rotate:-45deg;pointer-events:auto;cursor:grab;transition:scale .18s;transform-origin:50% 130%}
+.lv-pin b{rotate:45deg;font-weight:800}.lv-pin.you i{background:#fff}.lv-pin i:hover{scale:1.12}.lv-pin.held i{scale:1.25;cursor:grabbing}
+.holding .lv-pins,.holding .lv-halo{opacity:.35}.holding .lv-pin i{pointer-events:none}
+.lv-sheet{position:absolute;left:50%;bottom:100px;width:min(560px,calc(100vw - 24px));padding:14px;border-radius:24px;background:#14111cf2;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 14px 44px #0008;transform:translate(-50%,24px);opacity:0;visibility:hidden;transition:.22s;box-sizing:border-box}
+.live-on .lv-sheet.on{transform:translate(-50%,0);opacity:1;visibility:visible;pointer-events:auto}
+.lv-sheet>input{width:100%;box-sizing:border-box;height:46px;padding:0 16px;border:0;border-radius:14px;background:#ffffff17;color:#fff;font:600 17px/1 inherit;font-size:17px}
+.lv-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:4px;max-height:min(270px,38vh);overflow:auto;margin:10px 0}
+.lv-none{grid-column:1/-1;text-align:center;font-size:34px;margin:18px}
+.lv-reset{padding:9px 14px;border-radius:12px;background:#ffffff12!important;font-size:13px!important;opacity:.75}
+@media (max-width:760px){.lv-dock{gap:2px;padding:6px;bottom:max(10px,env(safe-area-inset-bottom));max-width:calc(100vw - 12px);box-sizing:border-box}.lv-row .lv-piece:nth-child(n+4){display:none}.lv-piece,.lv-more{width:44px;height:44px;font-size:25px!important}.lv-undo{width:32px}.lv-sun{padding:0 2px}.lv-sun span{display:none}.lv-sun input{width:66px}.lv-play{width:50px;height:46px}.lv-story{gap:6px;padding:4px 6px;top:max(10px,env(safe-area-inset-top))}.lv-story button{width:36px;height:40px;font-size:20px}.lv-story button+button:before{left:-5px;width:4px}.lv-pen{bottom:auto;top:45%;right:10px;width:50px;height:50px}.lv-sheet{bottom:76px}}
+@media (prefers-reduced-motion:reduce){.lv *{transition:none!important}}

@@ -56,7 +56,7 @@ const AGEdition = (function () {
         css.rel = 'stylesheet'; css.href = 'src/caballo/caballo.css';
         document.head.append(css);
         // After every script of the page, before its load event.
-        document.addEventListener('DOMContentLoaded', () => [...(shell ? [] : ['Radio']), 'Caballo', 'Goals', 'Fauna', 'Botonazos', 'Neon', 'Detail', 'Crew', 'Lore', 'Mundo', 'Beat', 'Music'].forEach((n) => {
+        document.addEventListener('DOMContentLoaded', () => [...(shell ? [] : ['Radio']), 'Caballo', 'Goals', 'Fauna', 'Botonazos', 'Neon', 'Detail', 'Crew', 'Lore', 'Mundo', 'Beat', 'Music', ...(/[?&]crear\b/.test(location.search) ? ['../editor/Live'] : [])].forEach((n) => {
             const s = document.createElement('script');
             s.src = `src/caballo/${n}.js`; s.async = false;
             document.head.append(s);
