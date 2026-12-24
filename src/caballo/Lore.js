@@ -23,10 +23,11 @@
     const egg = (x, y, z, rx, ry = rx, rz = rx) => { push(); translate(x, y, z); scale(rx, ry, rz); sphere(1, 16, 12); pop(); };
 
     // ── The Z of DRZUPREEME ─────────────────────────────────────────────────
-    // Two bars that end in a spike and the stroke between them, 2 high.
-    const Q = (l) => l.map(([x, y]) => [(x - 1092) / 270, (325 - y) / 270]);
-    const PARTS = [[[930, 55], [985, 314], [1018, 151], [1018, 55]], [[1018, 55], [1018, 151], [1214, 151], [1265, 55]], [[1156, 151], [937, 505], [1029, 505], [1214, 151]], [[937, 505], [881, 595], [1188, 595], [1188, 505]], [[1188, 505], [1188, 595], [1303, 595], [1230, 300]]]
-        .map(Q).map((p) => { const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), mid = (l) => (Math.min(...l) + Math.max(...l)) / 2; return { x: mid(xs), y: mid(ys), shape: { shape: 'prism', p, d: 0.34 } }; });
+    // The whole logo: two bars that end in a spike, the stroke between them, and a point above and below. 2 high.
+    const Q = (l) => l.map(([x, y]) => [(x - 564) / 402, (538 - y) / 402]);
+    const PARTS = [[[567, 136], [514, 289], [621, 289]], [[415, 289], [466, 531], [495, 387], [495, 289]], [[495, 289], [495, 387], [668, 387], [719, 289]], [[616, 387], [424, 699], [504, 699], [668, 387]],
+        [[424, 699], [379, 772], [645, 772], [645, 699]], [[645, 699], [645, 772], [744, 772], [682, 518]], [[511, 772], [567, 940], [634, 772]]]
+        .map(Q).map((p) => { const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), mid = (l) => (Math.min(...l) + Math.max(...l)) / 2; return { x: mid(xs), y: mid(ys), shape: { shape: 'prism', p, d: 0.26 } }; });
     /** Upright, its middle at the origin, `h` high. */
     function zeta(h, color = '#dfe6f5', glow = 0.35) {
         const k = _rgb(color);
@@ -186,7 +187,7 @@
         if (m.trip > 0) m.zetas.forEach((z) => {
             if (z.got || z.realm !== m.realm) return;
             const c = REALMS[z.realm].color;
-            at(z, z.y + sin(t * 2.4 + z.n) * 14, t * 1.6 + z.n, () => zeta(150, '#f4f7ff', 0.75));
+            at(z, z.y + sin(t * 2.4 + z.n) * 14, atan2(_renderer._curCamera.eyeX - z.x, _renderer._curCamera.eyeZ - z.z) + sin(t * 1.6 + z.n) * 0.6, () => zeta(190, '#f4f7ff', 0.75));
             g.ring(z.x, 0, z.z, 96, c, 8); push(); translate(z.x, -760, z.z); noStroke(); ink(c, true); cylinder(6, 1500, 8, 1); pop(); emissiveMaterial(0, 0, 0);
         });
         const o = m.bosses.ojo;
@@ -235,7 +236,7 @@
         noStroke(); glow(TEAL, 0.25); slab(0, 0, 0, w, 40 * k, d, 14); glow('#0b343c', 0.3); slab(0, -20 * k, 0, w * 0.94, 6 * k, d * 0.94, 8);
         const top = -26 * k, line = d * 0.5;
         glow('#17717d', 0.4); slab(0, top, line * 0.8, w * 0.86, 8 * k, d * 0.13, 6); [-0.32, -0.11, 0.11, 0.32].forEach((x, i) => { push(); translate(x * w, top - 14 * k, line * 0.8); glow(CREAM, 0.35); cylinder(24 * k, 26 * k, 18, 1); rotateY(sin(t * 0.7 + i) * 1.4); glow('#ff2e3d', 0.8); translate(0, -14 * k, 12 * k); box(5 * k, 3 * k, 20 * k); pop(); });
-        push(); translate(0, top, line * 0.36); glow(CREAM, 0.4); cylinder(74 * k, 9 * k, 30, 1); translate(0, -7 * k, 0); glow('#0f4a55', 0.4); cylinder(60 * k, 8 * k, 30, 1); rotateY(t * 0.6); translate(0, -9 * k, 0); rotateX(-HALF_PI); zeta(82 * k * (1 + beat * 0.12), '#ffffff', 0.7); pop();
+        push(); translate(0, top, line * 0.36); glow(CREAM, 0.4); cylinder(74 * k, 9 * k, 30, 1); translate(0, -7 * k, 0); glow('#0f4a55', 0.4); cylinder(60 * k, 8 * k, 30, 1); rotateY(sin(t * 0.8) * 0.4); translate(0, -9 * k, 0); rotateX(HALF_PI); zeta(104 * k * (1 + beat * 0.12), '#ffffff', 0.7); pop();
         for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const n = r * 4 + c, lit = n === floor(t * 6) % 16 ? 0.9 : 0.3 + hit * 0.3; glow(n === 15 ? '#ffb02e' : CREAM, lit); slab((c - 1.5) * w * 0.205, top - 3 * k, line * -0.03 - r * d * 0.125, w * 0.165, 14 * k, d * 0.1, 7); }
         emissiveMaterial(0, 0, 0);
     }
