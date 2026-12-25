@@ -26,7 +26,7 @@ Five integrated modules that all write into the same scene model:
 |---|---|
 | **MODEL** | Build assets from primitives & procedural prefabs |
 | **MOVE**  | An animation desk: walks with attitude, actions, one-tap principles, onion skin, arcs, spacing and lessons |
-| **MAP**   | Paint a city on an 8 × 8 grid, then go inside any square and furnish it on another 8 × 8 |
+| **MAP**   | The game is the editor: press ✏️ (or B), touch anything to change it, ▶ and keep playing from there. For streets and ground there is an 8 × 8 grid, with another 8 × 8 inside each square |
 | **ME**     | Create who you play as, everywhere: on two legs, on four (eleven animals), or on wheels |
 | **PLAY**   | 7 games: Explorer, Drift, Platform, Runner, Golf, Puzzle, and Cinematic, where you act a take, film it and export your movie |
 

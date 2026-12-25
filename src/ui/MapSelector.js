@@ -71,7 +71,7 @@ class MapSelector {
         if (typeof GridTilePropFactory === 'undefined') return [];
         const assets = this._assetsMap();
         const cells = MapPresets.toCells(preset).map((c, i) => ({ ...c, id: `ms_${i}`, collisionType: GridAuthoringCatalog.defaultCollisionType(c.type) }));
-        return GridTilePropFactory.buildAll(cells, assets, { mode: preset.mode, around: preset.around });
+        return GridTilePropFactory.dress(GridTilePropFactory.buildAll(cells, assets, { mode: preset.mode, around: preset.around }), preset.live, assets);
     }
 
     applyPreset(preset) {

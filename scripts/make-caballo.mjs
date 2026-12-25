@@ -9,6 +9,7 @@ const title = 'Modo Caballo 🐴 Emoji Engine', text = 'Puro caballo, puro hip h
 const source = fs.readFileSync('index.html', 'utf8'), icon = /<link rel="icon"[^>]*>/.exec(source)[0];
 const play = source
     .replace(/(<meta charset[^>]*>)/i, '$1\n    <base href="../../">')
+    .replace(/ *<script src="src\/editor\/[^\n]*\n/, '')                         // a finished game carries no editor
     .replace(/<title>.*<\/title>/, `<title>${title}</title>`)
     .replace(/(<meta name="description" content=")[^"]*/, `$1${text}`)
     .replace(/(<meta property="og:title" content=")[^"]*/, `$1${title}`)

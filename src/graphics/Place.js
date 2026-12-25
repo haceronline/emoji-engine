@@ -17,7 +17,7 @@ const AGPlace = (function () {
                 const map = MyMaps.find(MapService.activeMapId('WALKER')) || MapPresets.getByMode('WALKER')[0], assets = {};
                 AssetRegistry.ensureDefaults();
                 AssetRegistry.getAll().forEach((a) => { if (a && a.model) assets[a.id] = a; });
-                env.obstacles = GridTilePropFactory.buildAll(MapPresets.toCells(map).map((c, i) => ({ ...c, id: `pl_${i}` })), assets, { mode: 'WALKER', around: map.around }).map((o) => env._normalizeObstacle(o));
+                env.obstacles = GridTilePropFactory.dress(GridTilePropFactory.buildAll(MapPresets.toCells(map).map((c, i) => ({ ...c, id: `pl_${i}` })), assets, { mode: 'WALKER', around: map.around }), map.live, assets).map((o) => env._normalizeObstacle(o));
                 env._rebuildBuckets();
             }
             env.shift = true;

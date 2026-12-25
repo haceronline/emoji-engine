@@ -1,4 +1,4 @@
-/* The editor inside the game (draft). One bar below, the story above, nothing at the sides. */
+/* The editor inside the game. One bar below, the story above, nothing at the sides. */
 .lv{position:fixed;inset:0;z-index:9000;pointer-events:none;font-family:inherit;-webkit-user-select:none;user-select:none}
 .lv button{border:0;color:#fff;cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
 .lv button:focus-visible,.lv input:focus-visible{outline:3px solid #ffc21a;outline-offset:2px}
@@ -43,5 +43,15 @@
 .lv-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:4px;max-height:min(270px,38vh);overflow:auto;margin:10px 0}
 .lv-none{grid-column:1/-1;text-align:center;font-size:34px;margin:18px}
 .lv-reset{padding:9px 14px;border-radius:12px;background:#ffffff12!important;font-size:13px!important;opacity:.75}
-@media (max-width:760px){.lv-dock{gap:2px;padding:6px;bottom:max(10px,env(safe-area-inset-bottom));max-width:calc(100vw - 12px);box-sizing:border-box}.lv-row .lv-piece:nth-child(n+4){display:none}.lv-piece,.lv-more{width:44px;height:44px;font-size:25px!important}.lv-undo{width:32px}.lv-sun{padding:0 2px}.lv-sun span{display:none}.lv-sun input{width:66px}.lv-play{width:50px;height:46px}.lv-story{gap:6px;padding:4px 6px;top:max(10px,env(safe-area-inset-top))}.lv-story button{width:36px;height:40px;font-size:20px}.lv-story button+button:before{left:-5px;width:4px}.lv-pen{bottom:auto;top:45%;right:10px;width:50px;height:50px}.lv-sheet{bottom:76px}}
+.lv-story .off{opacity:.35;filter:grayscale(1)}.lv-story .lv-maps-go{margin-right:4px}.lv-story .lv-maps-go+button:before{height:20px;width:1px;top:10px;left:-10px}
+.lv-opts{position:absolute;left:50%;top:78px;display:none;align-items:center;gap:4px;padding:5px;border-radius:18px;background:#14111cd9;color:#fff;font-weight:700;translate:-50% 0}
+.live-on .lv-opts.on{display:flex;pointer-events:auto}.lv-opts button{width:40px;height:40px;border-radius:13px;background:none;font-size:20px}.lv-opts button:hover{background:#ffffff1f}.lv-opts button.on{background:#ffc21a}.lv-opts button:disabled{opacity:.3;cursor:default}.lv-opts b{min-width:18px;text-align:center}
+.lv-pin.chosen i{background:#fff;outline:4px solid #ffc21a}.lv-pin.fixed i{pointer-events:none;opacity:.8}
+.lv-maps{bottom:auto;top:78px}.lv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;max-height:min(420px,56vh);overflow:auto}
+.lv-list button{display:grid;justify-items:center;align-content:start;gap:5px;padding:10px 4px 8px;border-radius:16px;background:#ffffff0f}.lv-list button:hover{background:#ffffff24}.lv-list .on{box-shadow:inset 0 0 0 2px #ffc21a}.lv-list span{font-size:28px;line-height:1.1}.lv-list small{font-size:12px;line-height:1.2;opacity:.8;overflow-wrap:anywhere}
+.lv-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.lv-foot a{padding:9px 14px;border-radius:12px;background:#ffffff12;color:#fff;font-size:13px;text-decoration:none;opacity:.85}
+@media (max-width:760px){.lv-opts{top:66px}.lv-dock{gap:2px;padding:6px;bottom:max(10px,env(safe-area-inset-bottom));max-width:calc(100vw - 12px);box-sizing:border-box}.lv-row .lv-piece:nth-child(n+4){display:none}.lv-piece,.lv-more{width:44px;height:44px;font-size:25px!important}.lv-undo{width:32px}.lv-sun{padding:0 2px}.lv-sun span{display:none}.lv-sun input{width:66px}.lv-play{width:50px;height:46px}.lv-story{gap:6px;padding:4px 6px;top:max(10px,env(safe-area-inset-top))}.lv-story button{width:36px;height:40px;font-size:20px}.lv-story button+button:before{left:-5px;width:4px}.lv-pen{bottom:auto;top:45%;right:10px;width:50px;height:50px}.lv-sheet{bottom:76px}}
 @media (prefers-reduced-motion:reduce){.lv *{transition:none!important}}
+@media (max-width:760px){.lv-maps{top:66px;bottom:auto}}
+/* One pencil is enough: this one is in reach of the thumb. */
+.live-ready #game-rail a{display:none!important}

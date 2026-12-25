@@ -139,7 +139,7 @@ async function main() {
             const draw = Quadruped.draw; let horses = 0;
             window.game.demo = null;
             Quadruped.draw = function (kind) { if (kind === 'horse') horses++; return draw.apply(this, arguments); };
-            await new Promise((r) => setTimeout(r, 700));
+            for (let i = 0; i < 160 && !horses; i++) await new Promise((r) => setTimeout(r, 50));      // without a graphics card a frame can take a second
             Quadruped.draw = draw;
             if (!horses) return false;
           }
@@ -191,6 +191,27 @@ async function main() {
       async (page) => ({
         name: 'play-shell-panels',
         ok: await page.evaluate(() => !!document.getElementById('game-rail') && !!document.getElementById('play-drawer'))
+      }),
+      async (page) => ({
+        name: 'the-game-is-the-editor',
+        ok: await page.evaluate(async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (f) => { for (let i = 0; i < 120 && !f(); i++) await wait(50); return f(); };
+          const map = MapPresets.getByMode('WALKER')[0], was = MyMaps.list().length;
+          CONFIG.gameMode = 'WALKER'; Live.begin();
+          if (!(await until(() => Live.on))) return false;
+          window.__mapSelector.applyPreset(map); Live.leave(); Live.enter();
+          const gems = () => game.environment.getCollectibles().length, n = gems(), press = (sel) => document.querySelector(sel).click();
+          press('.lv-story [data-id=find]'); press('.lv-opts button:nth-child(4)');
+          press('.lv-story [data-id=foes]'); press('.lv-opts button:nth-child(3)');
+          Live.leave();
+          const id = MapService.activeMapId('WALKER'), copy = MyMaps.isMine(id) && gems() === n + 1 && game.collectibleStatus.total === n + 1 && game.foes.length > 0 && game.started;
+          window.__mapSelector.applyPreset(MyMaps.find(id));                       // built again from what was kept
+          const kept = gems() === n + 1 && game.foes.length > 0;
+          window.__mapSelector.applyPreset(map);
+          const ours = gems() === n && !game.foes.length;
+          MyMaps.remove(id);
+          return copy && kept && ours && MyMaps.list().length === was;
+        })
       }),
       async (page) => ({
         name: 'mode-isolated-map-storage',

@@ -100,7 +100,7 @@ const AGSeam = (function () {
         going = true;
         const away = slide(false), to = new URL(href, document.baseURI);
         if (location.protocol === 'file:' && to.pathname.endsWith('/')) to.pathname += 'index.html';
-        window.dispatchEvent(new CustomEvent('ag-leaving', { detail: { page: named(to.pathname) } }));
+        window.dispatchEvent(new CustomEvent('ag-leaving', { detail: { page: /[?&]edit\b/.test(to.search) ? 'map' : named(to.pathname) } }));
         setTimeout(() => { location.href = to.href; }, 260);
         // Back through the history, or a page that did not open: everything returns.
         const back = () => { going = false; away.forEach((a) => a.cancel()); };

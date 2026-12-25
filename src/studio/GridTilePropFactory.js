@@ -151,6 +151,44 @@ const GridTilePropFactory = (() => {
         return props;
     }
 
+    // ── What was changed by hand, on top of the drawing ─────────────────────
+    // `live` is { things: [...] }. Each one is a thing of the drawing by its `home`
+    // (what it is and where the drawing puts it) or a new one, with an id that starts
+    // with live_. `gone` takes it away. See docs/GAME_SPEC.md.
+    const KIND = { __collectible__: 'collectible', __objective__: 'objective', __npc__: 'npc', __spawn__: 'spawn' };
+    const homeOf = (o) => `${o.assetId}@${Math.round(o.pos.x)}_${Math.round(o.pos.z)}`;
+
+    /** One new thing, by asset id or by kind (collectible, objective, npc). */
+    function single(asset, id, assets) {
+        const p = thing({ type: KIND[asset] || asset, id, collisionType: GridAuthoringCatalog.defaultCollisionType(KIND[asset] || asset) }, 0, 0, assets), m = p && p.metadata;
+        if (m) ['collectibleId', 'objectiveId', 'npcId'].forEach((k) => { if (m[k]) m[k] = id; });
+        return p;
+    }
+
+    /** Where it is and how it looks. */
+    function wear(o, s) {
+        o.pos.x = s.x; o.pos.z = s.z;
+        if (s.turn !== undefined) o.rot.y = s.turn;
+        if (s.scale) Object.assign(o.scale, s.scale);
+        if (s.shade !== undefined) o.shade = s.shade;
+        if (s.half) Object.assign(o.collision.aabb.halfExtents, s.half);
+        return o;
+    }
+
+    function dress(props, live, assets) {
+        const seen = {}, byHome = {};
+        props.forEach((o) => { if (o.assetId === '__ground__') return; const h = homeOf(o), n = seen[h] = (seen[h] || 0) + 1; o.home = n > 1 ? `${h}#${n}` : h; byHome[o.home] = o; });
+        const gone = new Set(), fresh = [];
+        ((live && live.things) || []).forEach((t) => {
+            const old = byHome[t.id];
+            if (t.gone) { if (old) gone.add(old); return; }
+            if (old) { wear(old, t); return; }
+            const o = /^live_/.test(t.id) && single(t.asset, t.id, assets);          // a thing whose drawing is gone goes with it
+            if (o) fresh.push(wear(o, t));
+        });
+        return props.filter((o) => !gone.has(o)).concat(fresh);
+    }
+
     // What the horizon looks like, from what the map is made of.
     function surroundings(plots, cells) {
         const count = {};
@@ -162,7 +200,7 @@ const GridTilePropFactory = (() => {
         return 'hills';
     }
 
-    return { buildAll, wall };
+    return { buildAll, wall, single, wear, dress, homeOf };
 })();
 
 if (typeof window !== 'undefined') window.GridTilePropFactory = GridTilePropFactory;

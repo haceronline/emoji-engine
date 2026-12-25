@@ -579,7 +579,7 @@ class GridEditor {
 
     clearGrid() {
         if (this.inside) { this.grid = this._createEmptyGrid(); this.under = this._createEmptyGrid(); }
-        else this.grid = this.root = this._createEmptyGrid();
+        else { this.grid = this.root = this._createEmptyGrid(); if (this.map && MyMaps.isMine(this.map.id)) MyMaps.save({ id: this.map.id, live: null }); }
         this._commit();
     }
 
@@ -772,7 +772,8 @@ class GridEditor {
         if (!this.game) return;
         const cells = [], seen = new Set(), mode = this.game.activeContext || 'WALKER';
         this.root.forEach((row) => row.forEach((c) => { if (c && !seen.has(c.id)) { seen.add(c.id); cells.push(c); } }));
-        const props = GridTilePropFactory.buildAll(cells, this.assets, { OFFSET_X: this.OFFSET_X, OFFSET_Z: this.OFFSET_Z, mode, around: this.map && this.map.around });
+        const kept = this.map && MyMaps.isMine(this.map.id) ? MyMaps.get(this.map.id) : null;          // what was changed inside the game stays
+        const props = GridTilePropFactory.dress(GridTilePropFactory.buildAll(cells, this.assets, { OFFSET_X: this.OFFSET_X, OFFSET_Z: this.OFFSET_Z, mode, around: this.map && this.map.around }), kept && kept.live, this.assets);
 
         if (this.game.updateMap) this.game.updateMap(props);
         else if (this.game.updateMapData) this.game.updateMapData(props);
@@ -802,7 +803,8 @@ class GridEditor {
     saveState() {
         if (!this.map) this.map = { id: null, name: AGI18n.t('My map'), mode: this.game.activeContext };
         const isNew = !MyMaps.isMine(this.map.id);
-        this.map.id = MyMaps.save({ ...this.map, id: isNew ? null : this.map.id, name: isNew ? AGI18n.t(this.map.name) : this.map.name, grid: this.root });
+        const from = isNew && MapPresets.getById(this.map.id), rules = from ? { from: from.id, mood: from.mood, quest: from.quest, foes: from.foes || null } : {};
+        this.map.id = MyMaps.save({ ...rules, ...this.map, id: isNew ? null : this.map.id, name: isNew ? AGI18n.t(this.map.name) : this.map.name, grid: this.root });
         if (isNew) this.map.name = MyMaps.get(this.map.id).name;
         MapService.setActiveMapId(this.map.mode, this.map.id);
         if (isNew) this._told();

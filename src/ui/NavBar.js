@@ -77,7 +77,7 @@ class NavBar {
         const links = document.createElement('div');
         links.id = 'nav-links';
         const pages = [
-            ['PLAY', AGEdition.home, 'play'], ['MAP', 'map/', 'map'], ['MODEL', 'model/', 'model'], ['MOVE', 'move/', 'move'], ['ME', 'me/', 'me']
+            ['PLAY', AGEdition.home, 'play'], ['MAP', './?edit', 'map'], ['MODEL', 'model/', 'model'], ['MOVE', 'move/', 'move'], ['ME', 'me/', 'me']
         ];
         pages.forEach(([label, href, id]) => {
             if (AGEdition.pages && !AGEdition.pages.includes(id)) return;

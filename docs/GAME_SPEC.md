@@ -79,3 +79,30 @@ Un brief de juego útil para este engine incluye:
 Lo que NO hace v1 (pedir como texto, se implementa a mano): mecánicas de gameplay
 nuevas, lógica de NPC custom, múltiples pisos, grids >8×8, modos distintos a
 WALKER/DRIFT como specs directos.
+
+## Changes on top of the drawing: `live`
+
+The editor inside the game (✏️ in PLAY, `src/editor/Live.js`) does not redraw the map: it keeps what
+changed next to it. A person's map in `MyMaps` is `{ id, name, mode, grid, live, hour, quest, foes }`:
+
+```json
+{
+  "hour": 0.5,
+  "quest": "ghosts",
+  "foes": ["Robot", 4],
+  "live": { "things": [
+    { "id": "Tree_1@-1640_-280", "x": -1600, "z": -240, "turn": 1.57 },
+    { "id": "Bench_1@200_-520", "gone": true },
+    { "id": "live_a1", "asset": "House_1", "x": 0, "z": 400 },
+    { "id": "live_a2", "asset": "__collectible__", "x": 320, "z": 400 }
+  ] }
+}
+```
+
+- `hour`: 0 midday, 0.5 the last sun, 1 night. Without it the map keeps its own light.
+- `quest`: `gems`, `ghosts` (gems with foes), `deliver` or `friends`. `foes`: `[Ghost | Robot | Alien | Skull, 1 to 8]` or `null`.
+- A thing of the drawing is named by its asset and where the drawing puts it (`GridTilePropFactory.homeOf`). `gone` takes it away.
+- A new thing has an id that starts with `live_`. Besides any asset it can be `__collectible__`, `__objective__` or `__npc__`.
+- `turn`, `scale`, `shade` and `half` (half the size of its box) are optional.
+
+`GridTilePropFactory.dress(props, live, assets)` puts it on, with no page needed.

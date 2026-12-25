@@ -455,13 +455,23 @@
         return Object.values(grid);
     }
 
+    let hour = null;
     window.MapPresets = {
         GROUNDS, MOODS, QUESTS,
         /** The map being played in a game: its light and what to do. */
         now(mode) {
-            const p = (typeof MapService !== 'undefined' && MapService.activeMapId && api.getById(MapService.activeMapId(mode))) || {};
-            return { mood: MOODS[AGEdition.on ? (p.id === TOWN ? 'gold' : 'block') : p.mood || (mode === 'DRIFT' ? 'neon' : 'sunset')], quest: p.quest || 'gems', foes: p.foes || null };
+            const p = (typeof MapService !== 'undefined' && MapService.activeMapId && api.ruling(MapService.activeMapId(mode))) || {};
+            return { mood: !AGEdition.on && typeof p.hour === 'number' ? api.atHour(p.hour) : MOODS[AGEdition.on ? (p.id === TOWN ? 'gold' : 'block') : p.mood || (mode === 'DRIFT' ? 'neon' : 'sunset')], quest: p.quest || 'gems', foes: p.foes || null };
         },
+        ruling: (id) => (String(id).startsWith('my-') ? MyMaps.rules(id) : api.getById(id)),
+        /** The light at any time, from 0 (midday) through 0.5 (the last sun) to 1 (night). */
+        atHour(k) {
+            if (hour && hour.k === k) return hour.mood;
+            const [A, B, f] = k < 0.5 ? [MOODS.day, MOODS.golden, k * 2] : [MOODS.golden, MOODS.night, k * 2 - 1], n = (a, b) => a + (b - a) * f, v = (key) => A[key].map((a, i) => n(a, B[key][i]));
+            hour = { k, mood: { top: v('top'), low: v('low'), sun: v('sun'), shade: v('shade'), fog: n(A.fog || 6200, B.fog || 6200), neon: k > 0.6 } };
+            return hour.mood;
+        },
+        hourOf: (name) => ({ day: 0, snow: 0.1, desert: 0.15, sunset: 0.2, mist: 0.2, golden: 0.5, gold: 0.5, dusk: 0.7, haunted: 0.95 }[name] || (/night|neon|block/.test(name) ? 1 : 0.2)),
         toCells, plot, facing,
         getAll() { return ALL.slice(); },
         getByMode(mode) { return ALL.filter((p) => p.mode === mode); },
