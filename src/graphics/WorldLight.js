@@ -277,7 +277,7 @@ void main() {
             float dust = smoothstep(0.62, 0.86, cloudy(q / 190.0 + 40.0));
             albedo = mix(albedo, vec3(0.42, 0.29, 0.17), dust * 0.34);
             n = lean(n, world, stone * 0.16 + soft(q / 26.0) * 2.4, fine);
-            albedo = mix(dot(albedo, vec3(0.34)) * vec3(1.42, 1.34, 1.28), albedo, 0.25 + 0.75 * uNeon);          // by day it is grey
+            albedo = mix(dot(albedo, vec3(0.34)) * vec3(3.0, 2.35, 1.6), albedo, uNeon);          // by day it is grey
             gloss = 0.62 * (1.0 - dust * 0.8); mirror = 0.10 * (1.0 - dust);
         } else if (made == 3) {                            // paving: slabs with their joints
             vec2 slab = q / 40.0, cell = floor(slab), e = abs(fract(slab) - 0.5);
