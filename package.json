@@ -4,8 +4,10 @@
   "type": "module",
   "scripts": {
     "smoke": "node scripts/smoke.mjs",
+    "rooms": "node server/local.mjs",
+    "rooms:check": "node scripts/rooms.mjs",
     "perf": "node scripts/perf.mjs",
-    "release:check": "node scripts/make-caballo.mjs --check && npm run smoke && npm run perf"
+    "release:check": "node scripts/make-caballo.mjs --check && npm run rooms:check && npm run smoke && npm run perf"
   },
   "devDependencies": {
     "playwright": "^1.58.2"

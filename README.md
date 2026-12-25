@@ -34,6 +34,10 @@ Five integrated modules that all write into the same scene model:
 
 ---
 
+## Playing with others 👥
+
+In Explorer, Drift and Platform: a link brings your friends beside you, up to 20, with no accounts and no chat. Everyone is an emoji. The rooms are in [`server/`](server/).
+
 ## Modo Caballo 🐴
 
 A special edition at [`/caballo`](https://haceronline.github.io/emoji-engine/caballo/), in Spanish by default: you

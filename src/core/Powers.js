@@ -77,7 +77,7 @@
     const w = WalkerGame.prototype;
     w.powers = () => (MapPresets.now('WALKER').powers || []).filter((id) => KINDS[id]).map((id) => [id]);
     w.use = function (id) {
-        show(this, id);
+        show(this, id); if (id === 'push' && window.Net) window.Net.did('push');
         if (id !== 'push') last(this, id, { turbo: 5, shield: 6, ice: 4.2, magnet: 6 }[id]);
         else {
             this.fx.hit(14, 0); const p = this.playerPosition; [0, 1].forEach(() => this.fx.wave(p.x, p.y, p.z, '#ffffff'));

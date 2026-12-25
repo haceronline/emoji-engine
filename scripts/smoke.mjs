@@ -562,6 +562,35 @@ async function main() {
   );
 
   results.push(
+    await (async () => {
+      if (only.length && !only.includes('net')) return { name: 'net', ok: true, skipped: true, detail: [], errors: [] };
+      const { start } = await import('../server/local.mjs');
+      let rooms = await start({ port: 0 }); const at = rooms.port;
+      const own = await browser.newContext(), friend = await own.newPage(), until = async (page, f, arg) => { try { await page.waitForFunction(f, arg, { timeout: 25000 }); return true; } catch (e) { return false; } };
+      await friend.addInitScript(() => { if (location.pathname === '/') sessionStorage.setItem('ag_feed', '1'); });
+      await friend.goto(`${base}/?port=${at}`); await until(friend, () => window.game && window.__mapSelector && window.Net);
+      await friend.evaluate(() => { __mapSelector.applyPreset(MapPresets.getById('walker-harbor')); game.started = true; Net.enter('smoke-room'); });
+      await until(friend, () => Net.me);
+      const result = await runPage(own, 'net', `${base}/?room=smoke-room&port=${at}`, [
+        async (page) => ({ name: 'a-link-brings-you-beside-them', ok: await until(page, () => { const p = [...Net.peers.values()][0]; return p && p.at && MapService.activeMapId('WALKER') === 'walker-harbor' && Math.hypot(p.at.x - game.body.pos.x, p.at.z - game.body.pos.z) < 400 && !/room=/.test(location.search); }) }),
+        async (page) => { await friend.evaluate(() => { const p = game.environment.resolveCircleBlocksXZ(game.body.pos.x + 300, game.body.pos.z, 40); game.body.place(p.x, 0, p.z); window.__at = [p.x, p.z]; }); const to = await friend.evaluate(() => window.__at); return { name: 'you-see-them-move', ok: await until(page, ([x, z]) => { const p = [...Net.peers.values()][0]; return p && p.at && Math.hypot(p.at.x - x, p.at.z - z) < 60; }, to) }; },
+        async (page) => { const a = await page.evaluate(() => { game.started = true; const p = [...Net.peers.values()][0].at, q = game.environment.resolveCircleBlocksXZ(p.x + 120, p.z, 40); game.body.place(q.x, 0, q.z); window.__from = [q.x, q.z]; return true; }); await friend.evaluate(() => Net.did('push')); return { name: 'a-push-moves-you', ok: a && await until(page, () => Math.hypot(game.body.pos.x - __from[0], game.body.pos.z - __from[1]) > 40) }; },
+        async (page) => { const bad = new WebSocket(`ws://127.0.0.1:${at}/room/smoke-room`, { headers: { origin: 'http://localhost:1' } }); await new Promise((ok) => { bad.onopen = ok; });
+          bad.send(JSON.stringify({ t: 'hi', look: { skin: 'quadruped', animal: 'constructor', hat: { type: 'constructor' }, face: { style: 'Emoji', emoji: '<b>hi</b>' } } }));
+          const s = await page.evaluate(() => ['WALKER:walker-harbor', Date.now(), game.body.pos.x + 90, 0, game.body.pos.z + 90, 0, 0, 0, 0, 1, 0, 'constructor', '__proto__', 'Tank_1', 9]); bad.send(JSON.stringify({ t: 's', s }));
+          const ok = await until(page, () => Net.peers.size === 2 && [...Net.peers.values()][1].at) && await page.evaluate(async () => { const f = frameCount; await new Promise((r) => setTimeout(r, 1500)); return frameCount > f && ![...Net.peers.values()].some((p) => p.broken); });
+          bad.close(); return { name: 'nobody-can-break-your-game', ok }; }
+      ]);
+      // The connection falls and comes back on its own.
+      await friend.evaluate(() => { window.__me = Net.me; }); rooms.server.closeAllConnections(); rooms.rooms.forEach((r) => [...r.all.keys()].forEach((s) => s.destroy())); await new Promise((r) => rooms.server.close(r));
+      const fell = await until(friend, () => Net.status === 'wait'); rooms = await start({ port: at });
+      const back = { name: 'comes-back-on-its-own', ok: fell && await until(friend, () => Net.status === 'on') }; result.detail.push(back); if (!back.ok) result.ok = false;
+      await own.close(); rooms.server.closeAllConnections(); rooms.server.close();
+      return result;
+    })()
+  );
+
+  results.push(
     await runPage(context, 'models', `${base}/model/`, [
       async (page) => ({
         name: 'modeller-init',

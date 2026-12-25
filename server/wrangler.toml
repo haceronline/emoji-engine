@@ -1,0 +1,15 @@
+name = "emoji-engine-rooms"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Who may open a room: the pages of the game, and nobody else's.
+ORIGINS = "https://haceronline.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Rooms"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Rooms"]

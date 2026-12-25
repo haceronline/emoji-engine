@@ -1,0 +1,27 @@
+/* Playing with others (Net.js) */
+#net-btn { position: relative; }
+#net-btn b { position: absolute; right: -2px; top: -2px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #1f9d55; color: #fff; font: 800 11px/16px system-ui, sans-serif; }
+#net-btn b:empty { display: none; }
+#net-btn[data-state=wait] { animation: net-wait 1s infinite alternate; }
+@keyframes net-wait { to { opacity: .35; } }
+#net-card { position: fixed; z-index: 1250; right: 16px; top: 62px; display: none; flex-direction: column; gap: 4px; width: 216px; padding: 8px; box-sizing: border-box; border-radius: 20px; background: #14111cf2; color: #fff; font: 600 15px/1.2 system-ui, sans-serif; box-shadow: 0 12px 40px #0006; }
+#net-card.open { display: flex; }
+#net-card button { border: 0; color: inherit; font: inherit; cursor: pointer; background: none; }
+.net-do { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 14px; text-align: left; }
+.net-do i { font-style: normal; font-size: 24px; } .net-do:hover, .net-do.on { background: #ffffff1f; }
+.net-row { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 4px 8px; }
+#net-card .net-who { position: relative; display: inline-block; width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 26px; line-height: 44px; text-align: center; background: #ffffff1a; }
+#net-card .net-who.me { background: #ffc21a; } #net-card button.net-who:hover { background: #ffffff40; }
+.net-who i { position: absolute; right: -4px; bottom: -4px; font-style: normal; font-size: 16px; line-height: 18px; }
+#net-card input { width: 100%; height: 40px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 10px; font: 13px system-ui; }
+#net-card [hidden] { display: none; }
+#net-card button:focus-visible { outline: 3px solid #ffc21a; outline-offset: 1px; }
+#net-signs { position: fixed; inset: 0; z-index: 890; pointer-events: none; overflow: hidden; }
+.net-sign { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; border-radius: 50%; background: #fffffff0; font-size: 24px; line-height: 40px; text-align: center; box-shadow: 0 3px 10px #0004; visibility: hidden; }
+.net-sign.on { visibility: visible; } .ag-feed .net-sign, .play-panels-open .net-sign { visibility: hidden; }
+#net-said { position: fixed; z-index: 960; left: 50%; top: 108px; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; pointer-events: none; }
+#net-said p { margin: 0; padding: 8px 16px; border-radius: 99px; background: #14111ce6; color: #fff; font: 700 18px/1.3 system-ui, sans-serif; animation: net-in .25s cubic-bezier(.2,1.5,.4,1); }
+@keyframes net-in { from { opacity: 0; transform: translateY(-10px) scale(.8); } }
+@media (max-width: 760px) { #net-card { right: 8px; top: 96px; } #net-said { top: 170px; } }
+@media (max-height: 500px) { #net-said { top: 66px; } }
+@media (prefers-reduced-motion: reduce) { #net-btn, #net-said p { animation: none !important; } }

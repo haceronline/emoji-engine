@@ -556,7 +556,7 @@
 
     // ── What each botonazo does ─────────────────────────────────────────────
     const powers = (id, run) => { B.POWERS[id] = (g) => { const p = g.playerPosition; run(g.mundo, g, p); }; };
-    powers('atras', (m, g, p) => { g.fx.hit(16, 0); [0, 1, 2].forEach(() => g.fx.wave(p.x, p.y, p.z, '#ffffff')); m.blast(p, 620, 1); const b = m.fight; if (b && far(b, p) < 700) { const d = far(b, p) || 1, f = g.environment.resolveCircleBlocksXZ(b.x + (b.x - p.x) / d * 260, b.z + (b.z - p.z) / d * 260, 120); b.x = f.x; b.z = f.z; } m.shots = []; });
+    powers('atras', (m, g, p) => { if (window.Net) window.Net.did('push'); g.fx.hit(16, 0); [0, 1, 2].forEach(() => g.fx.wave(p.x, p.y, p.z, '#ffffff')); m.blast(p, 620, 1); const b = m.fight; if (b && far(b, p) < 700) { const d = far(b, p) || 1, f = g.environment.resolveCircleBlocksXZ(b.x + (b.x - p.x) / d * 260, b.z + (b.z - p.z) / d * 260, 120); b.x = f.x; b.z = f.z; } m.shots = []; });
     powers('dando', (m) => { m.pound = 1.75; m._beat = 0; });
     powers('cuadre', (m, g, p) => { m.ice = 4.2; m.shots = []; m.waves = []; g.fx.burst(p.x, -90, p.z, '#8fe9ff', 26, 520, 14); });
     powers('veloz', (m, g, p) => { m.turbo = 5; g.fx.wave(p.x, p.y, p.z, '#ff7a2e'); });
@@ -707,6 +707,7 @@
         pen.font = `${26 * k}px sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle';
         m.crew.forEach((c) => { if (!Crew.has(c.id)) pen.fillText(c.icon, ...at(c)); });
         m.cops.forEach((c) => dot(c, floor(millis() / 150) % 2 ? '#ff2e3d' : '#2f6bff', 5));
+        if (window.Net) window.Net.blips().forEach((b) => pen.fillText(b.icon, ...at(b)));
         pen.font = `${24 * k}px sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle';
         Object.values(m.bosses).forEach((b) => { if (b.state !== 'gone') (b.id !== 'ojo' || m.bosses.cara.state === 'gone') && pen.fillText({ dompe: '👹', cara: '👺', ojo: '👁️' }[b.id], ...at(b)); });
         if (m.trip > 0) m.zetas.forEach((z) => { if (!z.got && z.realm === m.realm) dot(z, '#ffffff', 7); }); else if (m.step === 3) m.frogs.forEach((f) => m.zetas.some((z) => z.realm === f.n && !z.got) && pen.fillText('🐸', ...at(f)));
