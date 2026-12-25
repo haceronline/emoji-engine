@@ -33,7 +33,10 @@ export class Rooms extends DurableObject {
         return new Response(null, { status: 101, webSocket: client });
     }
 
-    webSocketMessage(ws, message) { const kept = this.room.message(ws, message); if (kept) ws.serializeAttachment(kept); }
+    webSocketMessage(ws, message) {
+        if (!this.room.all.has(ws)) this.room.add(ws, ws.deserializeAttachment() || {});       // nobody who is connected goes unheard
+        const kept = this.room.message(ws, message); if (kept) ws.serializeAttachment(kept);
+    }
     webSocketClose(ws) { this.room.gone(ws); }
     webSocketError(ws) { this.room.gone(ws); }
     async alarm() { this.room.sweep(); if (this.room.size) await this.ctx.storage.setAlarm(Date.now() + QUIET); }

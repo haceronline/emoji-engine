@@ -10,12 +10,12 @@
     'use strict';
     if ((document.documentElement.dataset.page || 'play') !== 'play' || AGEdition.shell && window.parent === window) return;
 
-    const SERVER = '';                                              // wss://… once the rooms are published
+    const SERVER = 'wss://emoji-engine-rooms.onlinehacer.workers.dev';      // the published rooms (server/README.md)
     const near = /^(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
     const URL_ = near ? `ws://${location.hostname}:${new URLSearchParams(location.search).get('port') || 8787}` : SERVER;
     if (!URL_) return;
 
-    const T = (es, en) => (AGI18n.lang === 'es' ? es : en), KEY = AGEdition.key('ag_room'), LATE = 170, EVERY = 100;
+    const T = (es, en) => (AGI18n.lang === 'es' ? es : en), KEY = AGEdition.key('ag_room'), LATE = 230, EVERY = 100;
     const { max, min, hypot, sin, cos, abs } = Math, has = (o, k) => Object.prototype.hasOwnProperty.call(o || {}, k);
     const peers = new Map(), PLACES = ['WALKER', 'DRIFT', 'PLATFORM'];
     let ws = null, code = '', me = null, tries = 0, again = 0, follow = false, sent = '', sentAt = 0, status = 'off';
@@ -164,10 +164,12 @@
     function connect() {
         clearTimeout(again); status = 'wait'; paint();
         const s = ws = new WebSocket(`${URL_}/room/${code}`);
+        // A room that does not answer is as good as a closed one: try again.
+        let answered = false; const mute = setTimeout(() => { if (s === ws && !answered) { s.onclose({ code: 0 }); s.close(); } }, 9000);
         s.onopen = () => { if (s === ws) say({ t: 'hi', look: mine() }); };
-        s.onmessage = (e) => { if (s !== ws) return; let m; try { m = JSON.parse(e.data); } catch (q) { return; } hear(m); };
+        s.onmessage = (e) => { if (s !== ws) return; let m; try { m = JSON.parse(e.data); } catch (q) { return; } answered = true; hear(m); };
         s.onclose = (e) => {
-            if (s !== ws) return; clear();
+            clearTimeout(mute); if (s !== ws) return; ws = null; clear();
             if (e.code === 4001 && /^open-/.test(code) && open < 30) { open += 1; enterOpen(); return; }
             if (e.code === 4001) { leave(); toast(T('Sala llena', 'The room is full')); return; }
             status = 'wait'; paint(); again = setTimeout(connect, min(15000, 700 * 2 ** tries++) * (0.7 + Math.random() * 0.6));

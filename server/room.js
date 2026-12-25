@@ -12,7 +12,7 @@
 //
 // There is no chat, no names and no accounts: everyone is an emoji.
 
-export const FULL = 20, TICK = 100, MAX = 2048, QUIET = 100000;
+export const FULL = 20, TICK = 50, MAX = 2048, QUIET = 100000;
 const RATE = 25, BURST = 60;
 export const TAGS = [...'🦊🐼🐸🦁🐵🐙🦄🐯🐨🐷🐰🦉🐢🦖🐝🦋🐳🦜🦩🦥'];
 export const CODE = /^[a-z0-9-]{4,40}$/;

@@ -11,7 +11,7 @@ What lets people see each other. One room is up to 20 people; a room exists whil
 
 1. In `wrangler.toml`, `ORIGINS` are the pages that may open a room.
 2. `cd server && npx wrangler login && npx wrangler deploy`. It prints an address.
-3. Put it in `SERVER`, at the top of `src/net/Net.js`, with `wss://` in front. Without it, the published game has no 👥.
+3. Put it in `SERVER`, at the top of `src/net/Net.js`, with `wss://` in front. Without it, the published game has no 👥. If you fork the engine, publish your own rooms: these only open for this page.
 
 The free plan has 100,000 requests a day (20 incoming messages count as one) and 13,000 GB-s. Moving sends 10 messages a second, so that is about 55 hours of people moving, or 28 hours of open rooms, a day. Past that, 👥 stops until 00:00 UTC and the game goes on alone.
 
