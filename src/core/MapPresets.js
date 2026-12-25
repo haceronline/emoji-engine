@@ -30,8 +30,8 @@
         mist: { top: [120, 158, 160], low: [214, 228, 214], sun: [226, 236, 206], shade: [92, 108, 104], fog: 3600 },
         desert: { top: [80, 160, 214], low: [252, 226, 176], sun: [255, 238, 196], shade: [112, 100, 92] },
         snow: { top: [126, 166, 214], low: [236, 242, 250], sun: [255, 240, 226], shade: [104, 112, 134], fog: 4600 },
-        night: { top: [12, 16, 52], low: [62, 58, 128], sun: [150, 170, 240], shade: [66, 70, 112], fog: 4200 },
-        haunted: { top: [16, 20, 40], low: [70, 96, 104], sun: [130, 190, 190], shade: [58, 78, 92], fog: 2700 },
+        night: { top: [12, 16, 52], low: [62, 58, 128], sun: [150, 170, 240], shade: [66, 70, 112], fog: 4200, neon: true },
+        haunted: { top: [16, 20, 40], low: [70, 96, 104], sun: [130, 190, 190], shade: [58, 78, 92], fog: 2700, neon: true },
         // The last light, with the sun half behind the mesas. `disc`: that sun; `from`: where its light comes from; `neon`: the signs are on.
         dusk: { top: [34, 20, 78], low: [255, 116, 82], sun: [214, 104, 74], shade: [58, 44, 98], fog: 6400, neon: true, from: [-0.66, 0.5, -0.56], disc: { x: 5200, z: 5600, up: 420, size: 1.7, color: [255, 82, 54] } },
         neon: { top: [10, 8, 34], low: [128, 34, 118], sun: [180, 200, 255], shade: [70, 72, 95], fog: 5200, neon: true },
@@ -49,9 +49,11 @@
         friends: { icons: '🙋 → 🎉', goal: 'Find everyone and take them to the party.' }
     };
 
-    /** `extra`: { mood, quest, foes: [model, how many] } */
+    /** `extra`: { mood, quest, foes: [model, how many], boss: { kind, hp }, police, powers,
+     *  rails: [x, z, turned] of each row of three fences to slide on } */
     const map = (id, name, mode, emoji, description, rows, life, around, extra = {}) => {
         const preset = { id, name, mode, emoji, description, rows, life, around, ...extra };
+        if (extra.rails) preset.live = { things: extra.rails.flatMap(([x, z, turned], i) => [-158, 0, 158].map((d, j) => ({ id: `live_rail_${i}${j}`, asset: 'Fence_1', fresh: true, x: turned ? x : x + d, z: turned ? z + d : z, turn: turned ? Math.PI / 2 : 0 }))) };
         let cells = null;                       // furnished the first time it is needed
         Object.defineProperty(preset, 'cells', { enumerable: true, get: () => cells || (cells = cellsOf(preset)) });
         return preset;
@@ -113,7 +115,7 @@
             '  S   * ',
             ' *      ',
             '   P    '
-        ], 'city', { mood: 'day' }),
+        ], 'city', { mood: 'day', rails: [[2140, -1720, 1], [220, -280, 0], [2140, 360, 0]] }),
 
         map('walker-park-path', 'Park Path', 'WALKER', '🌳', 'A lake in the middle and two flags at opposite ends.', [
             'ffpffppf',
@@ -133,7 +135,7 @@
             ' P     *',
             ' S *  G ',
             '        '
-        ], 'hills', { mood: 'mist', quest: 'friends' }),
+        ], 'hills', { mood: 'mist', quest: 'friends', rails: [[860, -2280, 1], [-980, -2200, 0], [2220, -1560, 0]] }),
 
         map('walker-rooftop', 'Port Town', 'WALKER', '⚓', 'Cranes of containers on one side, wooden piers on the other.', [
             'yyr~~~~~',
@@ -153,7 +155,7 @@
             'P       ',
             '  * P   ',
             '  S     '
-        ], 'sea', { mood: 'golden', quest: 'deliver' }),
+        ], 'sea', { mood: 'golden', quest: 'deliver', police: true }),
 
         map('walker-laberinto', 'Labyrinth', 'WALKER', '🌀', 'High walls and only one way through.', [
             '########',
@@ -193,7 +195,7 @@
             ' *P    S',
             '   *    ',
             '        '
-        ], 'city', { mood: 'night', quest: 'ghosts', foes: ['Alien', 4] }),
+        ], 'city', { mood: 'night', quest: 'ghosts', foes: ['Alien', 4], police: true, rails: [[-340, -2200, 0], [-1860, -1720, 1], [620, -1000, 1]] }),
 
         map('walker-desert-camp', 'Desert Oasis', 'WALKER', '🏜️', 'Cross the dunes, rest by the water, find the ruins.', [
             'dddddddd',
@@ -213,7 +215,7 @@
             '  * *   ',
             '  S   * ',
             '        '
-        ], 'desert', { mood: 'desert', quest: 'ghosts', foes: ['Skull', 4] }),
+        ], 'desert', { mood: 'desert', quest: 'ghosts', foes: ['Skull', 4], boss: { kind: 'Skull', hp: 5 } }),
 
         map('walker-harbor', 'Island', 'WALKER', '🏝️', 'A beach all around and a village in the middle.', [
             '~~~~~~~~',
@@ -233,7 +235,7 @@
             '  *   *P',
             '  * S * ',
             '        '
-        ], 'sea', { mood: 'sunset', quest: 'friends' }),
+        ], 'sea', { mood: 'sunset', quest: 'friends', rails: [[220, 360, 0]] }),
 
         map('walker-loft', 'Giant House', 'WALKER', '🛋️', 'Eight rooms and a game room. Who left the lamp on?', [
             '########',
@@ -253,7 +255,7 @@
             ' * PS * ',
             ' G*    *',
             '        '
-        ], 'hills', { mood: 'golden', quest: 'ghosts', foes: ['Robot', 3] }),
+        ], 'hills', { mood: 'golden', quest: 'ghosts', foes: ['Robot', 3], boss: { kind: 'Robot', hp: 5 } }),
 
         map('walker-snow', 'Snow Village', 'WALKER', '⛄', 'The post office is closed: every parcel is yours to carry.', [
             'ffffffff',
@@ -273,7 +275,7 @@
             '  P     ',
             '*  S    ',
             '        '
-        ], 'snow', { mood: 'snow', quest: 'deliver' }),
+        ], 'snow', { mood: 'snow', quest: 'deliver', rails: [[-980, -1160, 0], [540, -1160, 0], [1020, 280, 1]] }),
 
         map('walker-ghost-town', 'Ghost Town', 'WALKER', '👻', 'Everyone left. Almost everyone.', [
             'fRff##RR',
@@ -293,7 +295,7 @@
             ' *    * ',
             '  *S    ',
             '        '
-        ], 'hills', { mood: 'haunted', quest: 'ghosts', foes: ['Ghost', 6] }),
+        ], 'hills', { mood: 'haunted', quest: 'ghosts', foes: ['Ghost', 6], boss: { kind: 'Ghost', hp: 6 } }),
 
         // ── At the wheel ────────────────────────────────────────────────
         map('drift-neon-speedway', 'Neon Speedway', 'DRIFT', '🏎️', 'A wide oval around the garages. Learn to slide here.', [
@@ -440,7 +442,7 @@
         '*  S  * ',
         ' * PP   ',
         '   P * *'
-    ], ['  *  P  ', '*P   *  ', '   *   *', ' P  P * ', '* P  *  ', '   P   *', ' P *  P ', '*   P * ']), 'desert', { mood: 'dusk', boulevard: [2, 5] }));
+    ], ['  *  P  ', '*P   *  ', '   *   *', ' P  P * ', '* P  *  ', '   P   *', ' P *  P ', '*   P * ']), 'desert', { mood: 'dusk', boulevard: [2, 5], police: true, boss: { kind: 'Alien', hp: 6 } }));
 
     /** The cells of a preset: one per plot, each with what stands inside (`sub`). */
     function toCells(preset) {
@@ -458,10 +460,13 @@
     let hour = null;
     window.MapPresets = {
         GROUNDS, MOODS, QUESTS,
+        /** Besides the light, what a map says about its game. A copy takes all of them. */
+        RULES: ['mood', 'quest', 'foes', 'boss', 'police', 'powers', 'hour'], POWERS: ['turbo', 'push', 'shield', 'ice', 'magnet'],
+        rulesOf: (m) => Object.fromEntries(api.RULES.map((k) => [k, (m || {})[k]])),
         /** The map being played in a game: its light and what to do. */
         now(mode) {
             const p = (typeof MapService !== 'undefined' && MapService.activeMapId && api.ruling(MapService.activeMapId(mode))) || {};
-            return { mood: !AGEdition.on && typeof p.hour === 'number' ? api.atHour(p.hour) : MOODS[AGEdition.on ? (p.id === TOWN ? 'gold' : 'block') : p.mood || (mode === 'DRIFT' ? 'neon' : 'sunset')], quest: p.quest || 'gems', foes: p.foes || null };
+            return { mood: !AGEdition.on && typeof p.hour === 'number' ? api.atHour(p.hour) : MOODS[AGEdition.on ? (p.id === TOWN ? 'gold' : 'block') : p.mood || (mode === 'DRIFT' ? 'neon' : 'sunset')], quest: p.quest || 'gems', foes: p.foes || null, boss: p.boss || null, police: !!p.police, powers: p.powers || api.POWERS };
         },
         ruling: (id) => (String(id).startsWith('my-') ? MyMaps.rules(id) : api.getById(id)),
         /** The light at any time, from 0 (midday) through 0.5 (the last sun) to 1 (night). */

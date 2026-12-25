@@ -2,9 +2,9 @@
 // What CABALLO MODE changes in the games. It only loads in that edition and works
 // on top of the same classes, so the plain games never know about it.
 //
-//   body     gallops faster, jumps twice, flips, knocks things and enemies away
+//   body     gallops faster, knocks enemies away
 //   games    you race as a horse against horses, kick the golf ball, borrow a unicorn
-//   hype     every trick fills a meter: FRESH, DOPE, ILL, LEGEND, CABALLO
+//   hype     the ranks of the meter: FRESH, DOPE, ILL, LEGEND, CABALLO (Style.js)
 //   sound    a drum kit and hooves instead of the beeps (all synthesized)
 
 (function () {
@@ -13,6 +13,8 @@
     const E = AGEdition, GOLD = E.GOLD, calm = () => CONFIG.settings.reduceMotion;
     /** Is this class on this page? */
     const has = (get) => { try { return !!get(); } catch (e) { return false; } };
+    // The feel of the games is the engine's (Style.js); in ME there are no games.
+    const S = window.AGStyle || { hype() {}, cool() {}, slowMo() {}, on: {} }, { hype, cool, slowMo } = S;
     /** Put something around a method of a class. fn(original, ...arguments), with `this`. */
     const wrap = (proto, name, fn) => { const was = proto[name]; proto[name] = function (...a) { return fn.call(this, (...b) => was.apply(this, b.length ? b : a), ...a); }; };
     const playing = () => { const g = window.game; return !!g && !g.demo && g.started && !g.over && !document.body.classList.contains('ag-feed'); };
@@ -37,35 +39,17 @@
         dash: ['hat'], push: ['kick'], swing: ['snare', 'hat'], objective: ['bell', 'scratch'], alert: ['bell'], victory: ['horn', 'neigh'], deny: ['scratch']
     };
     const drum = (name, k) => { if (!has(() => AGAudio)) return; const A = AGAudio; if (A.muted() || (!A._ready && !A.init())) return; A._resume(); KIT[name](A.ctx, A.master, A.ctx.currentTime, k); };
-    const TRICK = { collect: 1, spring: 2, objective: 3, victory: 6 };
     if (has(() => AGAudio)) {
-        wrap(AGAudio, 'play', (play, name) => { if (SOUNDS[name]) SOUNDS[name].forEach((d) => drum(d)); else play(); if (TRICK[name]) hype(TRICK[name]); });
+        wrap(AGAudio, 'play', (play, name) => { if (!SOUNDS[name]) { play(); return; } SOUNDS[name].forEach((d) => drum(d)); if (S.trick) S.trick(name); });
         AGAudio.startEngine = AGAudio.setEngine = () => {};              // hooves, not an engine
     }
     /** Three beats and a breath for every stride. `far` = strides so far. */
     let hoofAt = 0;
     const hooves = (strides, fast) => { const n = Math.floor(strides * 4); if (n === hoofAt) return; const jump = Math.abs(n - hoofAt) > 3; hoofAt = n; if (!jump && (n % 4 !== 3 || !fast)) drum('hoof', n % 4 === 0 ? 0.9 : 0.55); };
 
-    // ── Hype ────────────────────────────────────────────────────────────────
-    const RANKS = [[3, 'FRESH'], [8, 'DOPE'], [16, 'ILL'], [28, 'LEGEND'], [44, 'CABALLO']];
-    let points = 0, left = 0, rank = 0, slow = 0, meter = null, lines = null;
-    const slowMo = (s) => { if (!calm()) slow = Math.max(slow, s); };
-
-    function hype(n) {
-        if (!playing()) return;
-        points += n; left = 4.5;
-        const now = RANKS.filter(([k]) => points >= k).length;
-        if (now <= rank) return;
-        rank = now;
-        const g = window.game, p = g.playerPosition || (g.character && g.character.position);
-        meter.dataset.rank = rank;
-        meter.querySelector('b').textContent = RANKS[rank - 1][1];
-        meter.classList.remove('hit'); void meter.offsetWidth; meter.classList.add('hit');
-        if (rank > 2) { drum(rank > 3 ? 'horn' : 'scratch'); slowMo(0.22); }
-        if (rank === RANKS.length) drum('neigh');
-        if (p && g.fx) { g.fx.burst(p.x, p.y - 70, p.z, GOLD, 12 + rank * 5, 420, 11); g.fx.wave(p.x, p.y, p.z, GOLD); }
-    }
-    const cool = () => { points = 0; left = 0; rank = 0; if (meter) meter.dataset.rank = 0; };
+    // ── The words of the meter, and how it sounds ───────────────────────────
+    Object.assign(S, { ranks: ['FRESH', 'DOPE', 'ILL', 'LEGEND', 'CABALLO'], gold: GOLD });
+    Object.assign(S.on, { rank: (n) => { if (n > 2) drum(n > 3 ? 'horn' : 'scratch'); if (n === 5) drum('neigh'); }, trick: () => drum('snare', 0.6) });
 
     // ── Bigger effects ──────────────────────────────────────────────────────
     // The prize is a cup.
@@ -81,118 +65,26 @@
         const fx = GameFx.prototype;
         wrap(fx, 'burst', (run, x, y, z, color, count = 12, speed = 260, size = 8) => run(x, y, z, color, Math.round(count * 1.7), speed * 1.35, size * 1.35));
         wrap(fx, 'dust', (run, x, y, z, count = 3, color, size = 9) => run(x, y, z, count + 2, color, size * 1.6));
-        wrap(fx, 'hit', function (run, amount = 18, flash = 90, color) { if (flash > 40) cool(); else hype(1); slowMo(flash > 40 ? 0.2 : 0.07); run(amount * 1.6, flash, color); });
-        /** A ring of gold that opens on the ground. */
-        fx.wave = function (x, y, z, color = GOLD) { (this.waves = this.waves || []).push({ x, y, z, color, age: 0 }); if (this.waves.length > 4) this.waves.shift(); };
-        wrap(fx, 'update', function (run, dt) { run(); this.waves = (this.waves || []).filter((w) => (w.age += dt) < 0.45); });
-        wrap(fx, 'clear', function (run) { run(); this.waves = []; });
-        wrap(fx, 'draw', function (run) {
-            (this.waves || []).forEach((w) => {
-                const k = w.age / 0.45;
-                push(); noStroke(); translate(w.x, w.y - 4, w.z); rotateX(HALF_PI); scale(40 + 190 * Math.sqrt(k), 40 + 190 * Math.sqrt(k), 60 * (1 - k)); fill(w.color); emissiveMaterial(w.color); AGShapes.draw({ shape: 'torus', r: 1, t: 0.05, n: 36 }); pop();
-            });
-            run();
-        });
-    }
-
-    // ── The body: twice in the air, with a flip ─────────────────────────────
-    if (has(() => Body)) {
-        const b = Body.prototype;
-        wrap(b, 'update', function (run, dt, want, world, input = {}) {
-            if (this.grounded) this._again = true;
-            const again = input.jump && !this.grounded && this._again && this._sinceGround >= 0.11;
-            if (again) {
-                this._again = false; this.vy = -this.jumpSpeed * 0.92; this.launched = false; this._flip = 0.0001;
-                input = { ...input, jump: false };
-                hype(1);
-            }
-            run(dt, want, world, input);
-            if (again) { this.jumped = true; drum('snare', 0.6); }
-            if (this._flip) { this._flip += dt / 0.5; if (this._flip >= 1 || this.grounded) this._flip = 0; }
-            // A horse is longer than a person: in front of a wall it is drawn a little
-            // further back, so its head never goes in.
-            let back = 0;
-            if (world.walls) {
-                const p = this.pos, sx = Math.sin(this.facing), sz = Math.cos(this.facing), far = 88 - this.radius;
-                for (let d = 16; d <= far + 8; d += 12) { const x = p.x + sx * d, z = p.z + sz * d, f = world.walls(x, z, p.y); if ((f.x - x) * sx + (f.z - z) * sz < -0.5) { back = Math.min(52, far - d + 14); break; } }
-            }
-            this._back = (this._back || 0) + (back - (this._back || 0)) * (1 - Math.exp(-(back > (this._back || 0) ? 26 : 9) * dt));
-        });
-        wrap(b, 'draw', function (draw) {
-            const s = this._back || 0, run = s < 1 ? draw : () => { push(); translate(-Math.sin(this.facing) * s, 0, -Math.cos(this.facing) * s); draw(); pop(); };
-            if (!this._flip || calm()) { run(); return; }
-            const p = this.pos, k = this._flip, turn = (k * k * (3 - 2 * k)) * TWO_PI, up = 62;
-            push(); translate(p.x, p.y - up, p.z); rotateY(this.facing); rotateX(turn); rotateY(-this.facing); translate(-p.x, up - p.y, -p.z); run(); pop();
-        });
+        wrap(fx, 'hit', (run, amount = 18, flash = 90, color) => run(amount * 1.6, flash, color));
     }
 
     // ── Every frame ─────────────────────────────────────────────────────────
-    let speed = 0;
-    function frame(dt) {
+    function frame() {
         const g = window.game;
-        if (!g) return;
-        const live = playing(), body = g.body, race = !!g.vel;
-        let fast = 0;
-        if (live) {
-            if (race) { const v = Math.hypot(g.vel.x, g.vel.z); fast = v / 760; if (v > 40) hooves(g.character.stride(), true); }
-            else if (g.id === 'RUNNER') { fast = g.pace / 1050; if (g.y >= 0 && (!g.form || g.form.kind)) hooves(g.far / 300, true); }
-            else if (body) { const v = g.id === 'PUZZLE' ? 0 : body.pace; fast = v / 760; if (body.grounded) hooves(body.steps / (v > 200 ? 300 : 150), v > 200); }
-            // Red hot: the hooves leave fire behind.
-            const p = race ? g.character.position : body && body.pos;
-            if (rank > 2 && p && g.fx && fast > 0.4 && g.fx.bits.length < 60) g.fx.bits.push({ x: p.x + (Math.random() - 0.5) * 34, y: p.y - 6, z: p.z + (Math.random() - 0.5) * 34, vx: 0, vy: -70, vz: 0, life: 0.45, age: 0, size: 20 + rank * 3, color: Math.random() < 0.5 ? GOLD : '#ff3d6e', g: -120 });
-        }
-        speed += (fast - speed) * (1 - Math.exp(-6 * dt));
-        lines.style.opacity = calm() || !live ? 0 : Math.max(0, Math.min(0.75, (speed - 0.5) * 1.7)).toFixed(2);
-        if (left > 0 && live) { left -= dt; if (left <= 0) cool(); }
-        meter.classList.toggle('on', live && rank > 0);
-        meter.style.setProperty('--left', Math.max(0, left / 4.5).toFixed(3));
+        if (!g || !playing()) return;
+        const body = g.body;
+        if (g.vel) { if (Math.hypot(g.vel.x, g.vel.z) > 40) hooves(g.character.stride(), true); }
+        else if (g.id === 'RUNNER') { if (g.y >= 0 && (!g.form || g.form.kind)) hooves(g.far / 300, true); }
+        else if (body) { const v = g.id === 'PUZZLE' ? 0 : body.pace; if (body.grounded) hooves(body.steps / (v > 200 ? 300 : 150), v > 200); }
     }
-    if (has(() => App)) wrap(App.prototype, 'update', function (run, dt) { frame(dt); if (slow > 0) { slow -= dt; run(dt * 0.25); } else run(dt); });
-
-    // ── From one game to the next ───────────────────────────────────────────
-    // The last picture of one melts into the next, once that one has drawn.
-    window.addEventListener('antigravity-game-change', () => {
-        const from = document.querySelector('canvas.p5Canvas');
-        if (!from || document.querySelector('.fd-still, .cb-melt')) return;
-        const still = document.createElement('canvas');
-        still.className = 'cb-melt'; still.width = Math.round(from.width / 2); still.height = Math.round(from.height / 2);
-        try { still.getContext('2d').drawImage(from, 0, 0, still.width, still.height); } catch (e) { return; }
-        document.body.append(still);
-        const first = frameCount, began = performance.now();
-        (function wait() {
-            if (frameCount - first < 4 && performance.now() - began < 1500) { requestAnimationFrame(wait); return; }
-            still.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: calm() ? 'none' : 'scale(1.06)' }], { duration: calm() ? 1 : 520, easing: 'ease-in-out', fill: 'forwards' });
-            setTimeout(() => still.remove(), 560);
-        })();
-    });
+    if (has(() => App)) wrap(App.prototype, 'update', (run, dt) => { frame(); run(dt); });
 
     // ── The games, one by one ───────────────────────────────────────────────
     const tune = (id, change) => { if (!has(() => GameRegistry)) return; const def = GameRegistry.get(id), make = def && def.factory; if (make) GameRegistry.setFactory(id, () => { const g = make(); change(g); return g; }); };
     const says = (id, more) => { const def = has(() => GameRegistry) && GameRegistry.get(id); if (def) Object.assign(def, more); };
 
     if (has(() => WalkerGame)) {
-        tune('WALKER', (g) => { g.body.speed = 360; g.body.sprint = 690; g.body.jumpSpeed = 700; g._flying = []; });
-        const w = WalkerGame.prototype, D = DriftGame.prototype;
-        // At full gallop, what is small enough flies away. Not what holds a gem or a flag.
-        w._trample = function (dt) {
-            const p = this.playerPosition, b = this.body, env = this.environment;
-            D._fly.call(this, dt);
-            if (b.pace < 480 || !b.grounded || p.y < -20 || this._interiorState.active) return;
-            const keep = [...env.getCollectibles(), ...env.getObjectives()];
-            for (let i = env._solids.length - 1; i >= 0; i--) {
-                const o = env._solids[i], h = o.collision.aabb.halfExtents;
-                if (Math.abs(o.pos.x - p.x) > h.x + 62 || Math.abs(o.pos.z - p.z) > h.z + 62) continue;
-                if (Math.min(h.x, h.z) > 58 || Math.max(h.x, h.z) > 110 || String(o.assetId).startsWith('__') || /^(Tree|Pine|Birch|Palm|Tank|Fence)_/.test(o.assetId)) continue;
-                if (keep.some((k) => Math.hypot(k.pos.x - o.pos.x, k.pos.z - o.pos.z) < 150)) continue;
-                env._solids.splice(i, 1);
-                this._flying.push({ o, home: { ...o.pos }, turn: { ...o.rot }, vx: b.vx * 1.6 + (Math.random() - 0.5) * 240, vy: -420, vz: b.vz * 1.6 + (Math.random() - 0.5) * 240, age: 0 });
-                this.sound('hit'); this.fx.hit(7, 0); this.fx.burst(o.pos.x, -40, o.pos.z, GOLD, 8, 280, 7);
-            }
-        };
-        const tidy = (g) => { if (g._flying) D._tidy.call(g); };
-        wrap(w, 'restart', function (run) { tidy(this); run(); });
-        wrap(w, 'enterInterior', function (run, id) { tidy(this); run(id); });
-        wrap(w, 'update', function (run, dt) { run(dt); if (this._flying) this._trample(dt); });
+        tune('WALKER', (g) => { g.body.speed = 360; g.body.sprint = 690; g.body.jumpSpeed = 700; });
         // An enemy in front of a horse at full gallop is not a problem.
         wrap(Foe.prototype, 'update', function (run, dt, player, falling, walls) {
             const what = run(dt, player, falling, walls), g = window.game;
@@ -234,7 +126,6 @@
             };
             try { run(); } finally { delete this.prop; }
         });
-        wrap(DriftGame.prototype, '_scoreSlide', function (run) { const was = this.combo; run(); if (this.combo > was) { hype(3); this.fx.wave(this.character.position.x, this.character.position.y, this.character.position.z, '#ff3d6e'); } });
     }
 
     if (has(() => PlatformGame)) tune('PLATFORM', (g) => { g.body.jumpSpeed = 680; });
@@ -245,16 +136,10 @@
         RUNNER_PLACES.forEach((p, i) => { p.near[i % 6] = 'Speaker'; p.near[(i + 3) % 6] = 'Boombox'; p.wall[0] = 'Speaker'; });
         const r = RunnerGame.prototype;
         wrap(r, 'update', function (run, dt) {
-            const i = this.input, press = i.taps.Space || i.taps.KeyW || i.taps.ArrowUp || this._swipe === 'up';
-            if (this.y >= 0) this._again = true;
-            else if (press && this._again && !(this.form && this.form.fly)) { this._again = false; this.vy = -610; this.body._flip = 0.0001; drum('snare', 0.6); hype(1); this.fx.wave(this.x, this.y, this.far); }
-            if (this.body._flip) { this.body._flip += dt / 0.45; if (this.body._flip >= 1 || this.y >= 0) this.body._flip = 0; }
             const far = this.far;
             run(dt);
             this.far += (this.far - far) * 0.12;                         // the same road, a little faster
         });
-        wrap(r, '_meet', function (run) { const was = this.combo; run(); if (this.combo > was) hype(1); });
-        wrap(r, '_become', function (run, id) { run(id); if (id) { hype(4); slowMo(0.2); } });
     }
 
     if (has(() => GolfGame)) {
@@ -264,7 +149,7 @@
             const b = this.ball, a = this.aim + 0.75, far = 104, x = b.x - Math.sin(a) * far, z = b.z - Math.cos(a) * far;
             return { x, z, a: Math.atan2(x - b.x, z - b.z) };
         };
-        wrap(g, '_shoot', function (run) { const p = this.power; run(); this._from = this.body.facing; this._swing = 0.42; if (p > 0.7 && !this.demo) { hype(2); slowMo(0.12); } });
+        wrap(g, '_shoot', function (run) { run(); this._from = this.body.facing; this._swing = 0.42; });
         wrap(g, '_walk', function (run, dt) { run(dt); if (this._swing > 0) { this.character.act = 'kick'; if (this._from !== undefined) this.body.facing = this._from; } });
     }
 
@@ -291,13 +176,9 @@
         document.body.classList.remove('ag-feed'); CONFIG.gameMode = 'WALKER'; AGQuest.go(E.stops[0]);
     });
 
-    lines = document.createElement('div'); lines.id = 'cb-lines'; lines.setAttribute('aria-hidden', 'true');
-    meter = document.createElement('div'); meter.id = 'cb-hype'; meter.dataset.rank = 0; meter.setAttribute('aria-hidden', 'true'); meter.innerHTML = '<b></b><i></i>';
-    document.body.append(lines, meter);
-    ['ag-round-ready', 'antigravity-game-change'].forEach((n) => window.addEventListener(n, cool));
     const brand = document.createElement('span'); brand.id = 'cb-brand'; brand.textContent = 'MODO CABALLO';
     const logo = document.getElementById('nav-logo');
     if (logo) logo.append(brand);
 
-    window.Caballo = { wrap, tune, says, slowMo, hype, cool, drum, kit: KIT, tone, hiss, get rank() { return rank; } };
+    window.Caballo = { wrap, tune, says, slowMo, hype, cool, drum, kit: KIT, tone, hiss, get rank() { return S.rank || 0; } };
 })();

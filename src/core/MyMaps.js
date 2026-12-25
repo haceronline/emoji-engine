@@ -38,13 +38,13 @@ const MyMaps = (() => {
                 const cell = { ...c, id: `c_${c.x}_${c.y}`, collisionType: GridAuthoringCatalog.defaultCollisionType(c.type) };
                 for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) grid[y][x] = cell;
             });
-            const id = api.save({ name: AGI18n.t(map.name), mode: map.mode, around: map.around, grid, from: map.id || null, mood: map.mood, quest: map.quest, foes: map.foes || null, live: map.live, hour: map.hour });
+            const id = api.save({ name: AGI18n.t(map.name), mode: map.mode, around: map.around, grid, from: map.id || null, live: map.live, ...MapPresets.rulesOf(map) });
             return api.get(id) ? id : null;
         },
 
-        /** Its light and what to do in it: { mood, quest, foes, hour }. */
+        /** Its light and what to do in it: { mood, quest, foes, boss, police, powers, hour }. */
         rules(id) {
-            if (!rules[id]) { const m = api.get(id) || {}; rules[id] = { mood: m.mood, quest: m.quest, foes: m.foes, hour: m.hour }; }
+            if (!rules[id]) { rules[id] = MapPresets.rulesOf(api.get(id)); }
             return rules[id];
         },
         /** Try a rule now; `save` keeps it. */
@@ -53,7 +53,7 @@ const MyMaps = (() => {
         remove(id) { write(read().filter((m) => m.id !== id)); },
 
         /** In the shape of a map of ours, ready to load. */
-        asPreset: (m) => m && { id: m.id, name: m.name, mode: m.mode, emoji: '✏️', around: m.around, cells: cellsOf(m.grid), live: m.live, mood: m.mood, quest: m.quest, foes: m.foes, hour: m.hour },
+        asPreset: (m) => m && { id: m.id, name: m.name, mode: m.mode, emoji: '✏️', around: m.around, cells: cellsOf(m.grid), live: m.live, ...MapPresets.rulesOf(m) },
 
         /** A map by id, ours or theirs. */
         find: (id) => (api.isMine(id) ? api.asPreset(api.get(id)) : MapPresets.getById(id)),

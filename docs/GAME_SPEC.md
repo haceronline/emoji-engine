@@ -83,13 +83,16 @@ WALKER/DRIFT como specs directos.
 ## Changes on top of the drawing: `live`
 
 The editor inside the game (✏️ in PLAY, `src/editor/Live.js`) does not redraw the map: it keeps what
-changed next to it. A person's map in `MyMaps` is `{ id, name, mode, grid, live, hour, quest, foes }`:
+changed next to it. A person's map in `MyMaps` is `{ id, name, mode, grid, live, hour, quest, foes, boss, police, powers }`:
 
 ```json
 {
   "hour": 0.5,
   "quest": "ghosts",
   "foes": ["Robot", 4],
+  "boss": { "kind": "Robot", "hp": 6, "x": 400, "z": -900 },
+  "police": true,
+  "powers": ["turbo", "ice"],
   "live": { "things": [
     { "id": "Tree_1@-1640_-280", "x": -1600, "z": -240, "turn": 1.57 },
     { "id": "Bench_1@200_-520", "gone": true },
@@ -101,6 +104,10 @@ changed next to it. A person's map in `MyMaps` is `{ id, name, mode, grid, live,
 
 - `hour`: 0 midday, 0.5 the last sun, 1 night. Without it the map keeps its own light.
 - `quest`: `gems`, `ghosts` (gems with foes), `deliver` or `friends`. `foes`: `[Ghost | Robot | Alien | Skull, 1 to 8]` or `null`.
+- `boss`: `{ kind: Ghost | Robot | Alien | Skull, hp: 1 to 20 }` or `null`. It guards the flag: find everything, beat it, and the flag opens. Without `x` and `z` it stands near the flag.
+- `police`: `true` and breaking things or taking a car brings them.
+- `powers`: any of `turbo`, `push`, `shield`, `ice`, `magnet`, on the keys 1 to 5. Left out, all of them; `[]`, none.
+- Not rules, but in every Explorer map: any street car, `Car_*`, `Pickup_*` or `Lowrider_*` can be driven (E), and any `Fence_*` is a rail to slide on.
 - A thing of the drawing is named by its asset and where the drawing puts it (`GridTilePropFactory.homeOf`). `gone` takes it away.
 - A new thing has an id that starts with `live_`. Besides any asset it can be `__collectible__`, `__objective__` or `__npc__`.
 - `turn`, `scale`, `shade` and `half` (half the size of its box) are optional.

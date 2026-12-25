@@ -1,4 +1,4 @@
-// src/caballo/Detail.js
+// src/graphics/Detail.js
 // What the models of the town have when you are close: gutters, tiles, bolts, plates,
 // wipers, bark. AGBake adds it to the near version of a mesh (see `details` in Bake.js);
 // from afar, on phones and on slow machines the plain model is drawn, and nobody bumps
@@ -15,6 +15,14 @@
     const rims = (list, r) => list.map(([x, z]) => round(5, r * 0.55, (a, b) => S('#5b616b', r * 0.13, r * 0.13, r * 0.13, x, r + a, z + b))).flat();
 
     const MORE = {
+        House: () => [...two.map((k) => range(7).map((i) => B(i % 2 ? '#c56450' : '#a34734', 13, 3, 200, k * (113 - i * 16), 122 + i * 11.8, 0, 1, [0, 0, k * 36.3]))).flat(), ...range(6).map((i) => B('#d9ccb0', 187.5, 1.4, 157.5, 0, 24 + i * 16, 0, 0.4)), T('#75452f', 13, 2, 54, 206, -30, [90, 0, 0]), ...pot(-104, 96, PINK, 3), ...pot(104, 96, YELLOW, 5)],
+        Bldg: () => [...range(4).map((i) => B('#3f4a5e', 167, 3, 167, 0, 14 + i * 14, 0, 0.6)), B(STEEL, 30, 22, 26, -28, 430, 18, 3), B(STEEL, 22, 16, 22, 30, 430, -22, 3), T(INK, 8, 1.4, -28, 452, 18, [90, 0, 0]), U(INK, [[36, 430, 30], [36, 496, 30]], 1.6), S(RED, 3.4, 3.4, 3.4, 36, 498, 30), ...two.map((k) => U('#46536a', [[k * 75, 70, 75], [k * 75, 392, 75]], 1.8))],
+        Container: () => [...each([[-83, -150], [83, -150], [-83, 150], [83, 150]], ([x, z]) => [B(STEEL, 9, 9, 9, x, 4, z, 1), B(STEEL, 9, 9, 9, x, 126, z, 1)]).flat(), B(WHITE, 34, 14, 1, 40, 96, 154.2, 0.5), ...each([44, 80], (y) => B(STEEL, 30, 3, 4, 0, y, 157, 0.8))],
+        Tent: () => [...each([-74, 74], (z) => two.map((k) => [U(BARK, [[k * 74, 2, z], [k * 104, 0, z * 1.16]], 1), C(WOOD, 2.4, 2, 12, k * 104, 0, z * 1.16, 7)])).flat(2), ...range(9).map((i) => S(i % 2 ? WHITE : YELLOW, 3, 3, 3, 0, 106, -72 + i * 18))],
+        Barrel: () => [T(STEEL, 26.6, 0.9, 0, 15, 0, [90, 0, 0]), T(STEEL, 26.6, 0.9, 0, 45, 0, [90, 0, 0]), T(STEEL, 26.6, 0.9, 0, 75, 0, [90, 0, 0]), B(YELLOW, 18, 16, 1.4, 0, 40, 26.6, 1)],
+        Crate: () => each([[-35, 35], [35, 35]], ([x, z]) => each([12, 68], (y) => S(STEEL, 2, 2, 1.2, x, y, z + 5.4))).flat(),
+        TrafficLight: () => [...bolts(0, 5, 11, 7, 2), ...each([210, 186, 162], (y) => B(INK, 24, 3, 12, 0, y + 9, 24, 1)), T(STEEL, 5, 1.1, 0, 60, 0, [90, 0, 0])],
+        Fence: () => each([-74, 0, 74], (x) => each([26, 60], (y) => S(STEEL, 1.6, 1.6, 1.4, x, y, 6.4))).flat(),
         Casita: () => [...range(12, -82, 15).map((x) => B('#e07a4c', 13, 4, 10, x, 125, 72, 1.5)), ...range(4).map((i) => B('#e2a084', 177, 1.2, 137, 0, 44 + i * 18, 0, 0.4)), ...pot(-80, 90, PINK, 3), ...pot(-8, 90, YELLOW, 5), B('#8a5a3c', 30, 3, 3, -44, 60, 73.4, 1), B('#6f452c', 1.6, 70, 2, -44, 14, 73.2, 0.5), ...each([20, 66], (y) => B('#6f452c', 26, 1.6, 2, -44, y, 73.2, 0.5)),
             B(STEEL, 34, 20, 22, 60, 58, -74, 2), T(STEEL, 7, 1.2, 60, 68, -86), U(INK, [[-66, 120, -44], [-66, 60, -71], [-60, 20, -72]], 1), C(STEEL, 1.6, 1.6, 40, 72, 122, -30, 8), S(GLOW, 4, 5, 4, -66, 86, 73), B(INK, 9, 3, 7, -66, 91, 72, 1), B('#3f6fb0', 13, 9, 2, -70, 66, 69, 1), B('#7e8a55', 44, 2, 22, -44, 9, 90, 1)],
         CityHall: () => [...range(24, -138, 12).map((x) => B(WHITE, 7, 7, 8, x, 138, 46, 1)), ...range(9, -124, 31).map((x) => [B(STONE, 11, 6, 14, x, 10, 46, 1.5), B(STONE, 10, 5, 13, x, 122, 46, 1.5)]).flat(), ...range(3).map((i) => B(STONE, 60 - i * 6, 4, 12, 78, 8 + i * 3, 68 - i * 7, 1)), C(YELLOW, 13, 13, 3, 0, 134, 50, 24, [90, 0, 0]), ...round(8, 9, (a, b) => S(INK, 1, 1, 1, a, 134 + b, 52)), ...pot(48, 60, RED, 2), ...pot(108, 60, RED, 6), ...range(13, 48, 5).map((x) => S(YELLOW, 1.4, 1.4, 1.4, x, 89, 75))],

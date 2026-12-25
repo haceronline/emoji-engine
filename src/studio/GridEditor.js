@@ -803,7 +803,7 @@ class GridEditor {
     saveState() {
         if (!this.map) this.map = { id: null, name: AGI18n.t('My map'), mode: this.game.activeContext };
         const isNew = !MyMaps.isMine(this.map.id);
-        const from = isNew && MapPresets.getById(this.map.id), rules = from ? { from: from.id, mood: from.mood, quest: from.quest, foes: from.foes || null } : {};
+        const from = isNew && MapPresets.getById(this.map.id), rules = from ? { from: from.id, ...MapPresets.rulesOf(from) } : {};
         this.map.id = MyMaps.save({ ...rules, ...this.map, id: isNew ? null : this.map.id, name: isNew ? AGI18n.t(this.map.name) : this.map.name, grid: this.root });
         if (isNew) this.map.name = MyMaps.get(this.map.id).name;
         MapService.setActiveMapId(this.map.mode, this.map.id);

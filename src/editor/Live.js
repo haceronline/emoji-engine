@@ -78,8 +78,7 @@
     function flush() {
         if (!later) return; clearTimeout(later); later = 0;
         const id = mine(); if (!id) return;
-        const { hour, quest, foes } = MyMaps.rules(id);
-        try { MyMaps.save({ id, live: { things: things() }, hour, quest, foes }); env.saveMap(); } catch (e) { if (window.__mapSelector) window.__mapSelector._toast(T('No hay espacio para guardar', 'No room to save it')); }
+        try { MyMaps.save({ id, live: { things: things() }, ...MapPresets.rulesOf(MyMaps.rules(id)) }); env.saveMap(); } catch (e) { if (window.__mapSelector) window.__mapSelector._toast(T('No hay espacio para guardar', 'No room to save it')); }
     }
     function keep() {
         clearTimeout(later);
@@ -122,16 +121,18 @@
 
     // ── What happens, in any map ────────────────────────────────────────────
     const FOES = [['Ghost', '👻'], ['Robot', '🤖'], ['Alien', '👽'], ['Skull', '💀']], FIND = [['gems', '💎'], ['deliver', '📦'], ['friends', '🙋']];
-    const rule = () => { const r = MapPresets.now(mode()); return { quest: r.quest === 'ghosts' ? 'gems' : r.quest, foes: r.foes }; };
-    function setRule(quest, foes) {
-        const id = mine(); if (!id) return; const was = { ...MyMaps.rules(id) }, next = { quest: quest === 'gems' && foes ? 'ghosts' : quest, foes: foes || null };
-        MyMaps.tune(id, next); did(() => { MyMaps.tune(id, { quest: was.quest, foes: was.foes }); retell(); }); retell();
+    const rule = () => { const r = MapPresets.now(mode()); return { ...r, quest: r.quest === 'ghosts' ? 'gems' : r.quest }; };
+    const setRule = (quest, foes) => decide({ quest: quest === 'gems' && foes ? 'ghosts' : quest, foes: foes || null });
+    /** Change some rules of this map, with its way back. */
+    function decide(next) {
+        const id = mine(); if (!id) return; const rules = MyMaps.rules(id), was = Object.fromEntries(Object.keys(next).map((k) => [k, rules[k]]));
+        MyMaps.tune(id, next); did(() => { MyMaps.tune(id, was); retell(); }); retell();
     }
     function steps() {
         if (TOWN) return TALE;
         if (mode() === 'DRIFT') return [['start', '🟢', T('Salida', 'Start')], ['goal', '🏁', T('Puntos de la pista', 'Checkpoints')]];
-        const { quest, foes } = rule();
-        return [['start', '🟢', T('Salida', 'Start')], ['find', FIND.find((q) => q[0] === quest)[1], T('Qué buscar', 'What to find')], ['foes', foes ? (FOES.find((f) => f[0] === foes[0]) || FOES[0])[1] : '👻', T('Enemigos', 'Enemies'), !foes], ['goal', '🚩', T('Meta', 'Goal')], ['people', '🧑', T('Gente', 'People')]];
+        const { quest, foes, boss, police, powers } = rule();
+        return [['start', '🟢', T('Salida', 'Start')], ['find', FIND.find((q) => q[0] === quest)[1], T('Qué buscar', 'What to find')], ['foes', foes ? (FOES.find((f) => f[0] === foes[0]) || FOES[0])[1] : '👻', T('Enemigos', 'Enemies'), !foes], ['boss', '👹', T('Jefe', 'Boss'), !boss], ['police', '🚨', T('Policía', 'Police'), !police], ['powers', '⚡', T('Poderes', 'Powers'), !powers.length], ['goal', '🚩', T('Meta', 'Goal')], ['people', '🧑', T('Gente', 'People')]];
     }
     const KINDS = { find: '__collectible__', goal: '__objective__', people: '__npc__' }, listOf = (id) => ({ find: env._collectibles, goal: env._objectives, people: env._npcs }[id] || []);
     /** The story, and under it what can be decided about the step that is open. */
@@ -141,13 +142,21 @@
         steps().forEach(([id, icon, label, off]) => { const b = el('button', `${id === step ? 'on' : ''}${off ? ' off' : ''}`, icon); b.dataset.id = id; b.title = label || ''; b.setAttribute('aria-label', label || id); b.onclick = () => show(id); story.append(b); });
         opts.innerHTML = ''; if (TOWN) return;
         const add = (icon, label, run, now, off) => { const b = el('button', now ? 'on' : '', icon); b.setAttribute('aria-label', label); b.title = label; b.disabled = !!off; b.onclick = run; opts.append(b); return b; };
-        const { quest, foes } = mode() === 'DRIFT' ? {} : rule();
+        const { quest, foes, boss, police, powers } = mode() === 'DRIFT' ? {} : rule();
         if (step === 'find') FIND.forEach(([q, icon]) => add(icon, { gems: T('Juntar', 'Collect'), deliver: T('Entregar', 'Deliver'), friends: T('Encontrar amigos', 'Find friends') }[q], () => setRule(q, foes), q === quest));
         if (step === 'foes') {
             add('🚫', T('Sin enemigos', 'No enemies'), () => setRule(quest, null), !foes);
             FOES.forEach(([k, icon]) => add(icon, AGI18n.t(k), () => setRule(quest, [k, foes ? foes[1] : 3]), foes && foes[0] === k));
             if (foes) { add('−', T('Menos', 'Fewer'), () => setRule(quest, [foes[0], foes[1] - 1]), false, foes[1] < 2); opts.append(el('b', '', foes[1])); add('＋', T('Más', 'More'), () => setRule(quest, [foes[0], foes[1] + 1]), false, foes[1] > 7); }
         }
+        if (step === 'boss') {
+            const but = (more) => decide({ boss: { ...boss, ...more } });
+            add('🚫', T('Sin jefe', 'No boss'), () => decide({ boss: null }), !boss);
+            FOES.forEach(([k, icon]) => add(icon, AGI18n.t(k), () => but({ kind: k, hp: boss ? boss.hp : 6 }), boss && boss.kind === k));
+            if (boss) { add('−', T('Menos vida', 'Less life'), () => but({ hp: boss.hp - 1 }), false, boss.hp < 2); opts.append(el('b', '', `❤️${boss.hp}`)); add('＋', T('Más vida', 'More life'), () => but({ hp: boss.hp + 1 }), false, boss.hp > 19); }
+        }
+        if (step === 'police') [['🚫', false, T('Sin policía', 'No police')], ['🚨', true, T('Si rompes o te llevas un auto, llegan', 'Break things or take a car and they come')]].forEach(([icon, yes, label]) => add(icon, label, () => decide({ police: yes }), police === yes));
+        if (step === 'powers') MapPresets.POWERS.forEach((k) => add(AGPowers[k].icon, AGI18n.t(AGPowers[k].name), () => decide({ powers: MapPresets.POWERS.filter((q) => (q === k) !== powers.includes(q)) }), powers.includes(k)));
         if (KINDS[step]) {
             add('＋', T('Poner uno más', 'Add one more'), () => { const o = build(KINDS[step]), at = env.resolveCircleBlocksXZ(view.x + (random() - 0.5) * 160, view.z + (random() - 0.5) * 160, 60); o.pos.x = at.x; o.pos.z = at.z; put(o); chosen = o; did(() => { take(o); touched.delete(key(o)); if (chosen === o) chosen = null; retell(); }, o); retell(); }, false, listOf(step).length > 39);
             if (chosen) add('🗑️', T('Quitar', 'Remove'), dropPin, false, step !== 'people' && listOf(step).length < 2);
@@ -184,7 +193,7 @@
     function original() {
         const back = maps.querySelector('.lv-reset'); if (!back.dataset.sure) { back.dataset.sure = 1; back.textContent = T('¿Seguro? Toca otra vez', 'Sure? Touch again'); return; }
         const id = mapId(), m = MyMaps.get(id), from = m && MapPresets.getById(m.from) || {}; clearTimeout(later); later = 0;
-        MyMaps.save({ id, live: null, hour: undefined, quest: from.quest, foes: from.foes || null }); enterMap(MyMaps.find(id));
+        MyMaps.save({ id, live: null, ...MapPresets.rulesOf(from) }); enterMap(MyMaps.find(id));
     }
 
     // ── The story: where each step happens ──────────────────────────────────
@@ -197,6 +206,8 @@
                 o.pos.x = x; o.pos.z = z; dirty.story = true; } });
             if (id === 'start') { const o = env.getSpawnPoint(); return o ? [of(o, '🟢')] : []; }
             if (id === 'foes') return (game().foes || []).map((f) => ({ icon: (FOES.find((k) => k[0] === f.kind) || FOES[0])[1], fixed: true, x: f.hx, z: f.hz }));
+            if (id === 'boss') { const a = game().action, b = () => game().action.boss; return a && a.boss ? [{ icon: FOES.find((k) => k[0] === a.boss.kind)[1], get x() { return b().x; }, get z() { return b().z; }, set(x, z) {
+                const q = b(), i = mine(); if (!q || !i) return; q.x = q.home.x = x; q.z = q.home.z = z; MyMaps.tune(i, { boss: { ...MyMaps.rules(i).boss, x: round(x), z: round(z) } }); } }] : []; }
             return listOf(id).map((o, i) => of(o, id === 'goal' ? (mode() === 'DRIFT' ? '🏁' : '🚩') : id === 'people' ? '🧑' : steps()[1][1]));
         }
         if (id === 'hoops') return m.hoops.map((h, i) => at(h, i + 1));
@@ -247,7 +258,7 @@
         let was = null;
         e.addEventListener('pointerdown', (v) => { v.preventDefault(); v.stopPropagation(); e.setPointerCapture(v.pointerId); fingers.set(v.pointerId, { x: v.clientX, y: v.clientY }); if (fingers.size === 2) { pinch(); return; } was = [t.x, t.z]; e.classList.add('held'); });
         e.addEventListener('pointermove', (v) => { if (act && act.kind === 'pinch') { if (was) { t.set(...was); was = null; e.classList.remove('held'); } move(v); return; } if (!was) return; const p = floorAt(v.clientX, v.clientY + 34); if (p) t.set(p.x, p.z); });
-        const up = (v) => { fingers.delete(v.pointerId); if (!fingers.size && act && act.kind === 'pinch') act = null; if (!was) return; const w = was; was = null; e.classList.remove('held'); if (!t.you) { const f = env.resolveCircleBlocksXZ(t.x, t.z, 60); t.set(f.x, f.z); } if (hypot(w[0] - t.x, w[1] - t.z) > 5) { if (TOWN || !t.you) { did(() => { t.set(w[0], w[1]); if (!TOWN) retell(); }, t.o); if (!TOWN && t.o.type !== 'Spawn') retell(); } } else if (t.o && t.o.type !== 'Spawn') { chosen = chosen === t.o ? null : t.o; pinned(); } };
+        const up = (v) => { fingers.delete(v.pointerId); if (!fingers.size && act && act.kind === 'pinch') act = null; if (!was) return; const w = was; was = null; e.classList.remove('held'); if (!t.you) { const f = env.resolveCircleBlocksXZ(t.x, t.z, 60); t.set(f.x, f.z); } if (hypot(w[0] - t.x, w[1] - t.z) > 5) { if (TOWN || !t.you) { did(() => { t.set(w[0], w[1]); if (!TOWN) retell(); }, t.o); if (!TOWN && !(t.o && t.o.type === 'Spawn')) retell(); } } else if (t.o && t.o.type !== 'Spawn') { chosen = chosen === t.o ? null : t.o; pinned(); } };
         e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
     }
 

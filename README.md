@@ -28,7 +28,7 @@ Five integrated modules that all write into the same scene model:
 | **MOVE**  | An animation desk: walks with attitude, actions, one-tap principles, onion skin, arcs, spacing and lessons |
 | **MAP**   | The game is the editor: press ✏️ (or B), touch anything to change it, ▶ and keep playing from there. For streets and ground there is an 8 × 8 grid, with another 8 × 8 inside each square |
 | **ME**     | Create who you play as, everywhere: on two legs, on four (eleven animals), or on wheels |
-| **PLAY**   | 7 games: Explorer, Drift, Platform, Runner, Golf, Puzzle, and Cinematic, where you act a take, film it and export your movie |
+| **PLAY**   | 7 games: Explorer, Drift, Platform, Runner, Golf, Puzzle, and Cinematic, where you act a take, film it and export your movie. Every game shares the same body, style meter, powers (keys 1 to 5) and night lights; an Explorer map can also have a boss, police and cars to drive |
 
 …all in vanilla JavaScript, p5.js as the only runtime, no build step.
 

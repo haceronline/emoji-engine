@@ -1,5 +1,5 @@
-// src/caballo/Neon.js
-// The town when the sun goes down: neon on the shops, bulbs between the palms, a sign
+// src/graphics/NightLights.js
+// A town when the sun goes down: neon on the shops, bulbs between the palms, a sign
 // with a bad contact. It reads the models of the map and dresses each one, so a map you
 // make at dusk gets its lights too. Everything that glows is baked in a few meshes, one
 // per way of blinking, and the nearest lights really paint the street (AGWorld.lamps).
@@ -11,7 +11,9 @@
 
     const RED = '#ff2b24', TEAL = '#19d3c5', AMBER = '#ffb02e', PINK = '#ff3d8b', CREAM = '#ffe2a8', GREEN = '#3dff8e', BLUE = '#4a7dff';
     const STEADY = 0, ONE = 1, TWO = 2, LOOSE = 3;       // always on · in turns · in turns · bad contact
-    const SIGNS = [['CERVEZA', RED, TEAL], ['DISCOS', TEAL, PINK], ['TACOS', AMBER, RED], ['BEATS 404', PINK, TEAL]];
+    const HORSE = AGEdition.on;
+    const SIGNS = HORSE ? [['CERVEZA', RED, TEAL], ['DISCOS', TEAL, PINK], ['TACOS', AMBER, RED], ['BEATS 404', PINK, TEAL]] : [['PIZZA', RED, TEAL], ['ARCADE', TEAL, PINK], ['TACOS', AMBER, RED], ['MUSIC', PINK, TEAL]];
+    const POSTERS = HORSE ? [['MODO CABALLO', PINK, TEAL], ['BBOLIVE', AMBER, RED]] : [['EMOJI ENGINE', PINK, TEAL], ['PLAY', AMBER, RED]];
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     const rgb = (c) => AGBake.colorOf(c), hot = (c) => rgb(c).map((v) => v + (255 - v) * 0.16);
     const apply = (m, [x, y, z]) => ({ x: m[0] * x - m[1] * y + m[2] * z + m[3], y: m[4] * x - m[5] * y + m[6] * z + m[7], z: m[8] * x - m[9] * y + m[10] * z + m[11] });      // y is up here, as in the models
@@ -74,8 +76,14 @@
                 for (let i = 0; i < 6; i++) bulb(apply(m, [-76 + i * 13, 99 - Math.sin(i / 5 * Math.PI) * 6, 107]), i % 2 ? ONE : TWO, [RED, AMBER, TEAL, PINK][(i + (o.shade || 0)) % 4], 4.4);
                 pool(STEADY, AMBER, apply(m, [-20, 0, 120]), 240, 0.34); lamp(m, AMBER, [-44, 80, 112], 0.9, 230);
             },
-            Fence(m, o, i) { const c = i % 2 ? TEAL : PINK; line(m, STEADY, c, [[-80, 88, 0], [80, 88, 0]], 2.2); pool(STEADY, c, o.pos, 130, 0.2); },
-            HayBale(m, o) { pool(STEADY, GREEN, o.pos, 120, 0.3); },
+            House(m, o, i) { pool(STEADY, i % 3 ? AMBER : CREAM, apply(m, [0, 0, 130]), 260, 0.34); lamp(m, AMBER, [0, 80, 130], 1, 260); for (let k = 0; k < 9; k++) if (i % 2) bulb(apply(m, [-96 + k * 24, 112 - Math.sin(k / 8 * Math.PI) * 7, 96]), k % 2 ? ONE : TWO, [RED, AMBER, TEAL, PINK][k % 4], 4.2); },
+            TrafficLight(m) { [[210, RED], [186, AMBER], [162, GREEN]].forEach(([y, c], k) => { if (k !== 1) halo(m, k ? ONE : TWO, c, [0, y, 26], 30, 30, 0.6); }); },
+            Tent(m, o, i) { const c = [AMBER, TEAL, PINK][i % 3]; pool(STEADY, c, o.pos, 260, 0.44); lamp(m, c, [0, 50, 90], 1.1, 260); },
+            Fountain(m) { halo(m, STEADY, TEAL, [0, 60, 0], 110, 80, 0.3); pool(STEADY, TEAL, apply(m, [0, 0, 0]), 280, 0.42); lamp(m, TEAL, [0, 90, 0], 1.3, 300); },
+            Container(m, o, i) { const c = i % 2 ? AMBER : BLUE; pool(STEADY, c, apply(m, [0, 0, 190]), 260, 0.3); lamp(m, c, [0, 120, 180], 0.9, 280); },
+            Fence(m, o, i) {
+                if (!HORSE) return; const c = i % 2 ? TEAL : PINK; line(m, STEADY, c, [[-80, 88, 0], [80, 88, 0]], 2.2); pool(STEADY, c, o.pos, 130, 0.2); },
+            HayBale(m, o) { if (HORSE) pool(STEADY, GREEN, o.pos, 120, 0.3); },
             Bldg(m, o, i) { const c = [PINK, TEAL, BLUE, RED][i % 4]; pool(STEADY, c, o.pos, 420, 0.3); lamp(m, c, [0, 60, 90], 1.1, 330); },
             StreetLamp(m) { halo(m, STEADY, CREAM, [46, 207, 0], 34, 34, 0.7); const p = apply(m, [46, 200, 0]); pool(STEADY, AMBER, p, 300, 0.36); lamp(m, AMBER, [46, 190, 0], 1.3, 330); },
             FanPalm(m, o, i) {
@@ -93,14 +101,14 @@
                 halo(m, STEADY, AMBER, [0, 172, 78], 150, 70, 0.34); pool(STEADY, AMBER, apply(m, [0, 0, 70]), 340, 0.5); lamp(m, AMBER, [-20, 120, 60], 1.7, 320);
             },
             Stage(m) {
-                signs.push({ m, at: [0, 140, -43], w: 188, h: 94, text: 'BBOLIVE', a: PINK, b: TEAL, way: STEADY, seed: 6 });
+                signs.push({ m, at: [0, 140, -43], w: 188, h: 94, text: HORSE ? 'BBOLIVE' : 'LIVE', a: PINK, b: TEAL, way: STEADY, seed: 6 });
                 [[-1, PINK], [1, TEAL]].forEach(([k, c]) => { line(m, STEADY, c, [[k * 146, 34, 62], [k * 146, 226, 53], [0, 232, 53]], 2.6); pool(STEADY, c, apply(m, [k * 90, 0, 130]), 420, 0.5); lamp(m, c, [k * 90, 150, 110], 2, 430); });
                 for (let i = 0; i < 5; i++) halo(m, i % 2 ? ONE : TWO, [PINK, AMBER, TEAL][i % 3], [-96 + i * 48, 203, 58], 34, 34, 0.7);
                 halo(m, STEADY, PINK, [0, 140, -40], 190, 100, 0.34); line(m, STEADY, CREAM, [[-152, 31, 66], [152, 31, 66]], 1.8);
             },
             WaterTower(m) { line(m, STEADY, TEAL, Array.from({ length: 25 }, (_, i) => [Math.cos(i * 0.2618) * 63, 258, Math.sin(i * 0.2618) * 63]), 2.4); bulb(apply(m, [0, 340, 0]), ONE, RED, 10); halo(m, ONE, RED, [0, 338, 4], 60, 60, 0.7); pool(STEADY, TEAL, apply(m, [0, 0, 0]), 340, 0.34); lamp(m, TEAL, [0, 90, 70], 1.1); },
             Greenhouse(m) { pool(STEADY, GREEN, apply(m, [0, 0, 90]), 420, 0.36); lamp(m, GREEN, [0, 70, 150], 1.4, 340); halo(m, STEADY, GREEN, [0, 50, 124], 150, 90, 0.25); },
-            Billboard(m, o, i) { const [text, a, b] = [['MODO CABALLO', PINK, TEAL], ['BBOLIVE', AMBER, RED]][i % 2]; signs.push({ m, at: [0, 176, 9], w: 246, h: 62, text, a, b, way: i % 3 ? STEADY : LOOSE, seed: i }); halo(m, STEADY, a, [0, 176, 12], 210, 100, 0.34); pool(STEADY, a, apply(m, [0, 0, 80]), 340, 0.36); lamp(m, a, [0, 120, 80], 1.4, 340); },
+            Billboard(m, o, i) { const [text, a, b] = POSTERS[i % 2]; signs.push({ m, at: [0, 176, 9], w: 246, h: 62, text, a, b, way: i % 3 ? STEADY : LOOSE, seed: i }); halo(m, STEADY, a, [0, 176, 12], 210, 100, 0.34); pool(STEADY, a, apply(m, [0, 0, 80]), 340, 0.36); lamp(m, a, [0, 120, 80], 1.4, 340); },
             FloodLight(m) { for (let k = 0; k < 6; k++) halo(m, STEADY, CREAM, [-32 + (k % 3) * 32, k < 3 ? 262 : 286, 18], 30, 30, 0.7); const p = apply(m, [0, 0, 150]); pool(STEADY, CREAM, p, 420, 0.3); lamp(m, CREAM, [0, 90, 150], 1.3, 430); },
             Lowrider(m, o) { pool(STEADY, [PINK, TEAL, GREEN, AMBER][(o.shade || 0) & 3], o.pos, 250, 0.7); lamp(m, PINK, [0, 20, 0], 0.8, 220); },
             Cuatro(m) {
@@ -151,8 +159,9 @@
 
     let of = null, set = null;
     /** What the light shaders have to know about the time of day. */
-    const hour = () => { const m = MapPresets.now(window.game && window.game.id === 'DRIFT' ? 'DRIFT' : 'WALKER').mood; AGWorld.hour(m && m.neon ? 1 : 0, (m && m.day) || 0); };
-    const dusk = () => { const m = MapPresets.now('WALKER').mood; return !!(m && m.neon && m.disc); };
+    const mood = () => MapPresets.now(window.game && window.game.id === 'DRIFT' ? 'DRIFT' : 'WALKER').mood;
+    const hour = () => { const m = mood(); AGWorld.hour(m && m.neon ? 1 : 0, (m && m.day) || 0); };
+    const dusk = () => { const m = mood(); return !!(m && m.neon); };
     /** The nearest lamps light the street; the last ones come in little by little. */
     function shine(eye, t) {
         const near = set.lamps.map((l) => ({ l, d: Math.hypot(l.x - eye.x, l.z - eye.z) })).filter((q) => q.d < 1700).sort((a, b) => a.d - b.d), first = near[AGWorld.lampsMax], end = first ? first.d : 1700;
@@ -183,7 +192,8 @@
         pop();
     };
 
-    // Pink on one side of you and cyan on the other, in every game.
+    // CABALLO MODE: pink on one side of you and cyan on the other, in every game.
+    if (HORSE) {
     const sky = Game.prototype._drawBackdropGradient;
     Game.prototype._drawBackdropGradient = function (top, low) {
         sky.call(this, top, low);
@@ -192,8 +202,10 @@
         pointLight(235, 50, 165, p.x - 330, -300, p.z); pointLight(40, 190, 245, p.x + 330, -300, p.z);
     };
 
+    }
+
     // The road of WORK OUT: the same five places, all of them at night.
-    if (typeof RUNNER_PLACES !== 'undefined') {
+    if (HORSE && typeof RUNNER_PLACES !== 'undefined') {
         const NIGHT = [['#2e3150', '#3f3f6b'], ['#5a3a62', '#7a4f86'], ['#33304f', '#2c5a58'], ['#4a2f55', '#7c4a74'], ['#2a2348', '#43336f']], EDGE = [PINK, TEAL, GREEN, AMBER, PINK];
         RUNNER_PLACES.forEach((p, i) => Object.assign(p, { night: true, sky: [[[7, 4, 34], [176, 28, 138]], [[6, 10, 44], [40, 92, 168]], [[5, 14, 36], [30, 120, 122]], [[16, 4, 40], [214, 54, 88]], [[10, 4, 44], [146, 40, 190]]][i], road: NIGHT[i][0], side: NIGHT[i][1], edge: EDGE[i] }));
     }

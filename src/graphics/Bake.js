@@ -220,7 +220,7 @@ const AGBake = (function () {
             assets.clear();
         },
 
-        /** Extra parts of a model seen from near: (definition) => parts (Detail.js of CABALLO MODE). */
+        /** Extra parts of a model seen from near: (definition) => parts (Detail.js). */
         details: null,
 
         /** Mesh of a registry model. `shade` 0-3 gives small colour differences; `near`: with everything it has. */

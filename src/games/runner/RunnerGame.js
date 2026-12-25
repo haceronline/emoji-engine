@@ -173,7 +173,7 @@ class RunnerGame extends Game {
             } else this._become(g.kind);
             return false;
         });
-        if (form.magnet) this.gems.forEach((g) => { const d = g.z - this.far; if (d < 620 && d > -80) { const k = 1 - Math.exp(-9 * dt); g.x += (this.x - g.x) * k; g.y += (this.y - g.y) * k; g.z += (this.far + 30 - g.z) * k * 0.6; } });
+        if (form.magnet || (this.lasts && this.lasts('magnet') > 0)) this.gems.forEach((g) => { const d = g.z - this.far; if (d < 620 && d > -80) { const k = 1 - Math.exp(-9 * dt); g.x += (this.x - g.x) * k; g.y += (this.y - g.y) * k; g.z += (this.far + 30 - g.z) * k * 0.6; } });
         this.gems = this.gems.filter((g) => {
             if (g.z < this.far - 300) return false;
             if (Math.abs(g.z - this.far) > 45 || Math.abs(g.x - this.x) > 52 || Math.abs(g.y - this.y) > 72) return true;

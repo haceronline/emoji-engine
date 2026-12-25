@@ -18,13 +18,13 @@ const AGWorld = (function () {
     const SHADOW_UNIT = 7;
     const SMALL = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900;      // a phone: smooth comes first
     // No graphics card (Chrome with hardware acceleration off), or a computer that was too slow for it last time: the light version.
-    const WEAK = AGEdition.on && !SMALL && (() => {
+    const WEAK = !SMALL && (() => {
         try { const last = JSON.parse(localStorage.getItem('ag_quality')); if (last && last.step > 1 && Date.now() - last.at < 3 * 86400000) return true; } catch (e) { /* storage blocked */ }
         const gl = document.createElement('canvas').getContext('webgl2'), info = gl && gl.getExtension('WEBGL_debug_renderer_info'), name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
         if (gl) { const drop = gl.getExtension('WEBGL_lose_context'); if (drop) drop.loseContext(); }
         return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
     })();
-    const RICH = AGEdition.on && !SMALL && !WEAK;     // CABALLO MODE looks its best: materials, clouds, more lamps and a glow around the neon
+    const RICH = !SMALL && !WEAK;     // on a computer that can: materials, clouds, more lamps and a glow around the lights
     const LAMPS = RICH ? 10 : 6;
     const SHADOW_RADIUS = RICH ? 1700 : 1100;   // world units covered around the camera target
     const SHADOW_DEPTH = 3000;
@@ -44,7 +44,7 @@ vec3 skyColor(vec3 dir) {
 
     const RICH_GLSL = `
 #ifdef RICH
-// CABALLO MODE: what each surface is made of (see MATTER in Bake.js), without a single picture.
+// What each surface is made of (see MATTER in Bake.js), without a single picture.
 float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float soft(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -277,6 +277,7 @@ void main() {
             float dust = smoothstep(0.62, 0.86, cloudy(q / 190.0 + 40.0));
             albedo = mix(albedo, vec3(0.42, 0.29, 0.17), dust * 0.34);
             n = lean(n, world, stone * 0.16 + soft(q / 26.0) * 2.4, fine);
+            albedo = mix(dot(albedo, vec3(0.34)) * vec3(1.42, 1.34, 1.28), albedo, 0.25 + 0.75 * uNeon);          // by day it is grey
             gloss = 0.62 * (1.0 - dust * 0.8); mirror = 0.10 * (1.0 - dust);
         } else if (made == 3) {                            // paving: slabs with their joints
             vec2 slab = q / 40.0, cell = floor(slab), e = abs(fract(slab) - 0.5);
@@ -984,7 +985,7 @@ void main() {
             if (uploaded) { shader.useProgram(); setLamps(shader.agUniforms); }
         },
         lampsMax: LAMPS,
-        /** Materials, glow and close-up detail: CABALLO MODE on a computer that can. */
+        /** Materials, glow and close-up detail, on a computer that can. */
         get rich() { return RICH && this.lit; },
         /** How late it is: `on`, the signs and the windows; `sun`, what is left of the day. Both 0 to 1. */
         hour(on, sun) { neon = on; day = sun; },

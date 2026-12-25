@@ -237,7 +237,7 @@ class PlatformGame extends Game {
 
         this.gems.forEach((g) => {
             const y = g.on.y - g.up - 30;
-            if (g.got || Math.hypot(p.x - g.on.x, p.z - g.on.z) > 62 || Math.abs(p.y - 80 - y) > 115) return;
+            if (g.got || Math.hypot(p.x - g.on.x, p.z - g.on.z) > (this.reach || 62) || Math.abs(p.y - 80 - y) > Math.max(115, this.reach || 0)) return;
             g.got = true;
             this.gotGem(g.on.x, y, g.on.z);
         });

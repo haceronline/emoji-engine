@@ -146,6 +146,7 @@ class MobileControls {
             const b = document.createElement('div');
             b.className = 'mc-btn' + (d.primary ? ' primary' : '');
             b.innerHTML = `<span class="mc-ico">${d.ico}</span>`;
+            b.dataset.code = d.code;
             b.setAttribute('role', 'button');
             b.setAttribute('aria-label', d.label);
             const press = (on) => {

@@ -179,9 +179,12 @@ class WalkerGame extends Game {
             body.vx = (p.x - f.x) / d * 700; body.vz = (p.z - f.z) / d * 700; body.vy = -320; body.grounded = false;
             this.sound('hit'); this.fx.hit(20, 110);
             this.fx.pop('💔', p.x, p.y - 190, p.z, true);
-            if (this.lives[0] <= 0) { this.finish({ win: false, goals: [['Reach the flag', false], ['Keep all your hearts', false], [`Finish in ${this.par} seconds`, false]], stats: [['Gems', `${this.collectibleStatus.collected} / ${this.collectibleStatus.total}`]] }); return; }
+            if (this.lives[0] <= 0) { this._lost(); return; }
         }
     }
+
+    /** No hearts left. */
+    _lost() { this.finish({ win: false, goals: [['Reach the flag', false], ['Keep all your hearts', false], [`Finish in ${this.par} seconds`, false]], stats: [['Gems', `${this.collectibleStatus.collected} / ${this.collectibleStatus.total}`]] }); }
 
     // Everyone found walks behind, in a line, along the same way.
     _follow(dt) {
@@ -245,7 +248,7 @@ class WalkerGame extends Game {
     _pickUp() {
         const p = this.playerPosition, env = this.environment;
         env.getCollectibles().forEach((gem) => {
-            if (gem.metadata.collected || Math.hypot(p.x - gem.pos.x, p.z - gem.pos.z) > 66) return;
+            if (gem.metadata.collected || Math.hypot(p.x - gem.pos.x, p.z - gem.pos.z) > (this.reach || 66)) return;
             if (this.quest === 'deliver') {
                 if (this.carry || this.freeRoam) return;
                 this.carry = gem; this._lock();

@@ -55,3 +55,6 @@
 @media (max-width:760px){.lv-maps{top:66px;bottom:auto}}
 /* One pencil is enough: this one is in reach of the thumb. */
 .live-ready #game-rail a{display:none!important}
+
+@media (max-width:760px){.lv-story{gap:3px;padding:5px 6px}.lv-story button{width:34px;height:36px;font-size:19px}.lv-story button+button:before{display:none}.lv-opts{max-width:calc(100vw - 16px);box-sizing:border-box;gap:1px}.lv-opts button{width:38px}}
+@media (max-height:500px) and (pointer:coarse){.lv-pen{right:auto;left:50%;bottom:62px;width:44px;height:44px;font-size:20px!important;margin-left:-40px}}

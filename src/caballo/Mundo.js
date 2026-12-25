@@ -606,51 +606,11 @@
     const point = {};
     w._nextStop = function () { const o = this.mundo && this.mundo.target(); if (!o) return null; if (point.o !== o) Object.assign(point, { o, pos: { x: o.x, z: o.z }, metadata: {} }); point.pos.x = o.x; point.pos.z = o.z; return point; };
     w._par = () => 0;
-    // ── Fences are rails ────────────────────────────────────────────────────
-    // You can stand on them, and once up there you slide: sparks, money and speed.
-    wrap(Environment.prototype, 'topOf', function (run, o) { return /^Fence/.test(o.assetId || '') ? o.collision.aabb.halfExtents.y : run(o); });
-    function rail(g, dt) {
-        const b = g.body, p = b.pos, was = g._rail || 0;
-        if ((g._hop = max(0, (g._hop || 0) - dt)) > 0) { g._rail = 0; g._on = null; return; }
-        let o = b.grounded && p.y < -30 && !g.mundo.car && g.environment._solids.find((s) => { if (!/^Fence/.test(s.assetId || '')) return false; const h = s.collision.aabb.halfExtents; return abs(p.x - s.pos.x) < h.x + 16 && abs(p.z - s.pos.z) < h.z + 16 && abs(h.y + p.y) < 14; });
-        // Coming down close to one, the hooves find it.
-        if (!o && !was && !b.grounded && b.vy > 0 && !g.mundo.car) {
-            o = g.environment._solids.find((s) => { if (!/^Fence/.test(s.assetId || '')) return false; const h = s.collision.aabb.halfExtents, along = h.x > h.z; return abs(p.x - s.pos.x) < h.x + (along ? 6 : 74) && abs(p.z - s.pos.z) < h.z + (along ? 74 : 6) && -p.y > h.y - 34 && -p.y < h.y + 26; });
-            if (o) { p.y = -o.collision.aabb.halfExtents.y; b.vy = 0; b.grounded = true; b.landed = true; }
-        }
-        // Round the corner, onto the next one: a corral is a whole lap.
-        if (!o && was && b.vy >= 0 && !g.mundo.car && g._on) {
-            const from = g._on, wide = (s) => s.collision.aabb.halfExtents.x > s.collision.aabb.halfExtents.z, y = -from.collision.aabb.halfExtents.y;
-            const reach = (s) => { const h = s.collision.aabb.halfExtents; return hypot(max(0, abs(p.x - s.pos.x) - h.x), max(0, abs(p.z - s.pos.z) - h.z)); };
-            o = g.environment._solids.filter((s) => /^Fence/.test(s.assetId || '') && s !== from && wide(s) !== wide(from) && reach(s) < 105).sort((s, q) => reach(s) - reach(q))[0];
-            if (o) { const h = o.collision.aabb.halfExtents, k = wide(o) ? 'x' : 'z', e = h[k] - 14; g._way = p[k] < o.pos[k] ? 1 : -1; p.x = max(o.pos.x - h.x, min(o.pos.x + h.x, p.x)); p.z = max(o.pos.z - h.z, min(o.pos.z + h.z, p.z)); p[k] = max(o.pos[k] - e, min(o.pos[k] + e, p[k])); p.y = y; b.vy = 0; b.vx = b.vz = 0; b.grounded = true; g.fx.burst(p.x, p.y, p.z, GOLD, 8, 300, 8); }
-        }
-        g._on = o || null;
-        if (!o) { if (was && !b.grounded && b.vy < 0) b.vy *= 1.08; if (was > 0.5) hype(2); g._rail = 0; return; }
-        const h = o.collision.aabb.halfExtents, long = h.x > h.z ? 'x' : 'z', thin = long === 'x' ? 'z' : 'x', v = `v${long}`, want = g.heading();
-        if (want.amount > 0.5 && abs(want[thin]) > 0.86) { g._rail = 0; return; }                         // you want to get down
-        if (!was) { const f = long === 'x' ? sin(b.facing) : cos(b.facing); g._way = Math.sign(abs(b[v]) > 60 ? b[v] : f) || 1; drum('scratch'); g.fx.pop('🛹', p.x, p.y - 190, p.z, true); hype(3); }
-        if (want.amount > 0.5 && abs(want[long]) > 0.8) g._way = Math.sign(want[long]);
-        // A wall against the fence: jump off to the side with room, never push for ever.
-        g._halt = was && g._at && abs(p[long] - g._at[long]) < 120 * dt ? (g._halt || 0) + dt : 0;
-        g._at = { x: p.x, z: p.z };
-        if (g._halt > 0.12) {
-            const room = (d) => !g.environment.resolveCircleBlocksXZ(p.x + (thin === 'x' ? d : 0), p.z + (thin === 'z' ? d : 0), 40).collided;
-            const side = room(130) ? 1 : room(-130) ? -1 : 0;
-            b.vy = -900; b.grounded = false; b[`v${thin}`] = side * 420; b[v] = side ? 0 : -g._way * 520;
-            g._rail = g._halt = 0; g._on = null; g._hop = 0.7; g.fx.burst(p.x, p.y, p.z, GOLD, 8, 300, 8); hype(2);
-            return;
-        }
-        p[thin] += (o.pos[thin] - p[thin]) * (1 - Math.exp(-16 * dt));
-        b[`v${thin}`] = 0; b[v] = g._way * max(620, abs(b[v]));
-        b.facing = toward(b.facing, long === 'x' ? g._way * HALF_PI : g._way > 0 ? 0 : PI, 1 - Math.exp(-14 * dt));
-        g._rail = was + dt;
-        g.fx.burst(p.x - (long === 'x' ? g._way * 30 : 0), p.y - 4, p.z - (long === 'z' ? g._way * 30 : 0), random() < 0.5 ? GOLD : '#ff3d8b', 1, 260, 6);
-        if (g._rail < 6 && floor(g._rail / 0.3) > floor(was / 0.3)) { g.earn(20, p.x, p.y - 150, p.z); drum('hat', 1.4); hype(1); }
-    }
+    // Fences are rails (Action.js): here they pay.
+    const rail = (g, dt) => AGRail(g, dt, { free: !g.mundo.car, gold: GOLD, on: (p) => { drum('scratch'); g.fx.pop('🛹', p.x, p.y - 190, p.z, true); }, pay: (p) => { g.earn(20, p.x, p.y - 150, p.z); drum('hat', 1.4); } });
 
     wrap(w, '_trample', function (run, dt) {
-        const n = this._flying.length;
+        const n = (this._flying = this._flying || []).length;
         run(dt);
         this._flying.slice(n).forEach((f) => { this.smashed += 1; this.earn(25, f.home.x, -110, f.home.z); if (this.mundo) this.mundo.crime(0.22); });
     });

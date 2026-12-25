@@ -1,0 +1,55 @@
+/* How the games feel: speed lines, the meter, powers, the little map (Style.js, Pads.js, MiniMap.js) */
+#fx-lines { position: fixed; inset: 0; z-index: 900; pointer-events: none; opacity: 0; background: repeating-conic-gradient(from 0deg at 50% 46%, #fff0 0 3.1deg, #fff9 3.5deg 3.8deg, #fff0 4.3deg 7.7deg, #ffc21a99 8deg 8.2deg, #fff0 8.6deg 11.3deg); -webkit-mask: radial-gradient(ellipse at 50% 46%, #0000 52%, #000 95%); mask: radial-gradient(ellipse at 50% 46%, #0000 52%, #000 95%); }
+#fx-hype { position: fixed; z-index: 905; right: 22px; top: 126px; pointer-events: none; opacity: 0; transform: translateX(30px) rotate(-5deg); transition: opacity .2s, transform .25s; text-align: right; }
+#fx-hype.on { opacity: 1; transform: rotate(-5deg); }
+#fx-hype b { display: block; font: italic 900 clamp(26px, 3.6vw, 50px)/1 'Arial Black', Impact, sans-serif; letter-spacing: -.06em; padding-right: 6px; color: #fff; text-shadow: 2px 2px 0 #111114, 5px 5px 0 var(--ink, #1e9e6a); }
+#fx-hype i { display: block; height: 6px; margin: 8px 0 0 auto; width: 120px; background: linear-gradient(#ffc21a 0 0) right / calc(var(--left, 0) * 100%) 100% no-repeat #0008; }
+#fx-hype[data-rank='2'] { --ink: #2563eb; } #fx-hype[data-rank='3'] { --ink: #7c3aed; } #fx-hype[data-rank='4'] { --ink: #ff3d8b; }
+#fx-hype[data-rank='5'] { --ink: #ff3d8b; } #fx-hype[data-rank='5'] b { color: #ffc21a; }
+#fx-hype b { transform-origin: right; }
+#fx-hype.hit b { animation: fx-hit .4s cubic-bezier(.2,1.6,.4,1); }
+@keyframes fx-hit { from { transform: scale(2.1) rotate(8deg); } }
+body.ag-feed #fx-hype, body.ag-feed #fx-lines, body.play-panels-open #fx-hype { display: none; }
+.fx-melt { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 899; pointer-events: none; }
+body.live-on #fx-hype, body.live-on #fx-lines { display: none; }
+@media (max-width: 760px) { #fx-hype { top: auto; bottom: 320px; right: 14px; } }
+@media (max-height: 500px) { #fx-hype { top: 64px; bottom: auto; right: 124px; } }
+@media (prefers-reduced-motion: reduce) { #fx-hype.hit b { animation: none; } #fx-lines { display: none; } }
+
+/* Powers: 1, 2, 3… or a tap */
+#fx-pads, #fx-map { display: none; position: fixed; z-index: 940; }
+.fx-pads:not(.play-panels-open):not(.live-on) #fx-pads { display: flex; }
+.fx-map:not(.play-panels-open):not(.live-on) #fx-map { display: block; }
+body:has(#gs-intro.show) #fx-pads { display: none !important; }
+#fx-pads { left: 50%; bottom: 20px; transform: translateX(-50%); gap: 8px; }
+#fx-pads button { position: relative; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 16px; background: #111114b3; cursor: pointer; touch-action: manipulation; overflow: hidden; -webkit-user-select: none; user-select: none; transition: transform .12s; }
+#fx-pads button.ready { background: #fff; box-shadow: 0 4px 0 #0004; }
+#fx-pads button.ready:hover { transform: translateY(-3px); }
+#fx-pads button:focus-visible, #fx-map:focus-visible { outline: 3px solid #ffc21a; outline-offset: 2px; }
+#fx-pads button::after { content: ''; position: absolute; inset: 0; background: #000a; transform: scaleY(var(--left, 0)); transform-origin: top; }
+#fx-pads i { font-style: normal; font-size: 27px; line-height: 54px; }
+#fx-pads kbd { position: absolute; left: 6px; top: 4px; padding: 0; border: 0; background: none; font: 800 11px/1 system-ui, sans-serif; color: #111114; opacity: .55; z-index: 1; }
+#fx-pads button:not(.ready) kbd { color: #fff; }
+#fx-pads .hit { animation: fx-pad .35s; }
+@keyframes fx-pad { 30% { transform: scale(1.35) rotate(-6deg); } }
+
+/* The little map; touch it and it fills the screen */
+#fx-map { left: 16px; bottom: 16px; width: 138px; height: 138px; border-radius: 50%; overflow: hidden; cursor: pointer; background: #111114; box-shadow: 0 0 0 3px #111114b3; }
+#fx-map canvas { display: block; width: 100%; height: 100%; }
+#fx-big { max-width: none; max-height: none; width: 100vw; height: 100vh; height: 100dvh; margin: 0; padding: 0; border: 0; box-sizing: border-box; place-content: center; background: #0b1020e6; cursor: pointer; }
+#fx-big[open] { display: grid; animation: fx-big .2s cubic-bezier(.2,.9,.3,1); }
+#fx-big::backdrop { background: none; }
+#fx-big canvas { display: block; width: min(94vw, 90dvh); aspect-ratio: 1; border-radius: 24px; }
+#fx-big button { position: fixed; top: 14px; right: 14px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; font-size: 20px; background: #fff; color: #111114; cursor: pointer; }
+@keyframes fx-big { from { opacity: 0; transform: scale(.94); } }
+
+@media (max-width: 760px) {
+    #fx-pads { bottom: 212px; gap: 6px; } #fx-pads button { width: 46px; height: 46px; border-radius: 14px; } #fx-pads i { font-size: 23px; line-height: 46px; }
+    #fx-map { left: auto; right: 10px; top: calc(var(--ag-side-top) + 46px); bottom: auto; width: 92px; height: 92px; }
+}
+@media (max-height: 560px) {
+    #fx-pads { left: 47%; bottom: 10px; gap: 5px; } #fx-pads button { width: 42px; height: 42px; } #fx-pads i { font-size: 21px; line-height: 42px; }
+    #fx-map { left: auto; right: 12px; top: calc(var(--ag-side-top) + 44px); bottom: auto; width: 92px; height: 92px; }
+}
+@media (pointer: coarse) { #fx-pads kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { #fx-pads .hit, #fx-big[open] { animation: none; } }

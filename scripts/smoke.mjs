@@ -514,6 +514,53 @@ async function main() {
     ])
   );
 
+  // What Explorer's maps and every game took from CABALLO MODE: rules, powers, tricks.
+  results.push(
+    await runPage(context, 'action', `${base}/`, [
+      async (page) => ({ name: 'boss-guards-the-flag', ok: await page.evaluate(() => {
+        document.body.classList.remove('ag-feed');
+        __mapSelector.applyPreset(MapPresets.getById('walker-ghost-town'));
+        const g = window.game, step = (n, f) => { for (let i = 0; i < n; i++) { if (f && f()) return; g.update(1 / 60); } }, p = g.playerPosition, flag = () => g.environment.getObjectives()[0];
+        g.demo = null; g.started = true;
+        const a = g.action, b = a.boss, shut = flag().metadata.locked;
+        g.environment.getCollectibles().forEach((c) => { p.x = c.pos.x; p.z = c.pos.z; p.y = 0; g.lives[0] = 5; step(4); });
+        const still = flag().metadata.locked, there = g._nextStop().pos.x === b.x;
+        p.x = b.x + 300; p.z = b.z;
+        step(9000, () => {
+          g.lives[0] = 5; if (b.state === 'gone') return true;
+          if (b.state === 'dizzy' && !b.inv) { const d = Math.hypot(p.x - b.x, p.z - b.z) || 1; if (d > 240) { p.x = b.x + (p.x - b.x) / d * 230; p.z = b.z + (p.z - b.z) / d * 230; } g.body.vx = (b.x - p.x) / d * 600; g.body.vz = (b.z - p.z) / d * 600; }
+        });
+        const open = b.state === 'gone' && !flag().metadata.locked;
+        p.x = flag().pos.x; p.z = flag().pos.z; p.y = 0; step(120);
+        return shut && still && there && open && g.over;
+      }) }),
+      async (page) => ({ name: 'take-a-car-and-it-all-comes-back', ok: await page.evaluate(() => {
+        __mapSelector.applyPreset(MapPresets.getById('walker-dos-mundos'));
+        const g = window.game, env = g.environment, n = env._solids.length, c = env._solids.find((o) => /^Car_/.test(o.assetId));
+        g.demo = null; g.started = true; g.playerPosition.x = c.pos.x + 110; g.playerPosition.z = c.pos.z; g.update(1 / 60);
+        const took = g.action.drive() && !!g.action.car && g.action.stars === 1; g.update(1 / 60);
+        const fast = g.body.sprint > 900; g.restart(); g.update(1 / 60);
+        return took && fast && env._solids.length === n && g.body.radius === 30 && g.body.sprint === 540;
+      }) }),
+      async (page) => ({ name: 'editor-keeps-boss-police-and-powers', ok: await page.evaluate(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms)), st = (id) => document.querySelector(`.lv-story [data-id=${id}]`).click(), op = (t) => [...document.querySelectorAll('.lv-opts button')].find((b) => b.textContent === t).click();
+        Live.enter(); await wait(400);
+        st('boss'); op('👽'); op('＋'); Live.targets('boss')[0].set(300, -500); st('police'); op('🚫'); st('powers'); op('🧲'); await wait(700); Live.leave(); await wait(300);
+        const m = MyMaps.list('WALKER')[0], q = MapPresets.rulesOf(m), b = window.game.action.boss;
+        MyMaps.remove(m.id);
+        return q.boss.kind === 'Alien' && q.boss.hp === 7 && q.boss.x === 300 && q.boss.z === -500 && q.police === false && q.powers.length === 4 && b.kind === 'Alien' && b.x === 300;
+      }) }),
+      async (page) => ({ name: 'powers-in-every-game', ok: await page.evaluate(async () => {
+        for (const [id, n, power] of [['WALKER', 5, 'turbo'], ['DRIFT', 3, 'ice'], ['PLATFORM', 3, 'float'], ['RUNNER', 3, 'push'], ['GOLF', 1, null], ['PUZZLE', 0, null]]) {
+          window.app.loadGame(id); window.game.demo = null; window.game.started = true;
+          for (let i = 0; i < 160 && document.querySelectorAll('#fx-pads button').length !== n; i++) await new Promise((r) => setTimeout(r, 50));
+          if (document.querySelectorAll('#fx-pads button').length !== n || (power && !AGPowers.hit(power))) return false;
+        }
+        return true;
+      }) })
+    ])
+  );
+
   results.push(
     await runPage(context, 'models', `${base}/model/`, [
       async (page) => ({

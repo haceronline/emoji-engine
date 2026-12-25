@@ -77,8 +77,8 @@
         character:   'biped',
         goal:        "Collect every gem, then reach the flag.",
         icons:       '💎 → 🚩',
-        keys:        [["WASD", "🚶", "Move"], ["Shift", "🏃", "Run"], ["Space", "⤴️", "Jump"], ["E", "🚪", "Doors"], ["F", "🕺", "Your move"]],
-        touch:       [["Space", "⤴", "Jump"], ["ShiftLeft", "🏃", "Run"], ["KeyE", "🚪", "Doors"], ["KeyF", "🕺", "Move"]],
+        keys:        [["WASD", "🚶", "Move"], ["Shift", "🏃", "Run"], ["Space", "⤴️", "Jump"], ["E", "🚪🚗", "Doors and cars"], ["F", "🕺", "Your move"]],
+        touch:       [["Space", "⤴", "Jump"], ["ShiftLeft", "🏃", "Run"], ["KeyE", "🚪", "Doors and cars"], ["KeyF", "🕺", "Move"]],
         mapMode:     'WALKER',
         color:       '#5b7cfa',
         factory:     () => new WalkerGame()

@@ -394,7 +394,7 @@ class Environment {
             if (o.rot.x) rotateX(o.rot.x);
             if (o.rot.z) rotateZ(o.rot.z);
             scale(o.scale.x * k, o.scale.y * k, o.scale.z * k);
-            model(AGBake.asset(o.assetId, o.shade || 0, AGEdition.on && z - r < 1500 && !this.shrink && AGWorld.rich));
+            model(AGBake.asset(o.assetId, o.shade || 0, z - r < 1500 && !this.shrink && AGWorld.rich));
             pop();
         }
     }

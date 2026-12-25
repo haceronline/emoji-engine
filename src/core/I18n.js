@@ -372,6 +372,8 @@ const AGI18n = (function () {
         'Loading...': 'Cargando…',
         'Speed boost': 'Velocidad', 'Shots': 'Tiros',
         'Level': 'Nivel', 'Boxes': 'Cajas',
+        'Powers': 'Poderes', 'Shield': 'Escudo', 'Freeze everyone': 'Congelar a todos', 'Push everything away': 'Empujar todo', 'Magnet': 'Imán', 'Float': 'Flotar', 'Turbo': 'Turbo', 'Doors and cars': 'Puertas y autos',
+        'The flag is open!': '¡La bandera está abierta!', 'Open the map': 'Abrir el mapa',
         'Stop': 'Parar', 'Gems': 'Gemas', 'Best': 'Récord', 'Time': 'Tiempo', 'Strokes': 'Golpes',
         // Welcome
         'to move': 'para moverte', 'to jump': 'para saltar',
